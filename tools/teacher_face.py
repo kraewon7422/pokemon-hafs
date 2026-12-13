@@ -9,7 +9,7 @@
   python tools/teacher_face.py                     # map.csv 전부 → out/ 에 그림 + 한눈에 보기 (sheet.png)
   python tools/teacher_face.py --only 홍길동       # 한 사람만
   python tools/teacher_face.py --demo [--lines all] # 사진 없이 시험 (skimage 견본 얼굴)
-결과: <private>/out/<계열>-<종 id>.png (보통) · <종 id>-s.png (색이 다른) + sheet.png
+결과: <private>/out/<종 id>.png (보통) · <종 id>-s.png (색이 다른) + sheet.png
 조정: tools/teacher_face_anchors.json  {"<종 id>": {"hx", "hy": 머리 가운데 (96 칸), "d": 머리 지름, "dx", "dy", "scale", "view": "side"|"front", "flip"}}
       (얼굴 위치 · 크기 · 정면/측면을 종마다 손봄. 사진 없이 위치만 담김 → 저장소에 둬도 됨)
 올리기: node tools/upload_teacher_faces.mjs   (out/ 의 그림을 Storage 'sprites' 에 올리고 species.sprite/sprite_shiny 를 바꿈)
@@ -171,7 +171,7 @@ def photo_of(name, kind):
     return None
 
 def species_of(line):
-    """map.csv 계열 → 종 목록 (tools/teacher_lines.json: DB 에서 뽑아 둔 선생님 폼 종)."""
+    """map.csv 계열 → 종 목록 (<private>/teacher_lines.json: DB 에서 뽑아 둔 선생님 폼 종)."""
     j = json.load(open(os.path.join(PRIVATE, 'teacher_lines.json'), encoding='utf-8'))
     return [r for r in j if r['line'] == line]
 
