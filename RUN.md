@@ -50,6 +50,14 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 - `web/sprites/atlas.png` (`tools/build_atlas.py`) 는 옛 임시 몬스터 그림 — 그림판에 없는 번호일 때만 쓰임.
 - 그림 파일을 바꾸면 `web/sw.js`의 `VERSION`을 올려야 학생 폰에 반영된다.
 
+## 선생님 얼굴 합성 그림 (스타일 B, 2026-12)
+사진은 **저장소 밖** `C:/dev/projects/pokemon-hafs-private/teachers/` 에만 둠 (저장소가 공개라서 커밋 금지).
+1. 사진: `<이름>_정면.jpg` · `<이름>_측면.jpg`. 짝: `map.csv` 에 `이름,계열번호` (계열 번호 = 운영자 [포켓몬·퀴즈] → 선생님 폼, 또는 같은 폴더 `teacher_lines.json`).
+2. `python tools/teacher_face.py` → `out/<종 id>.png` (보통) · `<종 id>-s.png` (반짝) + `out/sheet.png` (원래 | 합성 한눈에). 한 사람만: `--only 이름`. 사진 없이 시험: `--demo --lines all`.
+3. 위치 · 크기가 어색하면 `tools/teacher_face_anchors.json` 의 그 종 (`hx` `hy` = 머리 가운데 96칸 좌표, `d` = 머리 지름, `dx` `dy` `scale`, `view` = front | side, `flip`) 을 고치고 2 다시.
+4. 올리기: `ADMIN_EMAIL=<운영진 아이디>@id.local ADMIN_PASSWORD=<비밀번호> node tools/upload_teacher_faces.mjs` (몇 종만: 뒤에 `35,36`). 되돌리기: `... --reset <종들|all>`.
+5. 선생님이 동의를 철회하면 운영자 [포켓몬·퀴즈] → 그 선생님 폼 → '선생님 동의 철회' (그림 · 이름 숨김). 축제 뒤에는 `--reset all` 로 그림을 지움.
+
 ## 실전(축제) 프로젝트 만들 때 체크리스트
 1. Supabase 새 프로젝트 (서울) → 데이터베이스 순서 (지금 파일 기준, README '실전 서버 만들기' 와 같음): `0001`→`0020` → 바로 `seed_battle.sql` → `0021`→`0039` → `seed_pokemon.sql` (0038 의 열 · 0039 의 특성 표를 쓰므로 0039 다음에만 됨) → `select count(*) from lines where ultra;` 가 0 이면 0038 의 울트라 · 전설 표시 update 두 줄을 다시 실행 → `0040`→`0059` → `seed_pokemon.sql` 한 번 더 (끝에서 `_forms_build()` 로 선생님 폼 · 일반 폼을 만듦, 여러 번 돌려도 안전) → `node tools/upload_pokemon_sprites.mjs` (실제 서버는 SUPA_URL · SUPA_KEY · ADMIN_EMAIL · ADMIN_PASSWORD, 103·106·1321·1324 포함) — 모두 사람이 없을 때. ⚠️ 이 순서는 파일 내용으로 맞춘 것이고 빈 데이터베이스에서 처음부터 돌려 본 적은 아직 없음 → 실전 전에 빈 프로젝트에서 한 번 돌려 볼 것. 실제 몬스터/퀴즈/QR은 운영자 페이지에서 입력 (seed.sql은 쓰지 않음).
 2. **첫 운영자 아이디 만들기** (0018): Supabase → SQL Editor 에서 `select public.bootstrap_staff('admin1', 'admin');` → 나온 `password` 로 운영자 페이지의 "아이디로 로그인". 나머지 운영진·부스 아이디는 운영자 페이지 → 운영진 탭에서 만들기 (비밀번호는 한 번만 보임). 이 함수는 앱·웹에서는 실행할 수 없음
