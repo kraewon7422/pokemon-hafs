@@ -691,7 +691,7 @@ console.log('\n[24] raids + special tickets');
   ok(st.collection.find(c => c.line_id === 1)?.stage === 3, 'arrives at stage 3 directly');
 
   // TV raid: token rotates; the printed static token is not accepted
-  const tv = (await admin.rpc('admin_create_raid', { p_species: 106, p_hp: 100000, p_minutes: 5, p_tv: true, p_kind: 'legend', p_title: '교장 선생님 레이드' })).data;
+  const tv = (await admin.rpc('admin_create_raid', { p_species: 106, p_hp: 100000, p_minutes: 5, p_tv: true, p_kind: 'legend', p_title: '아르세우스 레이드' })).data;
   const scr = (await booth.rpc('screen_raids')).data;
   const live = scr?.raids?.find(x => x.id === tv.id);
   ok(live && live.t && live.t !== tv.t && live.kind === 'legend', 'TV gets a rotating join token', live);
@@ -3893,7 +3893,7 @@ console.log('\n[61] 폼 (0052): 선생님 폼 · 일반 폼 (복사본) · 이�
     });
     ok(teach.length === 68 && bad.length === 0, `every teacher line (${teach.length}) has a normal form 1000+id with the same species (+20000), stats, types, dex`, bad.map((x) => x.id));
     ok(teach.every((t) => t.form_label && t.form_label.endsWith('쌤')) && L.get(12).form_label === '물리 쌤' && L.get(1).form_label === '국어 1 쌤', 'teacher labels (물리 쌤 · 국어 1 쌤)', [L.get(12).form_label, L.get(1).form_label]);
-    ok([35, 36, 37, 38, 41, 77, 79].every((id) => L.get(id)?.form_kind === 'special' && L.get(id).family_id === id), 'special legends (교장/교감 · 비밀 · 탐구 · 보상 · 야자 · 환상) = special, no copy');
+    ok([35, 36, 37, 38, 41, 77, 79].every((id) => L.get(id)?.form_kind === 'special' && L.get(id).family_id === id), 'special legends (수호 전설 · 비밀 · 탐구 · 보상 · 야자 · 환상) = special, no copy');
     const ev = sp.filter((s) => s.id === 1321 || s.id === 1324);
     ok(ev.map((s) => s.dex).join() === '658,25' && L.get(441).form_kind === 'event' && L.get(441).family_id === 354 && L.get(442).family_id === 1012
        && ev[0].form_of === 1062 && ev[1].form_of === 20035, 'event forms: 지우개굴닌자 in the 개굴닌자 family (658), 지우의 피카츄 in the 피카츄 family (25)', ev);
