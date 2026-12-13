@@ -23,7 +23,10 @@ const rpc = async (tok, fn, args = {}) => {
   return { ms: performance.now() - t0, ok: r.ok, status: r.status, body: txt ? JSON.parse(txt) : null };
 };
 
-const admin = await login('admin@staff.test');
+// 운영자: ADMIN_EMAIL · ADMIN_PASSWORD (운영진 아이디 = <아이디>@id.local) 가 있으면 그것, 없으면 예전 시험 계정 (2026-11-16 부터 잠김)
+const admin = process.env.ADMIN_EMAIL
+  ? (await (await fetch(`${URL_}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }) })).json()).access_token
+  : await login('admin@staff.test');
 // 요청 섞음을 임시 학생 여러 명에게 나눠 보냄 (기본 24명, 네 번째 숫자로 바꿈 · 로그인 제한 때문에 25명 이하).
 // 게임 함수는 대부분 그 학생의 profiles 줄을 잠그므로, 계정 4개에 600명 몫을 몰면 한 줄에 줄이 길게 서서 실제보다 훨씬 느리게 나옴.
 const NPL = Math.min(25, Number(process.argv[4] || 24));

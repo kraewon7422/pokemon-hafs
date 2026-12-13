@@ -138,7 +138,7 @@ const SUBTABS = {
 const GUIDES = {
   dash: ['지금 축제가 잘 돌아가는지 한눈에 봐요 (10초마다 저절로 새로 고침).',
     '빨간 칸·빨간 안내가 보이면 먼저 처리하세요: 게임 정지, 포켓몬 미설정 QR, 앱 오류 등.',
-    '교장·교감 선생님 레이드를 TV에 바로 띄울 수 있어요.'],
+    '학교 수호 전설 (아르세우스 · 기라티나) 레이드를 TV에 바로 띄울 수 있어요.'],
   ops: ['축제 당일에 자주 만지는 스위치가 모두 여기 있어요.',
     '비상 스위치(게임 정지), 셀프 지급(부스가 너무 밀릴 때), 공지, 축제 끝나는 시각, 상품 안내.',
     '레이드 보상 방식과 부스 포켓몬이 도망갈 확률도 여기서 바로 바꿀 수 있어요.'],
@@ -567,13 +567,13 @@ async function tabDash() {
 }
 
 // 전설 출현: rotating QRs appear on the TV (screen.html) only while switched on here
-// 현황판: 교장·교감 선생님 TV 레이드 바로 시작 (0013). 시간대 전설(아침·점심·저녁)은 TV 화면이 알아서 열어요.
+// 현황판: 학교 수호 전설 (아르세우스 · 기라티나) TV 레이드 바로 시작 (0013). 시간대 전설(아침·점심·저녁)은 TV 화면이 알아서 열어요.
 function legendCard() {
   const quick = (sp, label) => {
     const btn = h('button.btn.go', `${label} 레이드 시작`);
     btn.onclick = () => busy(btn, async () => {
       if (!confirm(`${label} 레이드를 TV 대형 화면에 띄울까요? (체력 30,000 · 10분)`)) return;
-      await rpc('admin_create_raid', { p_species: sp, p_hp: 30000, p_minutes: 10, p_tv: true, p_title: `${label} 선생님 레이드`, p_kind: 'legend', p_shiny: false });
+      await rpc('admin_create_raid', { p_species: sp, p_hp: 30000, p_minutes: 10, p_tv: true, p_title: `${label} 레이드`, p_kind: 'legend', p_shiny: false });
       toast(`${label} 레이드를 열었어요. TV 화면에 QR이 떠요.`);
     });
     return h('div.stack', spriteImg(sp), btn);
@@ -581,7 +581,7 @@ function legendCard() {
   return h('div.box.stack',
     h('h2', '⚡ 전설 레이드 (TV 대형 화면)'),
     h('p.small-txt.muted', '누르면 TV에 보스와 30초마다 바뀌는 참가 QR이 떠요. 학생들이 찍고 다 같이 탭해서 쓰러뜨리면 모두 보상을 받아요 (특별 티켓 또는 앱에서 잡기 — [레이드] 탭의 보상 방식).'),
-    h('div.row', quick(106, '교장'), quick(103, '교감')));
+    h('div.row', quick(106, '아르세우스'), quick(103, '기라티나')));
 }
 
 async function refreshStats(redraw = true) {
@@ -1228,7 +1228,7 @@ async function formPanel(l, f, redraw) {
   out.push(h('div.box.stack', h('h2', k === 'event' ? `이벤트 폼 · ${spOfLine(l)[0]?.name || ''}` : `특별 전설 · ${l.teacher}`),
     h('p.small-txt.muted', k === 'event'
       ? '이상한 소포로만 받는 모습이에요 (전설 · 소포 탭 → 소포 만들기 → 이벤트 포켓몬 단추). 도감 수에는 안 세요.'
-      : '학교 특별 전설 자리예요 (교장/교감 · 탐구 활동 · 야자 · 비밀 · 환상). 선생님 폼을 붙이지 않아요.'),
+      : '학교 특별 전설 자리예요 (수호 전설 · 탐구 활동 · 야자 · 비밀 · 환상). 선생님 폼을 붙이지 않아요.'),
     spCards(l, redraw)));
   return out;
 }
@@ -2365,7 +2365,7 @@ async function tabRaid() {
       const [label, cls] = STATUS[r.status] || [r.status, 'off'];
       return h('tr',
         h('td', spriteCanvas(r.species_id, 40, r.shiny ? 'shiny' : 'normal')),
-        h('td', h('b', `${r.shiny ? '✦ ' : ''}${r.title}`), h('br'), h('small.muted', `${r.q} · ${r.kind === 'slot' ? '시간대 전설' : r.kind === 'legend' ? '교장·교감' : '운영자'} · ${r.tv ? 'TV' : '인쇄 QR'}`)),
+        h('td', h('b', `${r.shiny ? '✦ ' : ''}${r.title}`), h('br'), h('small.muted', `${r.q} · ${r.kind === 'slot' ? '시간대 전설' : r.kind === 'legend' ? '수호 전설' : '운영자'} · ${r.tv ? 'TV' : '인쇄 QR'}`)),
         h('td', chip(label, cls)),
         h('td.mono', `${r.hp.toLocaleString()} / ${r.hp_max.toLocaleString()}`),
         h('td.num', r.players), h('td.num', r.rewarded ?? 0), h('td', fmtTime(r.ends_at)),

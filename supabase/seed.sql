@@ -17,7 +17,7 @@ from (values
   (28, '한국사 선생님 1', '한국사', 'common'), (29, '한국사 선생님 2', '한국사', 'common'), (30, '한국사 선생님 3', '한국사', 'common'),
   (31, '음악 선생님', '음악', 'common'),
   (32, '체육 선생님 1', '체육', 'common'), (33, '체육 선생님 2', '체육', 'common'), (34, '체육 선생님 3', '체육', 'common'),
-  (35, '교감 선생님', '전설', 'legendary'), (36, '교장 선생님', '전설', 'legendary')   -- 36 학사쟈 = 교장, 35 금관오스 = 교감
+  (35, '학교 그림자 전설', '전설', 'legendary'), (36, '학교 수호 전설', '전설', 'legendary')   -- 0060: 교장·교감 표시 뺌
 ) v(id, teacher, subject, rarity);
 -- 이스터에그: 비밀 몬스터 (지도에 없는 비밀 QR S01 에서만, 도감 완성 조건에서 빠짐)
 insert into public.lines (id, teacher, subject, rarity, max_stage, secret, bonus) values (37, '비밀 몬스터', '비밀', 'legendary', 1, true, true);
