@@ -248,7 +248,7 @@ export function sync(opts = {}) {
       S.snap = { ...res.state, ver: res.ver, synced_at: new Date().toISOString() };
       refreshCatalogIfOld();
       await kv.set('snap', S.snap);
-      loadBag().catch(() => {});                   // 장소 QR·퀴즈·배틀에서 주운 물건 알림 (0020)
+      loadBag().catch(() => {});                   // 장소 QR·잡기·배틀에서 주운 물건 알림 (0020)
 
       // new redemptions → celebrate
       const fresh = S.snap.tickets.filter((t) => t.status === 'redeemed' && t.species_id && !S.celebrated.has(t.nonce) && t.qr_id !== 'GIFT');   // 0038: 소포는 잡기 장면 없이 알림 연출로
@@ -361,7 +361,7 @@ export function renderStatus() {
     waiting ? ` · 보낼 티켓 ${waiting}` : '');
   const homeBtn = $('nav.tabs [data-tab="home"]');
   homeBtn?.querySelector('.badge')?.remove();
-  const n = (S.snap?.quizzes?.length || 0) + bag().length;
+  const n = bag().length;
   if (homeBtn && n) homeBtn.append(h('span.badge', n));
   // 0038: 새 알림이 있던 탭에 ★ (그 탭을 열면 사라짐) · 소포 단추의 ★
   const stars = noticeTabs();
@@ -387,10 +387,8 @@ export function renderTab() {
 
 // the ONE thing the student should do next
 export function nextAction() {
-  const quizzes = S.snap.quizzes || [];
   const items = bag();
   const p = S.snap.profile;
-  if (quizzes.length) return [pix('memo', 'l'), `퀴즈 ${quizzes.length}개! 맞히면 가끔 진화의 돌`, 'gold', () => openQuiz()];
   if (items.length) return [pix('ticket', 'l'), `티켓 ${items.length}장! 메인 부스로 가요`, 'primary', openBag];
   const ev = evolvable();
   if (p.evo_tickets > 0 && ev.length) {
@@ -1133,7 +1131,7 @@ export async function openBag() {
   ov.onclose = () => { clearInterval(poll); S.bagOpen = false; wakeLock?.release?.().catch(() => {}); wakeLock = null; };
 }
 
-// ───────────────────────── 획득 축하 + 퀴즈 ─────────────────────────
+// ───────────────────────── 획득 축하 ─────────────────────────
 
 export let celebrating = false;
 
@@ -1314,8 +1312,7 @@ export async function celebrate(tickets, prevLines) {
   celebrating = false;
   if (changed) await sync({ force: true });   // 도망친 포켓몬은 서버가 가져감 → 도감·점수 새로
   renderTab();
-  if (await maybeDexComplete()) return;
-  if (S.snap.quizzes?.length) openQuiz();
+  await maybeDexComplete();
 }
 
 // ───────── 레이드 보스 잡기 (0030 raid_mode 'catch'): HAFS 볼 N개, 다 빗나가면 도망 · 걸어서 만난 야생 포켓몬 (0032): 몬스터볼 N개 ─────────
@@ -1445,60 +1442,6 @@ export async function catchEncounter(enc) {
   }
 }
 
-export function openQuiz() {
-  const q = S.snap.quizzes?.[0];
-  if (!q) return;
-  const sp = speciesOf(spIdOfLine(q.line_id, 1));
-  let picked = -1;
-  const decide = h('button.btn.big.primary', { disabled: true }, '결정');
-  const result = h('div');
-  const btns = q.choices.map((c, i) => h('button.btn.choice', {
-    'aria-pressed': 'false',
-    onclick: () => {
-      if (decide.dataset.done) return;
-      sfx.blip(); picked = i;
-      btns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
-      decide.disabled = false;
-    },
-  }, c));
-  decide.onclick = async () => {
-    if (picked < 0) return;
-    decide.disabled = true;
-    let r;
-    try {
-      r = await rpc('answer_quiz', { p_attempt: q.attempt_id, p_choice: picked }, { retries: 1 });
-    } catch (e) {
-      decide.disabled = false;
-      result.replaceChildren(h('p.err', e.offline ? '인터넷이 연결되면 제출할 수 있어요. 퀴즈는 사라지지 않아요!' : errorText(e.message)));
-      if (e.message === 'NO_QUIZ') { S.snap.quizzes.shift(); closeOverlay(); sync({ force: true }); }
-      return;
-    }
-    decide.dataset.done = '1';
-    btns[r.answer_pos]?.classList.add('right');
-    if (!r.correct) btns[picked].classList.add('wrong');
-    if (!S.snap) return;   // 답을 보내는 사이 로그아웃
-    S.snap.quizzes.shift();
-    S.snap.profile.evo_tickets = r.evo_tickets;
-    await kv.set('snap', S.snap);
-    if (r.correct) { sfx.correct(); vibrate(60); } else sfx.wrong();
-    result.replaceChildren(h('div.box', r.correct
-      ? (r.granted ? '정답! 진화의 돌을 1개 얻었다! (돌로 진화하는 포켓몬이나, 진화 레벨 전에 쓸 수 있어요)' : '정답! (이번엔 진화의 돌이 없었어요)')
-      : `아쉬워요! ${josa(sp?.name || '포켓몬', '이', '가')} 고개를 젓는다…`));
-    decide.textContent = S.snap.quizzes.length ? '다음 퀴즈' : '닫기';
-    decide.disabled = false;
-    decide.onclick = () => { closeOverlay(); renderTab(); if (S.snap.quizzes.length) openQuiz(); };
-  };
-  sheet([
-    h('div.grab'),
-    h('div.box', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
-      sp && spriteCanvas(sp.id, 56), h('b', sp ? `${josa(sp.name, '이', '가')} 문제를 낸다!` : '퀴즈!')),
-    h('div.box.quiz-q', q.question),
-    h('div.choices', btns),
-    result,
-    decide,
-  ], { dismissable: false });
-}
-
 // ───────────────────────── overlays (with history so Android "back" closes them) ─────────────────────────
 
 export function overlay(content, kind = '') {
@@ -1522,7 +1465,7 @@ export function sheet(content, { dismissable = true } = {}) {
 export function closeOverlay({ fromPop = false, replacing = false } = {}) {
   const ov = S.overlay;
   if (!ov) return;
-  if (fromPop && ov.dataset.locked === '1') { history.pushState({ ov: true, tab: S.tab }, ''); return; }  // quiz/onboarding: back does nothing
+  if (fromPop && ov.dataset.locked === '1') { history.pushState({ ov: true, tab: S.tab }, ''); return; }  // onboarding: back does nothing
   S.overlay = null;
   ov.onclose?.();
   ov.remove();

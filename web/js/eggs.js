@@ -231,7 +231,7 @@ const rewardText = (r) => (r?.egg ? TIER[r.egg] : r?.item ? `${itemName(r.item)}
 const rewardIcon = (r) => (r?.egg ? eggImg('egg', r.egg, 0.8) : r?.evo ? pix('ticket', 'l') : pix('gift', 'l'));
 const GROUPS = [['도감', ['dex']], ['장소 · QR', ['places', 'scans', 'days']], ['배틀', ['wins']], ['레이드', ['raids']],
   ['알 · 걸음', ['eggsgot', 'hatch', 'purplehatch', 'steps']], ['포켓몬 키우기', ['shiny', 'evolves', 'stage3', 'rare', 'legend', 'maxlv', 'types', 'learned', 'held']],
-  ['퀴즈 · 룰렛', ['quiz', 'spins']], ['미니게임', ['games', 'mgplays', 'surf', 'dodge', 'land', 'cross']], ['비밀', ['secrets']]];
+  ['룰렛', ['spins']], ['미니게임', ['games', 'mgplays', 'surf', 'dodge', 'land', 'cross']], ['비밀', ['secrets']]];
 const groupOf = (kind) => GROUPS.find(([, ks]) => ks.includes(kind))?.[0] || '기타';
 const ready = (a) => a.done && !a.claimed;
 

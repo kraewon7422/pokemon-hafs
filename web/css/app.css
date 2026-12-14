@@ -189,15 +189,6 @@ nav.tabs .scan-tab:active .capsule { transform: translateY(3px); box-shadow: 0 1
 .textbox { min-height: 96px; font-size: var(--fs-m); white-space: pre-line; word-break: keep-all; overflow-wrap: break-word; }   /* 0042: 대사 줄 바꿈 (단어 중간에서 안 끊김) */
 .textbox .more { float: right; animation: blink .8s steps(1) infinite; }
 
-/* quiz */
-.quiz-q { font-size: var(--fs-m); }
-.choices { display: grid; gap: 8px; }
-.choice { text-align: left; justify-content: flex-start; padding-left: 34px; position: relative; }
-.choice[aria-pressed='true']::before { content: '▶'; position: absolute; left: 10px; }
-.choice.right { background: #b8f0b8; }
-.choice.right::after { content: '정답'; margin-left: auto; font-size: var(--fs-s); }
-.choice.wrong { background: #f8c0c0; text-decoration: line-through; }
-
 /* ranking */
 .seg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; }
 .seg button { border: 0; background: var(--paper); min-height: 44px; min-width: 0; padding: 4px 6px; word-break: keep-all; cursor: pointer; }

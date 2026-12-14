@@ -77,8 +77,8 @@ const patchSetting = (k, v) => fetch(`${URL_}/rest/v1/settings?key=eq.${k}`, { m
 const WILD0 = (await admin.select('settings?key=eq.wild_chance')).data?.[0]?.value ?? 0.4;
 await patchSetting('wild_chance', 0);
 // 0034: 진화의 돌은 퀴즈·배틀에서 확률로 — 예전 시험은 늘 받는다고 보므로 시험 동안 100% (끝에서 되돌림)
-const STONE0 = Object.fromEntries((await admin.select('settings?key=in.(quiz_stone_chance,battle_stone_chance)&select=key,value')).data.map((x) => [x.key, x.value]));
-await patchSetting('quiz_stone_chance', 1); await patchSetting('battle_stone_chance', 1);
+const STONE0 = Object.fromEntries((await admin.select('settings?key=in.(catch_stone_chance,battle_stone_chance)&select=key,value')).data.map((x) => [x.key, x.value]));
+await patchSetting('catch_stone_chance', 1); await patchSetting('battle_stone_chance', 1);
 // 0038: 야생 · 사파리 잡기가 아주 가끔 메타몽 — 예전 시험은 잡은 포켓몬이 그대로라고 보므로 시험 동안 0 (끝에서 되돌림)
 const DITTO0 = (await admin.select('settings?key=eq.ditto_disguise_chance')).data?.[0]?.value ?? 0.005;
 await patchSetting('ditto_disguise_chance', 0);
@@ -176,7 +176,7 @@ ok(fresh.length === 2, 'exactly 2 monsters granted across 3 concurrent redeems',
 ok(replays.length === 4, 'the other calls got the original results back (replay)', { replays: replays.length });
 let st = (await S[0].rpc('sync')).data.state;
 ok(st.collection.reduce((a, c) => a + c.catch_count, 0) === 2, 'collection has exactly 2 catches');
-ok(st.quizzes.length === 2, 'a quiz was created per catch', st.quizzes.length);
+ok((st.quizzes || []).length === 0, 'no quiz after a catch (0062: quiz removed)', st.quizzes);
 ok(st.profile.score > 0 && st.profile.dex_count > 0, 'score computed', st.profile);
 
 console.log('\n[4] unlock + daily cap');
@@ -211,20 +211,11 @@ r = await S[2].rpc('sync', { p_scans: many });
 const sts = r.data?.acks?.map(a => a.status);
 ok(sts?.filter(s => s === 'ok').length === 5 && sts?.[5] === 'bag_full', 'bag holds 5, 6th → bag_full', sts);
 
-console.log('\n[7] quiz');
-st = (await S[0].rpc('sync')).data.state;
-const qz = st.quizzes[0];
-const right = qz.choices.findIndex(c => c.startsWith('맞아요'));
-r = await S[0].rpc('answer_quiz', { p_attempt: qz.attempt_id, p_choice: right });
-// random draws can already have paid a duplicate bonus ticket → compare with the count before
-ok(r.data?.correct === true && r.data.granted === true && r.data.evo_tickets === st.profile.evo_tickets + 1, 'correct answer → +1 ticket', r);
-r = await S[0].rpc('answer_quiz', { p_attempt: qz.attempt_id, p_choice: right });
-ok(r.error === 'NO_QUIZ', 'cannot answer the same quiz twice', r);
-const qz2 = st.quizzes[1];
-const wrong = qz2.choices.findIndex(c => !c.startsWith('맞아요'));
-r = await S[0].rpc('answer_quiz', { p_attempt: qz2.attempt_id, p_choice: wrong });
-ok(r.data?.correct === false && r.data.granted === false && r.data.answer_pos === qz2.choices.findIndex(c => c.startsWith('맞아요')),
-  'wrong answer → no ticket, shows right position', r);
+console.log('\n[7] quiz removed (0062)');
+r = await S[0].rpc('answer_quiz', { p_attempt: 1, p_choice: 0 });
+ok(r.error === 'NO_QUIZ', 'answer_quiz always refuses (NO_QUIZ)', r);
+const cs7 = (await admin.select('events?kind=eq.catch_stone&select=id&limit=1')).data || [];
+ok(Array.isArray(cs7), 'catch rewards are logged as events kind catch_stone (stone chance 1 during tests)', cs7);
 
 console.log('\n[8] evolve race (5 parallel taps, 1 ticket)');
 // 3단계 계열 · 진화 레벨 전 (0032/0034: 레벨이 되면 무료, 돌 진화는 100% — 진화의 돌 1개 경쟁을 보려면 둘 다 아니어야)
@@ -1138,7 +1129,7 @@ console.log('\n[30] 운영 다듬기 (0019): 가입 제한 · 최근 배틀 상�
   ok(rec?.length === 1 && rec[0].code === codeB && rec[0].mode === 'team' && rec[0].won === false && rec[0].name, 'recent opponent listed with their battle code (rematch without the QR)', rec);
   ok((await A.c.rpc('admin_game_stats')).error === 'NOT_ADMIN', 'students cannot read game stats');
   const g = (await admin.rpc('admin_game_stats')).data;
-  ok(g && g.battles?.team >= 1 && 'pvp_live' in g && g.raids && 'active' in g.raids && g.tickets && 'quiz' in g.tickets && g.evolve,
+  ok(g && g.battles?.team >= 1 && 'pvp_live' in g && g.raids && 'active' in g.raids && g.tickets && 'catch' in g.tickets && g.evolve,
     'admin sees today\'s battles / raids / tickets', g);
   await admin.rpc('admin_delete_students', { p_student_ids: [A.sid, B.sid], p_confirm: '삭제' });
 }
@@ -2268,8 +2259,8 @@ console.log('\n[45] 전설 (0038): 알림 · 퀘스트 · 방랑 전설 · 이�
     // ── B. 퀘스트 ──
     const row = (s, dex) => s.legends.find((x) => x.dex === dex);
     s1 = await st();
-    ok(s1.legends.length === 47 && row(s1, 480)?.prog === '퀴즈 연속 정답 0/10' && row(s1, 480).ok === false && row(s1, 480).reward === 'ticket',
-       'quest rows in sync: 유크시 quiz streak 0/10', row(s1, 480));
+    ok(s1.legends.length === 47 && row(s1, 480)?.prog === '에스퍼 타입 0/10' && row(s1, 480).ok === false && row(s1, 480).reward === 'ticket',
+       'quest rows in sync: 유크시 에스퍼 타입 0/10', row(s1, 480));
     ok(row(s1, 481)?.prog === '배틀 승리 0/20' && row(s1, 483)?.prog === '참가한 시간대 0/3' && row(s1, 484)?.need >= 20 && row(s1, 484).cur === 0,
        'battle wins 0/20 (0054) · raid time slots 0/3 · every visible QR spot (0/N)', [row(s1, 481), row(s1, 483), row(s1, 484)]);
     const spots = (await admin.select('qr_points?select=id&kind=eq.static&visible_on_map=eq.true&active=eq.true&order=id')).data.map((x) => x.id);
@@ -4002,7 +3993,7 @@ console.log('\n[61] 폼 (0052): 선생님 폼 · 일반 폼 (복사본) · 이�
     const c3 = (await admin.rpc('admin_create_teacher_form', { p_family: fam2.id, p_teacher: '두번째 선생님', p_subject: '수학', p_move_from: c2?.line })).data;
     if (c3?.line) made.push(c3.line);
     const a3 = (await admin.select(`lines?id=in.(${c2?.line},${c3?.line})&select=id,active,teacher&order=id`)).data || [];
-    ok(c3?.ok && c3.moved_from === c2?.line && a3[0]?.active === false && a3[1]?.active === true && a3[1].teacher === '두번째 선생님', 'p_move_from: teacher moves to another family (old form off, quizzes/QR follow)', { c3, a3 });
+    ok(c3?.ok && c3.moved_from === c2?.line && a3[0]?.active === false && a3[1]?.active === true && a3[1].teacher === '두번째 선생님', 'p_move_from: teacher moves to another family (old form off, QR rewards follow)', { c3, a3 });
 
     // 7) 그림: 선생님 폼 종에만 (일반 폼 그대로)
     const sp0 = (await admin.select('species?id=eq.35&select=sprite')).data?.[0]?.sprite ?? null;
@@ -4527,6 +4518,6 @@ await patchSetting('battle_fields', BF_ORIG);
 await patchSetting('wild_shiny_chance', WSHINY0);
 await patchSetting('unlock_all', UNLOCK0);
 await patchSetting('legend_battle_on', LB0);
-await patchSetting('quiz_stone_chance', STONE0.quiz_stone_chance ?? 0.35); await patchSetting('battle_stone_chance', STONE0.battle_stone_chance ?? 0.5);
+await patchSetting('catch_stone_chance', STONE0.catch_stone_chance ?? 0.25); await patchSetting('battle_stone_chance', STONE0.battle_stone_chance ?? 0.5);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

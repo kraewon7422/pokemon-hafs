@@ -77,7 +77,7 @@ export const LEGEND_HINTS = [
   { dex: 646, space: 'snowpeak', teaser: '얼어붙은 빈 용', name: '큐레무', where: '설원 얼음 미끄럼 길 건너편 끝', cond: '레시라무·제크로무를 모두 잡아야 한대', ok: false },
   { dex: 789, space: 'star', teaser: '별의 아이', name: '코스모그', where: '울트라 스페이스 한가운데', cond: '울트라 스페이스에서 포켓몬을 5마리 잡아야 한대', ok: false },
   { dex: 800, space: 'star', teaser: '빛을 먹는 검은 포켓몬', name: '네크로즈마', where: '별의 제단 맨 위', cond: '코스모그를 잡아야 한대', ok: false },
-  { dex: 385, space: 'star', teaser: '소원을 들어주는 별', name: '지라치', where: '별의 제단 왼쪽 위', cond: '퀴즈를 7번 연속으로 맞혀야 한대', ok: false },
+  { dex: 385, space: 'star', teaser: '소원을 들어주는 별', name: '지라치', where: '별의 제단 왼쪽 위', cond: '포켓몬을 20마리 잡아야 한대', ok: false },
   { dex: 386, space: 'star', teaser: '우주에서 온 포켓몬', name: '테오키스', where: '별의 제단 오른쪽 위', cond: '울트라 스페이스에서 포켓몬을 8마리 잡아야 한대', ok: false },
   { dex: 720, space: 'desert', teaser: '고리로 무엇이든 부르는 포켓몬', name: '후파', where: '모래바람 지대 서쪽 유적 바닥', cond: '서로 다른 시간대의 레이드에 3번 참가해야 한대', ok: false },
   { dex: 494, space: 'ruins', teaser: '승리를 가져다주는 포켓몬', name: '비크티니', where: '고대 유적 지하 1층 왼쪽 위 구석', cond: '배틀에서 10번 이겨야 한대', ok: false },

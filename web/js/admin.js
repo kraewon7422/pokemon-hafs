@@ -1,4 +1,4 @@
-// Operator (admin) page. Tabs: 현황 · 축제 운영 · 장소·QR(관리/인쇄) · 포켓몬·퀴즈 · 레이드 · 학생·계정(학생/요청/쪽지) · 미니게임 · 성장·보상 · 운영진 · 고급 설정.
+// Operator (admin) page. Tabs: 현황 · 축제 운영 · 장소·QR(관리/인쇄) · 포켓몬 · 레이드 · 학생·계정(학생/요청/쪽지) · 미니게임 · 성장·보상 · 운영진 · 고급 설정.
 // Old hashes (#qr #print #stu #code #req #set) still open the right tab (TAB_ALIAS). Settings forms + DEFAULTS live near the end of the file.
 // Reads/writes catalog tables directly (RLS admin policies) and calls admin_* RPCs (supabase/migrations/0001_init.sql, 0003_review_fixes.sql).
 import { CONFIG } from './config.js';
@@ -29,7 +29,7 @@ const SETTING_HELP = {
   bag_max: '가방에 들어가는 티켓 최대 수',
   ticket_ttl_hours: '안 쓴 티켓이 만료되는 시간(시간)',
   token_grace_minutes: '토큰 교체 후 옛 토큰이 유효한 시간(분)',
-  quiz_ticket_daily_cap: '하루에 퀴즈로 받을 수 있는 진화의 돌 최대 수 (기본 30)',
+  catch_stone_daily_cap: '하루에 선생님 포켓몬을 잡아 받을 수 있는 진화의 돌 최대 수 (기본 30)',
   roulette_enabled: '진화의 돌 룰렛 ON/OFF (true/false)',
   code_self_signup: '구글 없이 고유번호 + 비밀번호로 새 계정을 만들 수 있게 할지 ON/OFF',
   reset_requests_per_10min: '비밀번호 초기화 요청을 10분 동안 전체에서 최대 몇 개 받을지 (장난 방지, 기본 30)',
@@ -59,7 +59,7 @@ const SETTING_HELP = {
   exp_need_mul: '경험치: 레벨 L → L+1 에 필요한 경험치 = 이 값 × L (기본 8, 크면 레벨이 느리게 오름)',
   exp_battle_mul: '경험치: 배틀 한 판 = 이 값 × 상대 평균 레벨 (기본 4)',
   exp_practice: '경험치: 연습 배틀 배율 (기본 0.5)', exp_lose: '경험치: 졌을 때 배율 (기본 0.4)',
-  drop_place: '물건: 장소 QR을 찍으면 물건이 나올 확률 (기본 0.3 = 30%)', drop_quiz: '물건: 퀴즈 정답 때 확률 (기본 0.4)',
+  drop_place: '물건: 장소 QR을 찍으면 물건이 나올 확률 (기본 0.3 = 30%)', catch_item_chance: '물건: 선생님 포켓몬을 잡을 때 확률 (기본 0.25)',
   drop_battle: '물건: 친구·실시간 배틀 승리 때 확률 (기본 0.5)', drop_practice: '물건: 연습 배틀 승리 때 확률 (기본 0.15)',
   drop_raid_tm: '물건: 레이드 승리 때 특별 기술머신 확률 (기본 0.3, 이상한사탕은 항상)',
   battle_item_max: '배틀: 한 배틀에 쓸 수 있는 회복약 수 (기본 2)', battle_turn_cap: '배틀: 이 턴이 지나면 남은 체력 비율로 승부 (기본 20, 3마리 · 2 대 2는 4마리 기준 — 팀이 크면 비례해서 늘어남)',
@@ -87,7 +87,7 @@ const SETTING_HELP = {
   wild_shiny_chance: '새로 잡는 포켓몬이 반짝일 확률 (0~1, 기본 0.001953125 = 1/512)',
   shiny_charm_mult: '빛나는 부적: 반짝이 확률 배수 (배, 기본 3)',
   ditto_disguise_chance: '야생 포켓몬이 사실 메타몽일 확률 (0~1, 기본 0.005 = 0.5%)',
-  quiz_stone_chance: '퀴즈 정답일 때 진화의 돌을 받을 확률 (0~1, 기본 0.35 = 35%)',
+  catch_stone_chance: '선생님 포켓몬을 잡을 때 진화의 돌을 받을 확률 (0~1, 기본 0.25 = 25%)',
   battle_stone_chance: '친구 배틀 승리 때 진화의 돌을 받을 확률 (0~1, 기본 0.5 = 50%)',
   steps_per_min_max: '걸음 세기: 1분에 인정하는 최대 걸음 (흔들기 방지, 기본 200)',
   steps_day_max: '걸음 세기: 하루에 인정하는 최대 걸음 (기본 30000)',
@@ -123,7 +123,7 @@ const SETTING_HELP = {
   tmp_seed_exec_open: '개발용: 큰 데이터 넣기 임시 함수 열기 (평소 false, 실전에서는 반드시 false)',
 };
 const TABS = [
-  ['dash', '현황'], ['ops', '축제 운영'], ['place', '장소·QR'], ['mon', '포켓몬·퀴즈'], ['raid', '레이드'], ['people', '학생·계정'],
+  ['dash', '현황'], ['ops', '축제 운영'], ['place', '장소·QR'], ['mon', '포켓몬'], ['raid', '레이드'], ['people', '학생·계정'],
   ['mg', '미니게임'], ['grow', '성장·보상'], ['legend', '전설·소포'], ['staff', '운영진'], ['adv', '고급 설정'],
 ];
 // 예전 탭 주소(#qr, #set …) → 새 탭 [탭, 작은 탭]. 북마크·옛 링크가 계속 열리게.
@@ -146,8 +146,8 @@ const GUIDES = {
     'QR이 유출(사진 공유)됐으면 [토큰 교체]로 새 QR을 만들고 다시 인쇄해서 붙여요.',
     '[QR 인쇄]에서 A4에 2장씩 인쇄하거나 PNG로 저장해요.'],
   mon: ['포켓몬은 가족 (진화로 이어지는 묶음, 갈래 진화 포함) 마다 한 줄이에요. 한 가족에 모습 (폼) 이 여러 개 있어요: 일반 (야생) · 선생님 (예: "물리 쌤의 피카츄") · 이벤트.',
-    '선생님 붙이기 = 가족을 고르고 [+ 선생님 폼 만들기]. 선생님 폼은 장소 QR · 퀴즈로만 나오고, 잡으면 학교 도감 칸이 채워져요. 일반 폼은 그대로 야생 · 사파리존에서 나와요.',
-    '선생님 빼기 = 그 선생님 폼에서 [선생님 폼 끄기]. 학생이 잡은 포켓몬은 그대로 남아요. 다른 포켓몬으로 바꾸려면 [다른 포켓몬으로 옮기기] (퀴즈 · 장소 QR 이 함께 옮겨짐).',
+    '선생님 붙이기 = 가족을 고르고 [+ 선생님 폼 만들기]. 선생님 폼은 장소 QR 로만 나오고, 잡으면 학교 도감 칸이 채워져요. 일반 폼은 그대로 야생 · 사파리존에서 나와요.',
+    '선생님 빼기 = 그 선생님 폼에서 [선생님 폼 끄기]. 학생이 잡은 포켓몬은 그대로 남아요. 다른 포켓몬으로 바꾸려면 [다른 포켓몬으로 옮기기] (장소 QR 보상이 함께 옮겨짐).',
     '[선생님 찾기] = 선생님 → 과목 → 포켓몬 표. 선생님 얼굴 그림은 그 선생님 폼에서 올리면 그 폼에만 쓰여요. 동의를 철회하면 [선생님 동의 철회]를 켜서 숨겨요.'],
   raid: ['레이드 = 모두가 함께 보스를 탭해서 쓰러뜨리는 이벤트예요.',
     '[레이드 열기]로 아무 포켓몬이나 지금 바로 열 수 있어요 (TV 화면 또는 인쇄 QR).',
@@ -160,7 +160,7 @@ const GUIDES = {
   mg: ['미니게임이 열리는 포켓몬 수를 정하고, 문제가 생긴 게임만 잠깐 꺼요.',
     '이상한(부정) 기록을 지우거나, 연습 기간이 끝나면 랭킹을 초기화해요.'],
   legend: ['이상한 소포 (선물 코드) 를 만들고, 받은 수를 보고, 끄거나 지워요. 환상의 포켓몬 (지라치 · 테오키스 …) 은 소포로만 받을 수 있어요.',
-    '전설 퀘스트의 숫자 (예: 퀴즈 10번 연속 정답) 와 사파리존 전설 · 방랑 전설 · 메타몽 변신 확률을 정해요.',
+    '전설 퀘스트의 숫자 (예: 포켓몬 20마리 잡기) 와 사파리존 전설 · 방랑 전설 · 메타몽 변신 확률을 정해요.',
     '방랑 전설 (라이코 · 앤테이 · 스이쿤) 이 지금 어느 장소 QR에 있는지도 여기서 볼 수 있어요 (학생에게는 소문만 보여요).'],
   grow: ['알 부화 걸음 수, 반짝이 확률, 잡기 경험치, 레벨이 오르는 방법, 물건이 나올 확률 등을 정해요.',
     '[진화 갈래]: 이브이처럼 진화 모습이 여러 가지인 포켓몬이 어느 모습으로 잘 진화할지 정해요 (기본 = 모두 같은 확률).',
@@ -675,17 +675,6 @@ function dashBody() {
           h('td', h('span', { class: late ? 'warn-txt' : 'ok-txt' }, p.last_seen ? timeAgo(p.last_seen) : '기록 없음')));
       })))) : h('p.muted', '스태프 계정이 없어요.'));
 
-  const quiz = (s.quiz || []).slice().sort((a, b) => a.line_id - b.line_id);
-  const quizBox = h('div.box',
-    h('h2', '퀴즈 정답률 (계열별)'),
-    quiz.length ? h('div.tbl-wrap', h('table.tbl',
-      h('thead', h('tr', h('th', '계열'), h('th.num', '푼 수'), h('th.num', '정답'), h('th', '정답률'))),
-      h('tbody', quiz.map((z) => {
-        const r = pct(z.correct, z.answered);
-        return h('tr', h('td', lineName(z.line_id)), h('td.num', z.answered), h('td.num', z.correct),
-          h('td', h('div.bar.mini-bar', h('i', { style: { width: r + '%' } })), ` ${r}%`));
-      })))) : h('p.muted', '아직 푼 퀴즈가 없어요.'));
-
   const errs = s.errors_recent || [];
   const errBox = h('div.box',
     h('h2', '최근 앱 오류'),
@@ -711,11 +700,11 @@ function dashBody() {
       tile('배틀 승리 보상', g.battle_wins, '진화의 돌 1개씩'),
       tile('레이드', g.raids.active, `진행 중 · 오늘 승리 ${g.raids.won} · 실패 ${g.raids.failed}`, g.raids.active ? 'good' : ''),
       tile('레이드 참가', g.raids.players, '오늘 참가한 학생'),
-      tile('나간 진화의 돌', (g.tickets.quiz || 0) + (g.tickets.roulette || 0) + (g.tickets.battle || 0),
-        `퀴즈 ${g.tickets.quiz} · 룰렛 ${g.tickets.roulette} · 배틀 ${g.tickets.battle}`),
+      tile('나간 진화의 돌', (g.tickets.catch || 0) + (g.tickets.roulette || 0) + (g.tickets.battle || 0),
+        `잡기 ${g.tickets.catch || 0} · 룰렛 ${g.tickets.roulette} · 배틀 ${g.tickets.battle}`),
       tile('오늘 진화', g.evolve.success, `${g.evolve.tries}번 시도`)));
 
-  return [...notices, legendCard(), tiles, game, chart, h('div.cols', h('div', qrTable), h('div', staffBox, quizBox, errBox))];
+  return [...notices, legendCard(), tiles, game, chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
 }
 
 function chartSVG(series) {
@@ -1037,7 +1026,7 @@ function savePng(q, sec, url) {
   }, 'image/png');
 }
 
-// ───────────────────────── 4. 포켓몬·퀴즈 ─────────────────────────
+// ───────────────────────── 4. 포켓몬 ─────────────────────────
 
 // 0052: 포켓몬 탭 = 가족 (진화 계열 + 갈래) 마다 한 줄, 가족 안에 폼 (일반 · 선생님 · 이벤트 · 특별 전설). '선생님 찾기' = 선생님 → 포켓몬 표.
 //   선생님 배정 = 가족에 '선생님 폼 만들기' (admin_create_teacher_form), 빼기 = '선생님 폼 끄기' (admin_set_form_active), 이름 = admin_rename_teacher.
@@ -1080,9 +1069,6 @@ const famMatch = (f, q) => !q || [...f.names, ...f.lines.flatMap((l) => [l.teach
 
 async function tabMon() {
   await Promise.all([loadCatalog(), atlasCap, spritesReady, refreshSprites().catch(() => {})]);
-  const qz = await tq(selectAll('quizzes', 'line_id', (q) => q.order('line_id')));
-  S.quizCount = new Map();
-  for (const z of qz) S.quizCount.set(z.line_id, (S.quizCount.get(z.line_id) || 0) + 1);
   const fams = buildFamilies();
   S.famById = new Map(fams.map((f) => [f.id, f]));
   if (!S.selFam || !S.famById.has(S.selFam)) S.selFam = fams.find((f) => f.teachers.length)?.id ?? fams[0]?.id;
@@ -1114,7 +1100,7 @@ async function tabMon() {
       listEl.replaceChildren(rows.length ? h('div.tbl-wrap', h('table.tbl.teacher-tbl',
         h('thead', h('tr', h('th', '선생님 · 과목'), h('th', '포켓몬'), h('th', '상태'))),
         h('tbody', rows.map(({ l }) => h(`tr.click${famOf(l) === S.selFam && S.selForm === l.id ? '.sel' : ''}`, { tabindex: 0, onclick: () => open(famOf(l), l.id), onkeydown: (e) => { if (e.key === 'Enter') open(famOf(l), l.id); } },
-          h('td', h('b', l.teacher), h('br'), h('small.muted', `${l.subject} · 퀴즈 ${S.quizCount.get(l.id) || 0}`)),
+          h('td', h('b', l.teacher), h('br'), h('small.muted', l.subject)),
           h('td', h('span.tt-mon', sprite(firstSp(l)?.id, 32), h('span', chainName(l)))),
           h('td', l.active ? chip('켜짐', 'ok') : chip('꺼짐', 'off'), l.withdrawn ? chip('동의 철회', 'hot') : null)))))) : h('p.muted', '찾는 선생님이 없어요.'));
       return;
@@ -1215,14 +1201,13 @@ async function formPanel(l, f, redraw) {
     const move = h('button.btn', { type: 'button', onclick: () => moveTeacher(l, redraw).catch(fail) }, '다른 포켓몬으로 옮기기');
     out.push(h('div.box.stack',
       h('div.row', h('h2', `선생님 폼 · ${l.teacher}`), h('span', { style: { flex: 1 } }), l.active ? chip('켜짐', 'ok') : chip('꺼짐', 'off')),
-      h('p.small-txt.muted', `이 폼은 장소 QR · 퀴즈로만 나와요 (야생 · 사파리 · 알에는 안 나옴). 잡으면 학교 도감 칸이 채워져요. 퀴즈 ${S.quizCount.get(l.id) || 0}개.`),
-      !l.active ? h('p.notice', '꺼진 폼이에요: QR · 퀴즈에서 안 나오고 학교 도감 칸에서도 빠졌어요. 학생이 이미 잡은 포켓몬은 그대로 있어요.') : null,
+      h('p.small-txt.muted', '이 폼은 장소 QR 로만 나와요 (야생 · 사파리 · 알에는 안 나옴). 잡으면 학교 도감 칸이 채워지고, 가끔 진화의 돌 · 물건이 같이 나와요.'),
+      !l.active ? h('p.notice', '꺼진 폼이에요: QR 에서 안 나오고 학교 도감 칸에서도 빠졌어요. 학생이 이미 잡은 포켓몬은 그대로 있어요.') : null,
       h('datalist#subjects-t', SUBJECTS.filter((x) => x !== '전설').map((x) => h('option', { value: x }))),
       h('div.fields', field('선생님', tname), field('과목', tsub), h('div.fld', h('span', ' '), save)), preview,
       h('div.row', onoff, move, wd.el)));
     out.push(h('div.box.stack', h('h2', '선생님 얼굴 그림'),
       h('p.small-txt.muted', '여기 올린 그림은 이 선생님 폼에만 쓰여요. 같은 포켓몬의 일반 모습 (야생) 은 원래 그림 그대로예요.'), spCards(l, redraw)));
-    out.push(await quizSection(l));
     return out;
   }
   out.push(h('div.box.stack', h('h2', k === 'event' ? `이벤트 폼 · ${spOfLine(l)[0]?.name || ''}` : `특별 전설 · ${l.teacher}`),
@@ -1244,9 +1229,9 @@ async function toggleTeacherForm(l, f, redraw) {
     const n = schoolLoss(l);
     if (!await confirmBox(`${l.teacher} 폼 끄기`, [
       `"${teacherLabel(l)}의 ${firstSp(l)?.name}" 폼을 꺼요.`,
-      h('ul.tight', h('li', '장소 QR · 퀴즈에서 이 선생님 포켓몬이 더 이상 안 나와요.'),
+      h('ul.tight', h('li', '장소 QR 에서 이 선생님 포켓몬이 더 이상 안 나와요.'),
         h('li', `학교 도감 칸이 ${n}칸 줄어요 (해금 · 도감 보상 기준도 그만큼 바뀌어요). 이미 잡은 학생은 그 칸이 계속 채워진 채로 남아요.`),
-        h('li', '학생이 잡은 포켓몬은 지워지지 않아요. 퀴즈 · 장소 QR 보상은 이 폼에 남아 있어서 다시 켜면 그대로 나와요.')),
+        h('li', '학생이 잡은 포켓몬은 지워지지 않아요. 장소 QR 보상은 이 폼에 남아 있어서 다시 켜면 그대로 나와요.')),
     ], { ok: '끄기', danger: true })) return;
   } else if (activeTeacher(f)) {
     toast(`이 가족에는 이미 켜진 선생님 폼 (${activeTeacher(f).teacher}) 이 있어요. 먼저 그것을 꺼 주세요.`, 5000); return;
@@ -1265,8 +1250,8 @@ async function createTeacherForm(f, redraw) {
   const pv = h('p.small-txt');
   tname.oninput = () => { const t = tname.value.trim(); pv.textContent = t ? `학생 앱 이름: "${teacherLabel({ teacher: t })}의 ${firstSp(f.root)?.name}"` : ''; };
   const body = h('div.stack',
-    h('p', `${famLabel(f)} 가족에 선생님 폼을 만들어요. 같은 포켓몬이지만 이름 앞에 선생님이 붙고, 장소 QR · 퀴즈로만 나와요.`),
-    old ? h('p.notice', `지금 이 가족에는 ${old.teacher} (${old.subject}) 폼이 켜져 있어요. 오타만 고치려면 그 폼에서 "이름 · 과목 저장" 을 쓰세요. 여기서 만들면 ${old.teacher} 폼은 꺼져요 (잡은 학생 것은 그대로, 퀴즈는 ${old.teacher} 폼에 남음).`) : null,
+    h('p', `${famLabel(f)} 가족에 선생님 폼을 만들어요. 같은 포켓몬이지만 이름 앞에 선생님이 붙고, 장소 QR 로만 나와요.`),
+    old ? h('p.notice', `지금 이 가족에는 ${old.teacher} (${old.subject}) 폼이 켜져 있어요. 오타만 고치려면 그 폼에서 "이름 · 과목 저장" 을 쓰세요. 여기서 만들면 ${old.teacher} 폼은 꺼져요 (잡은 학생 것은 그대로).`) : null,
     h('datalist#subjects-new', SUBJECTS.filter((x) => x !== '전설').map((x) => h('option', { value: x }))),
     h('div.fields', field('선생님 이름', tname), field('과목', tsub)), pv,
     h('p.small-txt.muted', '갈래 진화 가족 (이브이 등) 도 돼요 — 진화하면 그 선생님 폼 안의 갈래 중 하나가 무작위로 나와요.'),
@@ -1279,12 +1264,12 @@ async function createTeacherForm(f, redraw) {
     } },
   ]);
   if (!r) return;
-  toast(`${r.label}의 ${firstSp(f.root)?.name} 폼을 만들었어요. 퀴즈를 넣고, 원하면 선생님 얼굴 그림을 올려 주세요.`, 6000);
+  toast(`${r.label}의 ${firstSp(f.root)?.name} 폼을 만들었어요. 장소 QR 보상에 넣고, 원하면 선생님 얼굴 그림을 올려 주세요.`, 6000);
   S.selFam = f.id; S.selForm = r.line;
   await redraw();
 }
 
-// 선생님을 다른 가족으로 옮기기: 새 가족에 같은 이름의 선생님 폼 + 퀴즈 · 장소 QR 보상이 따라감, 원래 폼은 꺼짐
+// 선생님을 다른 가족으로 옮기기: 새 가족에 같은 이름의 선생님 폼 + 장소 QR 보상이 따라감, 원래 폼은 꺼짐
 async function moveTeacher(l, redraw) {
   const fams = buildFamilies().filter((f) => f.id !== famOf(l) && formKindOf(f.root) === 'normal' && !f.specials.length);
   const sel = h('select.inp', byType(fams.map((f) => f.root)).map(([t, roots]) => h('optgroup', { label: t },
@@ -1292,7 +1277,7 @@ async function moveTeacher(l, redraw) {
       return h('option', { value: f.id }, `${famLabel(f)}${at ? ` — 지금 ${at.teacher}` : ''}`); }))));
   const body = h('div.stack',
     h('p', `${l.teacher} (${l.subject}) 를 다른 포켓몬으로 옮겨요.`),
-    h('ul.small-txt.tight', h('li', '새 포켓몬 가족에 같은 이름의 선생님 폼이 생기고, 퀴즈 · 장소 QR 보상이 함께 옮겨져요.'),
+    h('ul.small-txt.tight', h('li', '새 포켓몬 가족에 같은 이름의 선생님 폼이 생기고, 장소 QR 보상이 함께 옮겨져요.'),
       h('li', `지금 폼 (${chainName(l)}) 은 꺼져요. 학생이 이미 잡은 것은 그대로 남아요.`),
       h('li', '옮길 가족에 이미 켜진 선생님 폼이 있으면 그 폼도 꺼져요.')),
     field('옮길 포켓몬 가족', sel));
@@ -1301,7 +1286,7 @@ async function moveTeacher(l, redraw) {
     { label: '옮기기', cls: 'go', onClick: () => rpc('admin_create_teacher_form', { p_family: Number(sel.value), p_teacher: l.teacher, p_subject: l.subject, p_move_from: l.id, p_replace: true }) },
   ]);
   if (!r) return;
-  toast(`${l.teacher} → ${famLabel(S.famById.get(r.family) || { root: S.lineById.get(r.family) })} (퀴즈 ${r.quizzes}개 · QR ${r.qr_rewards}곳 옮김)`, 6000);
+  toast(`${l.teacher} → ${famLabel(S.famById.get(r.family) || { root: S.lineById.get(r.family) })} (QR ${r.qr_rewards}곳 옮김)`, 6000);
   S.selFam = r.family; S.selForm = r.line;
   await redraw();
 }
@@ -1439,81 +1424,6 @@ async function resetPic(dex, redraw) {
   await refreshSprites().catch(() => {});
   toast(keep ? '원래 그림으로 돌렸어요.' : '그림을 지웠어요.');
   await redraw();
-}
-
-async function quizSection(l) {
-  const quizzes = await tq(sb.from('quizzes').select('id,question,choices,active').eq('line_id', l.id).order('id'));
-  const answers = quizzes.length ? await tq(sb.from('quiz_answers').select('quiz_id,answer').in('quiz_id', quizzes.map((z) => z.id))) : [];
-  const ans = new Map(answers.map((a) => [a.quiz_id, a.answer]));
-  const box = h('div.box.stack',
-    h('div.row', h('h2', `퀴즈 (${quizzes.length}개)`), h('span', { style: { flex: 1 } }),
-      h('button.btn.small.go', { onclick: () => editQuiz(l, null, null) }, '+ 퀴즈 추가')),
-    h('p.notice.red', '쌤 외모·사생활 금지! 과목/학교 관련 문제만 내 주세요. 학생은 같은 문제를 두 번 받지 않아요.'),
-    quizzes.length ? null : h('p.muted', '아직 퀴즈가 없어요. 퀴즈가 없으면 이 포켓몬을 잡아도 진화의 돌 기회가 없어요.'),
-    quizzes.map((z, i) => {
-      const a = ans.get(z.id);
-      return h('div.quiz-item',
-        h('div.row', h('b', `Q${i + 1}.`), h('span', { style: { flex: 1 } }, z.question),
-          z.active ? null : chip('꺼짐', 'off'), a == null ? chip('정답 없음 — 출제 안 됨', 'hot') : null),
-        h('ol', z.choices.map((c, k) => h('li', { class: k === a ? 'right' : null }, String(c), k === a ? ' ✔' : ''))),
-        h('div.row.end',
-          h('button.btn.small', { onclick: () => editQuiz(l, z, a) }, '수정'),
-          h('button.btn.small.primary', { onclick: () => deleteQuiz(l, z) }, '삭제')));
-    }));
-  return box;
-}
-
-async function editQuiz(l, z, answer) {
-  const question = h('textarea.inp', z?.question || '');
-  const act = checkbox('출제함 (끄면 이 문제는 안 나옴)', z ? z.active : true);
-  const choices = (z?.choices || ['', '']).map(String);
-  let correct = answer ?? 0;
-  const list = h('div.stack');
-  const name = 'qz-correct';
-  const draw = () => {
-    list.replaceChildren(...choices.map((c, i) => h('div.choice-row',
-      h('input', { type: 'radio', name, checked: i === correct, 'aria-label': `${i + 1}번을 정답으로`, onchange: () => { correct = i; } }),
-      h('input.inp', { value: c, placeholder: `보기 ${i + 1}`, oninput: (e) => { choices[i] = e.target.value; } }),
-      h('button.btn.small', {
-        type: 'button', disabled: choices.length <= 2,
-        onclick: () => { choices.splice(i, 1); if (correct >= choices.length) correct = choices.length - 1; else if (correct > i) correct--; draw(); },
-      }, '빼기'))),
-    ...(choices.length < 4 ? [h('button.btn.small', { type: 'button', onclick: () => { choices.push(''); draw(); } }, '+ 보기 추가')] : []));
-  };
-  draw();
-  const body = h('div.stack',
-    h('p.small-txt', `${lineName(l.id)} · 보기 2~4개, 왼쪽 동그라미 = 정답`),
-    h('p.notice.red', '쌤 외모·사생활 금지, 과목/학교 관련만!'),
-    field('문제', question), list, act.el);
-  await modal(z ? '퀴즈 수정' : '퀴즈 추가', body, [
-    { label: '취소', value: null },
-    {
-      label: '저장', cls: 'go',
-      onClick: async () => {
-        const cs = choices.map((c) => c.trim());
-        if (!question.value.trim()) { toast('문제를 입력하세요.'); return false; }
-        if (cs.length < 2 || cs.length > 4 || cs.some((c) => !c)) { toast('보기 2~4개를 모두 채워 주세요.'); return false; }
-        if (!(correct >= 0 && correct < cs.length)) { toast('정답을 고르세요.'); return false; }
-        const row = { line_id: l.id, question: question.value.trim(), choices: cs, active: act.input.checked };
-        let id = z?.id;
-        if (id) await tq(sb.from('quizzes').update(row).eq('id', id));
-        else id = (await tq(sb.from('quizzes').insert(row).select('id').single())).id;
-        await tq(sb.from('quiz_answers').upsert({ quiz_id: id, answer: correct }));
-        toast('퀴즈를 저장했어요.');
-        rerender();
-        return true;
-      },
-    },
-  ]);
-}
-
-async function deleteQuiz(l, z) {
-  const ok = await confirmBox('퀴즈 삭제', [
-    `"${z.question}"`,
-    '이 문제를 이미 받은 학생들의 풀이 기록도 함께 지워져요. 잠깐 빼려는 거면 [수정]에서 "출제함"을 끄는 걸 추천해요.',
-  ], { ok: '삭제', danger: true });
-  if (!ok) return;
-  try { await tq(sb.from('quizzes').delete().eq('id', z.id)); toast('삭제했어요.'); rerender(); } catch (e) { fail(e); }
 }
 
 // ───────────────────────── 5. 학생 ─────────────────────────
@@ -1856,7 +1766,7 @@ async function studentDetail(sid, reload) {
   return [info, grantBox, growBox, eggBox, tBox, cBox, eBox, relinkBox, dangerBox];
 }
 
-const EVENT_KIND = { quiz: '퀴즈', evolve: '진화', redeem: '부스 지급', admin: '운영자', release: '놓아주기' };
+const EVENT_KIND = { quiz: '퀴즈', catch_stone: '진화의 돌 (잡기)', evolve: '진화', redeem: '부스 지급', admin: '운영자', release: '놓아주기' };
 function eventText(e) {
   const d = e.data || {};
   if (e.kind === 'quiz') return d.correct ? '정답' : '오답';
@@ -2479,7 +2389,7 @@ const DEFAULTS = {
   safari_flee_step: 0.05, safari_flee_legend: 0.15, safari_flee_max: 0.9,   // 0037 도망 (3세대 사파리처럼)
   evo_prob: [0, 0.7, 0.35], evo_pity_step: 0.1, evo_pity_max: [0, 1, 2],
   qr_daily_cap: 3, bag_max: 5, ticket_ttl_hours: 10, token_grace_minutes: 30, rotating_window_sec: 30,
-  quiz_ticket_daily_cap: 30,                 // 0001 은 20 → 0005_festival_ops.sql 에서 30 으로
+  catch_stone_daily_cap: 30, catch_stone_chance: 0.25, catch_item_chance: 0.25,   // 0062 (퀴즈 대신 잡을 때)
   // 0003_review_fixes.sql
   rotating_accept_sec: 90, festival_close_at: null, min_client_version: 1,
   // 0005_festival_ops.sql
@@ -2503,7 +2413,7 @@ const DEFAULTS = {
   // 0020_growth.sql
   lv_from_battle: true, lv_from_raid: true, lv_from_places: true, lv_from_catch: true, lv_places_n: 3, raid_levels: 1,
   exp_need_mul: 8, exp_battle_mul: 4, exp_practice: 0.5, exp_lose: 0.4,
-  drop_place: 0.3, drop_quiz: 0.4, drop_battle: 0.5, drop_practice: 0.15, drop_raid_tm: 0.3,
+  drop_place: 0.3, drop_battle: 0.5, drop_practice: 0.15, drop_raid_tm: 0.3,
   battle_item_max: 2, battle_field_mult: 1.3, battle_turn_cap: 20,
   // seed_pokemon.sql (0032): 과목 대신 실제 포켓몬 타입
   // 0039: 시간표 칸 = 실제 포켓몬 날씨 · 필드
@@ -2535,7 +2445,7 @@ const DEFAULTS = {
   legend_battle_on: true, legend_boss_level: 55, legend_boss_level_plus: 8, legend_boss_level_max: 80, legend_boss_hp_mult: 1.5, legend_boss_stage: 2, legend_win_catch_bonus: 1.5,
   catch_rate_tier: { green: 0.7, yellow: 0.5, orange: 0.33, red: 0.18 }, catch_rate_max: { green: 0.95, yellow: 0.8, orange: 0.6, red: 0.45 },
   legend_quests: [
-    { dex: 480, kind: 'quiz_streak', n: 10, reward: 'ticket' }, { dex: 481, kind: 'battle_wins', n: 20, reward: 'ticket' },
+    { dex: 480, kind: 'type_catch', types: ['에스퍼'], n: 10, reward: 'ticket' }, { dex: 481, kind: 'battle_wins', n: 20, reward: 'ticket' },
     { dex: 482, kind: 'catches', n: 30, reward: 'ticket' }, { dex: 483, kind: 'raid_slots', n: 3, reward: 'ticket' }, { dex: 484, kind: 'qr_all', reward: 'ticket' },
     { dex: 377, kind: 'type_catch', types: ['바위'], n: 8, reward: 'map' }, { dex: 378, kind: 'type_catch', types: ['얼음'], n: 10, reward: 'map' },
     { dex: 379, kind: 'type_catch', types: ['강철'], n: 8, reward: 'map' }, { dex: 486, kind: 'caught_all', of: [377, 378, 379], reward: 'map' },
@@ -2554,7 +2464,7 @@ const DEFAULTS = {
     { dex: 645, kind: 'caught_all', of: [641, 642], reward: 'map' }, { dex: 643, kind: 'zone_catch', zone: 'dragon', n: 6, reward: 'map' },
     { dex: 644, kind: 'zone_catch', zone: 'dragon', n: 10, reward: 'map' }, { dex: 646, kind: 'caught_all', of: [643, 644], reward: 'map' },
     { dex: 789, kind: 'zone_catch', zone: 'ultra', n: 5, reward: 'map', max: 2 }, { dex: 800, kind: 'caught_all', of: [789], reward: 'map' },
-    { dex: 385, kind: 'quiz_streak', n: 7, reward: 'map' }, { dex: 386, kind: 'zone_catch', zone: 'ultra', n: 8, reward: 'map' },
+    { dex: 385, kind: 'catches', n: 20, reward: 'map' }, { dex: 386, kind: 'zone_catch', zone: 'ultra', n: 8, reward: 'map' },
     { dex: 720, kind: 'raid_slots', n: 3, reward: 'map' }, { dex: 494, kind: 'battle_wins', n: 10, reward: 'map' },
     { dex: 649, kind: 'type_catch', types: ['벌레'], n: 10, reward: 'map' }, { dex: 719, kind: 'zone_catch', zone: 'desert', n: 12, reward: 'map' },
     { dex: 802, kind: 'type_catch', types: ['고스트'], n: 8, reward: 'map' }, { dex: 807, kind: 'zone_catch', zone: 'plant', n: 12, reward: 'map' },
@@ -2748,7 +2658,7 @@ const GROUPS = {
   drops: {
     tab: '성장·보상', title: '물건이 나올 확률',
     fields: [
-      P('drop_place', '장소 QR 찍을 때', 'pct'), P('drop_quiz', '퀴즈 정답일 때', 'pct'),
+      P('drop_place', '장소 QR 찍을 때', 'pct'), P('catch_item_chance', '선생님 포켓몬 잡을 때', 'pct'),
       P('drop_battle', '친구·실시간 배틀 이겼을 때', 'pct'), P('drop_practice', '연습 배틀 이겼을 때', 'pct'),
       P('drop_raid_tm', '레이드 이겼을 때 특별 기술머신 (이상한사탕은 항상)', 'pct'),
     ],
@@ -2767,7 +2677,8 @@ const GROUPS = {
       P('roulette_enabled', '진화의 돌 룰렛', 'bool'),
       P('roulette_every_min', '룰렛: 다음 판까지 기다리는 시간', 'int', { unit: '분', min: 1, max: 240 }),
       P('roulette_daily_max', '룰렛: 하루에 돌리는 횟수', 'int', { unit: '번', min: 0, max: 100 }),
-      P('quiz_ticket_daily_cap', '퀴즈로 받는 진화의 돌 (하루 최대)', 'int', { unit: '개', min: 0, max: 500 }),
+      P('catch_stone_chance', '선생님 포켓몬 잡을 때 진화의 돌', 'pct'),
+      P('catch_stone_daily_cap', '잡아서 받는 진화의 돌 (하루 최대)', 'int', { unit: '개', min: 0, max: 500 }),
       P('battle_daily_max', '배틀 승리 보상 (하루 최대)', 'int', { unit: '번', min: 0, max: 999, help: '999 = 제한 없음. 같은 친구에게는 하루 한 번만 보상.' }),
     ],
   },
@@ -3090,7 +3001,7 @@ async function unlockCard(set) {
   return h('div.box.stack' + (allOn ? '.self-on' : ''),
     h('h2', '해금 단계'),
     h('ul.small-txt',
-      h('li', h('b', '늘 열림: '), 'QR 찍기 · 선생님 포켓몬 · 퀴즈 · 레이드 · 배틀 · 룰렛 · 부스'),
+      h('li', h('b', '늘 열림: '), 'QR 찍기 · 선생님 포켓몬 · 레이드 · 배틀 · 룰렛 · 부스'),
       h('li', h('b', '1단계: '), `포켓몬 ${st?.minigame ?? '?'}종류를 모으면 미니게임`),
       h('li', h('b', '2단계: '), `학교 도감의 ${st?.pct ?? '?'}% (${st?.need ?? '?'} / ${st?.total ?? '?'}칸) 를 모으면 사파리존 · 장소 QR에서 야생 포켓몬 · 전체 도감. 그 전에는 장소 QR이 선생님 포켓몬만 줘요.`)),
     st ? h('p', chip(`2단계를 연 학생 ${st.unlocked} / ${st.students}명`, 'blue'), allOn ? ' ' : null, allOn ? chip('지금은 모두에게 열림', 'hot') : null) : h('p.small-txt.warn-txt', '통계를 불러오지 못했어요.'),
@@ -3139,7 +3050,7 @@ function closeAtCard(r) {
   save.onclick = async () => {
     if (!inp.value) { toast('시각을 고르세요. 종료 시각을 없애려면 [비우기].'); return; }
     const v = kstInputToIso(inp.value);
-    if (Date.parse(v) < Date.now() && !(await confirmBox('이미 지난 시각이에요', [`${inp.value.replace('T', ' ')}(한국 시간)는 이미 지났어요.`, h('p.warn-txt', '저장하면 지금 바로 스캔·부스·퀴즈·진화가 멈추고 모든 폰에 종료 화면이 떠요.')], { ok: '그래도 저장', danger: true }))) return;
+    if (Date.parse(v) < Date.now() && !(await confirmBox('이미 지난 시각이에요', [`${inp.value.replace('T', ' ')}(한국 시간)는 이미 지났어요.`, h('p.warn-txt', '저장하면 지금 바로 스캔·부스·진화가 멈추고 모든 폰에 종료 화면이 떠요.')], { ok: '그래도 저장', danger: true }))) return;
     busy(save, async () => { await saveSetting(r.key, v); toast('축제 종료 시각을 저장했어요.'); rerender(); });
   };
   clear.onclick = async () => {
@@ -3148,7 +3059,7 @@ function closeAtCard(r) {
   };
   return h('div.box.stack',
     h('h2', '축제 종료 시각 (festival_close_at)'),
-    h('p.small-txt', '이 시각이 지나면 스캔·부스 지급·퀴즈·진화가 자동으로 멈추고, 학생 폰에는 "축제 종료" 화면(상품 안내)이 떠요.'),
+    h('p.small-txt', '이 시각이 지나면 스캔·부스 지급·진화가 자동으로 멈추고, 학생 폰에는 "축제 종료" 화면(상품 안내)이 떠요.'),
     h('p.small-txt', iso ? h('span', ended ? chip('종료됨', 'hot') : chip('예정', 'blue'), ` ${new Date(iso).toLocaleString('ko-KR')}`) : chip('설정 안 됨 (자동 종료 없음)', 'off')),
     field('종료 시각 (한국 시간)', inp),
     h('div.row.end', clear, save), h('div.row', resetBtn(r.key, r.value)), changedTxt(r));
@@ -3611,7 +3522,7 @@ function questCard(set) {
     busy(save, async () => { await saveSetting('legend_quests', qs); toast('전설 퀘스트 숫자를 저장했어요.'); rerender(); });
   };
   return h('div.box.stack.setgroup', h('h2', '전설 퀘스트 조건'),
-    h('p.small-txt', '조건을 채우면 특별 티켓을 받거나 (유크시 · 엠라이트 · 아그놈 · 디아루가 · 펄기아), 사파리존의 전설 자리에서 만날 수 있어요 (나머지). 한 번 채운 조건은 숫자를 올려도 그대로예요. 학생 앱에 "퀴즈 연속 정답 7/10" 처럼 진행이 보여요.'),
+    h('p.small-txt', '조건을 채우면 특별 티켓을 받거나 (유크시 · 엠라이트 · 아그놈 · 디아루가 · 펄기아), 사파리존의 전설 자리에서 만날 수 있어요 (나머지). 한 번 채운 조건은 숫자를 올려도 그대로예요. 학생 앱에 "포켓몬 잡기 7/20" 처럼 진행이 보여요.'),
     h('div.setrows', rows), h('div.row.end', resetBtn('legend_quests', r.value), save));
 }
 

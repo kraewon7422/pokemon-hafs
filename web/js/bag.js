@@ -49,7 +49,7 @@ async function learnset() {
 }
 
 // 가방 상태 + 새로 주운 물건 알림 (item_log 의 마지막 번호를 기억)
-const WHY = { place: '장소 QR', quiz: '퀴즈 정답', battle: '배틀 승리', raid: '레이드', admin: '운영진 선물' };
+const WHY = { place: '장소 QR', quiz: '퀴즈 정답', catch: '포켓몬 잡기', battle: '배틀 승리', raid: '레이드', admin: '운영진 선물' };
 let loading = null;
 export async function loadBag({ notify = true } = {}) {
   loading ||= (async () => {
@@ -122,8 +122,8 @@ function pocketList(cur, sel, pick, redraw) {
   if (!rows.length) {
     return [h('p.muted', {
       tool: '도구가 없어요. 장소 QR을 찍거나 배틀에서 이기면 가끔 주워요.',
-      med: '회복약이 없어요. 장소 QR · 퀴즈 · 배틀에서 가끔 주워요.',
-      tm: '기술머신이 없어요. 퀴즈 정답 · 배틀 승리 · 레이드에서 가끔 받아요.',
+      med: '회복약이 없어요. 장소 QR · 선생님 포켓몬 잡기 · 배틀에서 가끔 주워요.',
+      tm: '기술머신이 없어요. 선생님 포켓몬 잡기 · 배틀 승리 · 레이드에서 가끔 받아요.',
     }[cur])];
   }
   return rows.map((x) => {
