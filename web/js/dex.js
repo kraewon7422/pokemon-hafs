@@ -47,7 +47,7 @@ function safariLocked() {
     h('b.ul-title', '사파리존은 아직 잠겨 있어요'),
     h('p', `학교 포켓몬 (선생님 포켓몬 · 숨은 포켓몬) 을 ${u.need}마리 모으면 열려요!`),
     unlockBar(),
-    h('p.ul-left', left ? `앞으로 ${left}마리! 장소 QR · 퀴즈 · 레이드로 모아 보세요.` : '거의 다 왔어요! 잠시 뒤에 다시 열어 보세요.'),
+    h('p.ul-left', left ? `앞으로 ${left}마리! 장소 QR · 레이드로 모아 보세요.` : '거의 다 왔어요! 잠시 뒤에 다시 열어 보세요.'),
     h('div.ul-perk-head', '열리면 함께 생기는 것'),
     perkList(),
     h('button.btn.big.primary', { onclick: () => { sfx.select(); S.dexScope = 'school'; go('dex'); } }, pix('book'), '도감에서 학교 포켓몬 보기'));
@@ -139,7 +139,7 @@ const baseName = (sp) => sp?.base_name ?? sp?.name ?? '';
 const formHow = (sp) => {
   const k = formKind(sp.line_id); const l = lineOf(sp.line_id);
   if (k === 'event') return EVENT_NOTE;
-  if (k === 'teacher') return `${l?.teacher || '선생님'} (${l?.subject || ''}) · 장소 QR · 퀴즈`;
+  if (k === 'teacher') return `${l?.teacher || '선생님'} (${l?.subject || ''}) · 장소 QR`;
   if (k === 'special') return l?.teacher || '특별한 방법';
   return '야생 (QR · 걷기 · 알 · 사파리존)';
 };
@@ -258,7 +258,7 @@ function evoPanel(c, chance, p) {
     return h('div.box.evo-panel',
       h('div.banner', h('span', '진화의 돌로 진화하는 포켓몬'), h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
       h('button.btn.big.gold', { disabled: !p.evo_tickets || !!off, onclick: () => doEvolve(c, e.to_species) },
-        off || (!p.evo_tickets ? '진화의 돌이 필요해요 (퀴즈·배틀·룰렛에서 가끔 받아요)' : x.btn)),
+        off || (!p.evo_tickets ? '진화의 돌이 필요해요 (선생님 포켓몬 잡기·배틀·룰렛에서 가끔 받아요)' : x.btn)),
       h('small', '이 포켓몬은 레벨로는 진화하지 않아요. 진화의 돌 1개면 반드시 진화해요.'));
   }
   const need = e.lv;
@@ -266,7 +266,7 @@ function evoPanel(c, chance, p) {
     h('div.banner', h('span', need ? `Lv.${c.level || 1} → Lv.${need}에 진화` : `Lv.${c.level || 1}`),
       h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
     h('button.btn.big.gold', { disabled: !p.evo_tickets || !!off, onclick: () => doEvolve(c, e.to_species) },
-      off || (!p.evo_tickets ? '진화의 돌이 없어요 (퀴즈·룰렛으로 받아요)' : x.btn)),
+      off || (!p.evo_tickets ? '진화의 돌이 없어요 (선생님 포켓몬 잡기·룰렛으로 받아요)' : x.btn)),
     h('small', need ? `레벨을 올리면(배틀·잡기·이상한사탕) Lv.${need}에 진화의 돌 없이 진화해요. 진화의 돌은 실패해도 다음 확률이 올라가요.`
       : '진화의 돌은 실패해도 다음 확률이 올라가고, 몇 번 실패하면 반드시 성공해요.'));
 }
@@ -288,7 +288,7 @@ function evoRandom(c, opts, chance, p, off) {
   const share = (i) => (tot > 0 ? ws[i] / tot : 1 / opts.length);
   const even = ws.every((w) => w === ws[0]);
   const shown = opts.map((e, i) => [e, share(i)]).filter(([, s]) => s > 0);
-  const why = off || (!free && !p.evo_tickets ? '진화의 돌이 필요해요 (퀴즈·배틀·룰렛에서 가끔 받아요)' : null);
+  const why = off || (!free && !p.evo_tickets ? '진화의 돌이 필요해요 (선생님 포켓몬 잡기·배틀·룰렛에서 가끔 받아요)' : null);
   const odds = legend ? ' 이미 가진 모습은 빼고 골라요.' : even ? ' 모두 같은 확률이에요.' : ' 모습마다 나올 확률이 달라요 (아래 %).';
   return h('div.box.evo-panel',
     h('div.banner', h('b', `${shown.length}가지 중 하나로 진화!`), h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),

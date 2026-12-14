@@ -57,7 +57,8 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 3. 위치 · 크기가 어색하면 `tools/teacher_face_anchors.json` 의 그 종을 고치고 2 다시: `box` = 96칸 그림에서 포켓몬 얼굴 (눈 · 입) 자리 `[x0,y0,x1,y1]`, `view` = 포켓몬이 보는 쪽 (front · left · right), `use` = 쓸 사진 (front · side, 없으면 view 로 정함), `k` = 얼굴 폭 / 상자 폭 (기본 0.95), `dx` `dy` = 옮기기. 원래 포켓몬의 눈 · 입이 얼굴 밖으로 보이지 않는지 확대해서 볼 것.
 4. 올리기: `ADMIN_EMAIL=<운영진 아이디>@id.local ADMIN_PASSWORD=<비밀번호> node tools/upload_teacher_faces.mjs` (몇 종만: 뒤에 `35,36`). ⚠️ `out/` 에 있는 숫자 이름 그림을 **모두** 올리므로 옛 그림은 다른 폴더로 치워 둘 것. 되돌리기: `... --reset <종들|all>`.
 5. 선생님이 동의를 철회하면 운영자 [포켓몬·퀴즈] → 그 선생님 폼 → '선생님 동의 철회' (그림 · 이름 숨김). 축제 뒤에는 `--reset all` 로 그림을 지움.
-6. 퀴즈 (0062 포켓몬 박사 퀴즈): 선생님 폼의 이름 · 과목 · 포켓몬 자료로 문제가 저절로 만들어짐. 선생님을 바꾸거나 폼을 켜고 끈 뒤에는 Supabase SQL Editor 에서 `select public._regen_doctor_quizzes();` 를 한 번 실행 (같은 문제는 다시 만들지 않음).
+6. 퀴즈는 없음 (0062): 선생님 포켓몬을 잡으면 25% 로 진화의 돌 (하루 30개까지) · 25% 로 물건. 확률은 운영자 [고급 설정] 의 catch_stone_chance · catch_item_chance · catch_stone_daily_cap.
+7. 선생님 뮤츠 (0061): 과제연구 전설 뮤츠 (계열 41) 와 따로, 같은 가족의 선생님 폼 (능력치 합계 530). 이름 · 과목은 운영자 화면에서 넣음.
 
 ## 실전(축제) 프로젝트 만들 때 체크리스트
 1. Supabase 새 프로젝트 (서울) → 데이터베이스 순서 (지금 파일 기준, README '실전 서버 만들기' 와 같음): `0001`→`0020` → 바로 `seed_battle.sql` → `0021`→`0039` → `seed_pokemon.sql` (0038 의 열 · 0039 의 특성 표를 쓰므로 0039 다음에만 됨) → `select count(*) from lines where ultra;` 가 0 이면 0038 의 울트라 · 전설 표시 update 두 줄을 다시 실행 → `0040`→`0059` → `seed_pokemon.sql` 한 번 더 (끝에서 `_forms_build()` 로 선생님 폼 · 일반 폼을 만듦, 여러 번 돌려도 안전) → `node tools/upload_pokemon_sprites.mjs` (실제 서버는 SUPA_URL · SUPA_KEY · ADMIN_EMAIL · ADMIN_PASSWORD, 103·106·1321·1324 포함) — 모두 사람이 없을 때. ⚠️ 이 순서는 파일 내용으로 맞춘 것이고 빈 데이터베이스에서 처음부터 돌려 본 적은 아직 없음 → 실전 전에 빈 프로젝트에서 한 번 돌려 볼 것. 실제 몬스터/퀴즈/QR은 운영자 페이지에서 입력 (seed.sql은 쓰지 않음).
