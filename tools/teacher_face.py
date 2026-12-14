@@ -1,28 +1,33 @@
-"""선생님 얼굴 → 선생님 폼 포켓몬 그림 (스타일 B: 포켓몬 머리에 선생님 얼굴을 도트로 합성).
+"""선생님 얼굴 → 선생님 폼 포켓몬 그림 (스타일 B v2: 포켓몬 얼굴 자리에 선생님 얼굴을 도트로 합성 + 볼터치).
 
-사진은 저장소 밖에 둠 (저장소가 공개라서 절대 커밋하지 않음):
-  C:/dev/projects/pokemon-hafs-private/teachers/
-    <이름>_정면.jpg   <이름>_측면.jpg      (jpg · png · heic 아닌 것)
-    map.csv          이름,계열번호        (예: 홍길동,12  → 12번 계열 '물리 선생님' 의 모든 단계)
+사진 · 이름은 저장소 밖에만 둠 (저장소가 공개라서 절대 커밋하지 않음):
+  <private> = C:/dev/projects/pokemon-hafs-private/teachers  (환경 변수 HAFS_PRIVATE 로 바꿀 수 있음)
+    faces.json          {"이름": {"front": 사진, "side": 사진, "front_box": [x,y,w,h], "side_box": [...], "side_dir": "L"|"R"}}
+                        (사진 경로는 <private> 기준 · 상자 = 긴 변 1800px 로 줄인 사진에서 얼굴 상자 — 사진 고르기는 사람이 함)
+    teacher_lines.json  [{"line", "sp", "stage", "name", "dex", "form_of", "teacher"}]  (DB 에서 뽑은 선생님 폼 종)
 
 쓰는 법:
-  python tools/teacher_face.py                     # map.csv 전부 → out/ 에 그림 + 한눈에 보기 (sheet.png)
-  python tools/teacher_face.py --only 홍길동       # 한 사람만
-  python tools/teacher_face.py --demo [--lines all] # 사진 없이 시험 (skimage 견본 얼굴)
-결과: <private>/out/<종 id>.png (보통) · <종 id>-s.png (색이 다른) + sheet.png
-조정: tools/teacher_face_anchors.json  {"<종 id>": {"hx", "hy": 머리 가운데 (96 칸), "d": 머리 지름, "dx", "dy", "scale", "view": "side"|"front", "flip"}}
-      (얼굴 위치 · 크기 · 정면/측면을 종마다 손봄. 사진 없이 위치만 담김 → 저장소에 둬도 됨)
-올리기: node tools/upload_teacher_faces.mjs   (out/ 의 그림을 Storage 'sprites' 에 올리고 species.sprite/sprite_shiny 를 바꿈)
+  python tools/teacher_face.py                 # 모든 종 → <private>/out/<종>.png · <종>-s.png + sheet.png (원래 | 합성)
+  python tools/teacher_face.py --only 홍길동   # 한 선생님만
+  python tools/teacher_face.py --sp 31,32      # 몇 종만
+  python tools/teacher_face.py --heads         # 잘라 낸 머리만 크게 (out/heads.png) — 사진 · 상자 확인용
+조정: tools/teacher_face_anchors.json  {"<종 id>": {"box": [x0,y0,x1,y1], "view": "front"|"left"|"right", "use": "front"|"side",
+        "k": 얼굴 폭 / 상자 폭 (기본 0.95), "dx", "dy", "blush": false}}
+      box = 96 칸 그림에서 포켓몬 얼굴 (눈 · 입) 이 있는 곳 — 선생님 얼굴이 그 자리를 덮음. 사진 없이 숫자만 → 저장소에 둬도 됨.
+      view = 포켓몬이 보는 쪽 (left/right 면 옆얼굴 사진을 그쪽을 보게 돌림), use 로 사진을 직접 고를 수 있음.
+올리기: node tools/upload_teacher_faces.mjs   (out/ 의 그림 → Storage 'sprites' + species.sprite/sprite_shiny)
 """
-import argparse, csv, json, os, sys
+import argparse, json, os
 import numpy as np
 import cv2
-from PIL import Image
+from PIL import Image, ImageOps, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE = os.environ.get('HAFS_PRIVATE', 'C:/dev/projects/pokemon-hafs-private/teachers')
 ANCHORS = os.path.join(ROOT, 'tools', 'teacher_face_anchors.json')
 CELL = 96
+OUTLINE = (40, 32, 40, 255)
+BLUSH = (255, 110, 150)
 
 # ---------- 포켓몬 그림 (그림판 pk-*.webp 에서 잘라 옴) ----------
 def load_index():
@@ -30,225 +35,216 @@ def load_index():
     return json.loads(s[s.index('{'):s.rindex('}') + 1])
 
 _sheets = {}
-def base_sprite(idx, sp, shiny=False):
-    e = idx['s' if shiny else 'n'].get(str(sp))
-    if not e: return None
-    sh, x, y, w, h = e
-    if sh not in _sheets:
-        _sheets[sh] = Image.open(os.path.join(ROOT, 'web', 'sprites', idx['sheets'][sh])).convert('RGBA')
-    return _sheets[sh].crop((x, y, x + w, y + h))
-
-# ---------- 얼굴 찾기 ----------
-CASC = cv2.data.haarcascades
-_front = cv2.CascadeClassifier(CASC + 'haarcascade_frontalface_default.xml')
-_profile = cv2.CascadeClassifier(CASC + 'haarcascade_profileface.xml')
-
-def _biggest(rects):
-    return max(rects, key=lambda r: r[2] * r[3]) if len(rects) else None
-
-def find_face(bgr, view):
-    """(x, y, w, h, faces_left) — faces_left: 얼굴이 그림 왼쪽을 보는지 (측면일 때)."""
-    g = cv2.equalizeHist(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY))
-    md = max(40, min(g.shape) // 10)
-    if view == 'side':
-        r = _biggest(_profile.detectMultiScale(g, 1.08, 5, minSize=(md, md)))
-        if r is not None: return (*r, True)                       # 이 cascade 는 왼쪽을 보는 옆얼굴
-        gf = cv2.flip(g, 1)
-        r = _biggest(_profile.detectMultiScale(gf, 1.08, 5, minSize=(md, md)))
-        if r is not None:
-            x, y, w, h = r
-            return (g.shape[1] - x - w, y, w, h, False)
-    r = _biggest(_front.detectMultiScale(g, 1.08, 5, minSize=(md, md)))
-    if r is not None: return (*r, None)
+def base_sprite(idx, ids, shiny=False):
+    """ids 중 그림판에 있는 첫 종의 그림 (선생님 폼 40001+ 은 같은 번호의 일반 폼 = form_of)."""
+    for sp in ids:
+        e = sp and idx['s' if shiny else 'n'].get(str(sp))
+        if e:
+            sh, x, y, w, h = e
+            if sh not in _sheets:
+                _sheets[sh] = Image.open(os.path.join(ROOT, 'web', 'sprites', idx['sheets'][sh])).convert('RGBA')
+            return _sheets[sh].crop((x, y, x + w, y + h))
     return None
 
-def cut_head(bgr, face):
-    """얼굴 + 머리카락을 잘라 배경을 지운 RGBA (PIL)."""
-    x, y, w, h, _ = face
-    H, W = bgr.shape[:2]
-    x0, x1 = max(0, int(x - w * .28)), min(W, int(x + w * 1.28))
-    y0, y1 = max(0, int(y - h * .45)), min(H, int(y + h * 1.12))
-    crop = bgr[y0:y1, x0:x1].copy()
-    ch, cw = crop.shape[:2]
-    # GrabCut: 가운데 타원 = 확실히 사람, 둘레 = 아마 배경
-    mask = np.full((ch, cw), cv2.GC_PR_BGD, np.uint8)
-    cv2.ellipse(mask, (cw // 2, int(ch * .52)), (int(cw * .40), int(ch * .47)), 0, 0, 360, cv2.GC_PR_FGD, -1)
-    cv2.ellipse(mask, (int(x + w / 2 - x0), int(y + h / 2 - y0)), (int(w * .30), int(h * .36)), 0, 0, 360, cv2.GC_FGD, -1)
-    try:
-        bg, fg = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
-        cv2.grabCut(crop, mask, None, bg, fg, 5, cv2.GC_INIT_WITH_MASK)
-        alpha = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
-    except cv2.error:
-        alpha = np.zeros((ch, cw), np.uint8)
-        cv2.ellipse(alpha, (cw // 2, int(ch * .52)), (int(cw * .42), int(ch * .48)), 0, 0, 360, 255, -1)
-    # 머리 모양으로 다듬기: 바깥 타원 밖은 지우고, 가장 큰 덩어리만
-    lim = np.zeros_like(alpha)
-    cv2.ellipse(lim, (cw // 2, int(ch * .5)), (int(cw * .5), int(ch * .5)), 0, 0, 360, 255, -1)
-    alpha &= lim
-    n, lab, st, _ = cv2.connectedComponentsWithStats(alpha)
-    if n > 1:
-        alpha = np.where(lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA]), 255, 0).astype(np.uint8)
-    alpha = cv2.morphologyEx(alpha, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-    rgba = cv2.cvtColor(crop, cv2.COLOR_BGR2RGBA)
-    rgba[..., 3] = alpha
-    return Image.fromarray(rgba)
+def on_canvas(sprite):
+    """앱과 같은 자리: 96 칸 가운데 · 바닥에서 2px 위."""
+    c = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0))
+    c.alpha_composite(sprite, ((CELL - sprite.width) // 2, max(0, CELL - sprite.height - 2)))
+    return c
 
-# ---------- 도트로 ----------
-def pixelize(head, width, colors=14):
-    w = max(8, int(width))
-    h = max(8, round(head.height * w / head.width))
-    small = head.resize((w, h), Image.LANCZOS)
-    a = np.array(small)
-    alpha = a[..., 3] >= 140
-    rgb = Image.fromarray(a[..., :3])
-    # 색 줄이기 + 살짝 진하게 (게임 도트처럼)
-    q = rgb.quantize(colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
-    q = np.array(q).astype(np.int16)
-    q = np.clip((q - 128) * 1.12 + 128 + 4, 0, 255).astype(np.uint8)
-    out = np.zeros((h, w, 4), np.uint8)
-    out[..., :3] = q
-    out[..., 3] = np.where(alpha, 255, 0)
-    # 1px 테두리 (원래 포켓몬 그림과 같은 진한 윤곽)
-    pad = np.zeros((h + 2, w + 2, 4), np.uint8)
-    pad[1:-1, 1:-1] = out
-    m = pad[..., 3] > 0
-    ring = (np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)) & ~m
-    pad[ring] = (40, 32, 40, 255)
-    return Image.fromarray(pad)
-
-# ---------- 머리 자리 찾기 ----------
-def head_anchor(sprite):
-    """(가운데 x, 얼굴 위 y, 알맞은 얼굴 폭) — 불투명 부분 위쪽 띠에서 추정."""
-    a = np.array(sprite)[..., 3] > 0
-    ys, xs = np.nonzero(a)
-    top, bot = ys.min(), ys.max()
-    hgt = bot - top + 1
-    band = a[top: top + max(3, int(hgt * .35))]
-    bys, bxs = np.nonzero(band)
-    cx = float(bxs.mean())
-    # 위쪽 띠에서 가장 넓은 줄의 폭 ≈ 머리 폭
-    widths = [(int(np.ptp(r.nonzero()[0])) + 1) if r.any() else 0 for r in band]
-    head_w = float(np.percentile([w for w in widths if w], 80)) if any(widths) else sprite.width * .5
-    face_w = min(sprite.width * .62, max(14.0, head_w * .78))
-    return cx, float(top), face_w
-
-def compose(sprite, face_src, anchor, adj):
-    canvas = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0))
-    ox = (CELL - sprite.width) // 2
-    oy = max(0, CELL - sprite.height - 2)
-    canvas.alpha_composite(sprite, (ox, oy))
-    if 'hx' in adj:
-        # 손으로 정한 머리 자리 (96 칸 좌표: 가운데 hx, hy · 머리 지름 d)
-        f = pixelize(face_src, adj['d'] * 1.2 * adj.get('scale', 1.0))
-        if adj.get('flip'): f = f.transpose(Image.FLIP_LEFT_RIGHT)
-        fx = int(round(adj['hx'] - f.width / 2 + adj.get('dx', 0)))
-        fy = int(round(adj['hy'] - f.height * .56 + adj.get('dy', 0)))
-        fx = min(max(fx, 0), CELL - f.width); fy = min(max(fy, 0), CELL - f.height)
-        canvas.alpha_composite(f, (fx, fy))
-        return canvas
-    cx, top, face_w = anchor
-    face_w *= adj.get('scale', 1.0)
-    f = pixelize(face_src, face_w)
-    if adj.get('flip'): f = f.transpose(Image.FLIP_LEFT_RIGHT)
-    fx = int(round(ox + cx - f.width / 2 + adj.get('dx', 0)))
-    fy = int(round(oy + top - f.height * .12 + adj.get('dy', 0)))
-    fx = min(max(fx, 0), CELL - f.width); fy = min(max(fy, 0), CELL - f.height)
-    canvas.alpha_composite(f, (fx, fy))
-    return canvas
-
-# ---------- 실행 ----------
+# ---------- 사진 → 머리 (배경 지움 · 보정) ----------
 def read_photo(path):
-    data = np.fromfile(path, np.uint8)                   # 한글 경로
-    img = cv2.imdecode(data, cv2.IMREAD_COLOR)
-    if img is None: raise SystemExit(f'사진을 못 읽음: {path}')
-    s = 1600 / max(img.shape[:2])
-    return cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else img
+    im = ImageOps.exif_transpose(Image.open(os.path.join(PRIVATE, path))).convert('RGB')
+    s = 1800 / max(im.size)
+    return im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS) if s < 1 else im
 
-def photo_of(name, kind):
-    for ext in ('jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG'):
-        p = os.path.join(PRIVATE, f'{name}_{kind}.{ext}')
-        if os.path.exists(p): return p
-    return None
+_rembg = None
+def _grabcut(rgb, init):
+    """GrabCut: init = 255 (아마 사람) / 0 (아마 배경), 테두리는 확실히 배경."""
+    h, w = init.shape
+    mask = np.where(init > 0, cv2.GC_PR_FGD, cv2.GC_PR_BGD).astype(np.uint8)
+    b = max(2, min(h, w) // 40)
+    mask[:b], mask[:, :b], mask[:, -b:] = cv2.GC_BGD, cv2.GC_BGD, cv2.GC_BGD   # 아래 테두리는 그대로 (목 · 어깨가 닿음, 턱 아래는 cut_head 가 자름)
+    try:
+        bg, fg = np.zeros((1, 65)), np.zeros((1, 65))
+        cv2.grabCut(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), mask, None, bg, fg, 6, cv2.GC_INIT_WITH_MASK)
+    except cv2.error:
+        return init
+    return np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
 
-def species_of(line):
-    """map.csv 계열 → 종 목록 (<private>/teacher_lines.json: DB 에서 뽑아 둔 선생님 폼 종)."""
-    j = json.load(open(os.path.join(PRIVATE, 'teacher_lines.json'), encoding='utf-8'))
-    return [r for r in j if r['line'] == line]
+def person_mask(rgb, face, nose=None):
+    """배경 지우기: rembg (isnet, 있으면) 로 첫 모양 → GrabCut 으로 다듬기. rembg 가 거의 비면 얼굴 타원에서 시작.
+    face = (x, y, w, h) 이 그림 안의 얼굴 상자 — 얼굴 가운데는 늘 사람으로 둠.
+    nose = 'L' / 'R' (옆얼굴: 코가 있는 쪽) → 상자 안 코 앞은 배경이라 '늘 사람' 자리를 귀 쪽으로 옮김."""
+    global _rembg
+    h, w = rgb.shape[:2]
+    init = None
+    try:
+        if _rembg is None:
+            from rembg import new_session
+            _rembg = new_session('isnet-anime')
+        from rembg import remove
+        init = (np.array(remove(Image.fromarray(rgb), session=_rembg, only_mask=True)) > 127).astype(np.uint8) * 255
+    except Exception:
+        pass
+    x, y, fw, fh = face
+    core = np.zeros((h, w), np.uint8)
+    cx = x + fw * {'L': .62, 'R': .38}.get(nose, .5)
+    cv2.ellipse(core, (int(cx), int(y + fh * .5)), (int(fw * (.22 if nose else .34)), int(fh * .40)), 0, 0, 360, 255, -1)
+    if init is None or (init & core).sum() < core.sum() * .5:      # rembg 가 얼굴을 못 잡음 → 머리 모양 타원에서
+        init = np.zeros((h, w), np.uint8)
+        cv2.ellipse(init, (int(cx), int(y + fh * .3)), (int(fw * .62), int(fh * .85)), 0, 0, 360, 255, -1)
+    m = _grabcut(rgb, init)
+    return m | core
 
-def heads_for(name, demo=False):
-    """{'front': RGBA, 'side': RGBA(왼쪽을 보게)} — 없는 쪽은 다른 쪽으로 채움."""
+def retouch(rgb, person):
+    """가벼운 '뽀샵': 피부 매끈 (양방향 필터) · 색 균형 · 밝기 · 채도 · 또렷하게.
+    색 균형은 배경이 흰 벽 (채도 낮음) 일 때만 그 벽을 회색으로 맞춰서 (반만) — 나무 벽 등 색 있는 배경은 그대로."""
+    x = cv2.bilateralFilter(rgb, 9, 45, 9)
+    x = x.astype(np.float32)
+    bg = x[person == 0]
+    if bg.size:
+        mean = np.median(bg, 0)
+        if (mean.max() - mean.min()) / max(1, mean.max()) < .16:
+            x *= (1 + .5 * (mean.mean() / np.maximum(mean, 1) - 1))
+    lo, hi = np.percentile(x, 1), np.percentile(x, 99.5)  # 대비 펴기 + 조금 밝게
+    x = (x - lo) / max(1, hi - lo) * 255 * 1.03 + 6
+    x = np.clip(x, 0, 255).astype(np.uint8)
+    hsv = cv2.cvtColor(x, cv2.COLOR_RGB2HSV).astype(np.float32)
+    hsv[..., 1] *= 1.18
+    x = cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8), cv2.COLOR_HSV2RGB)
+    blur = cv2.GaussianBlur(x, (0, 0), 3)
+    return cv2.addWeighted(x, 1.6, blur, -.6, 0)          # 언샤프: 줄였을 때 눈 · 안경이 남게
+
+def cut_head(photo, box, side, nose=None):
+    """(RGBA 머리, 머리 안의 얼굴 상자) — 머리카락 위까지, 아래는 턱 조금 밑에서 자름."""
+    x, y, w, h = box
+    W, H = photo.size
+    x0, x1 = max(0, int(x - w * (.55 if side else .42))), min(W, int(x + w * (1.55 if side else 1.42)))
+    y0, y1 = max(0, int(y - h * .62)), min(H, int(y + h * 1.25))
+    rgb = np.array(photo.crop((x0, y0, x1, y1)))
+    m = person_mask(rgb, (x - x0, y - y0, w, h), nose if side else None)
+    # 머리 모양 타원 안만 (위 = 머리카락 끝, 아래 = 턱이 둥글게): 목 · 어깨 · 긴 머리 끝 · 부푼 머리를 덜어냄
+    fx = x - x0 + w * ({'L': .58, 'R': .42}.get(nose, .5) if side else .5)
+    lim = np.zeros_like(m)
+    cv2.ellipse(lim, (int(fx), int(y - y0 + h * .34)), (int(w * (.80 if side else .74)), int(h * .80)), 0, 0, 360, 255, -1)
+    m &= lim
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    if n > 1: m = np.where(lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA]), 255, 0).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+    out = np.dstack([retouch(rgb, m), m])
+    return Image.fromarray(out), (x - x0, y - y0, w, h)
+
+def heads_for(name, info):
+    """{'front': (RGBA, 얼굴상자), 'side': (RGBA 왼쪽을 보게, 얼굴상자)} — side_dir = 원래 사진에서 보는 쪽 (L/R)."""
     out = {}
-    if demo:
-        from skimage import data
-        bgr = cv2.cvtColor(data.astronaut(), cv2.COLOR_RGB2BGR)
-        f = find_face(bgr, 'front')
-        out['front'] = cut_head(bgr, f)
-    else:
-        for kind, view in (('정면', 'front'), ('측면', 'side')):
-            p = photo_of(name, kind)
-            if not p: continue
-            bgr = read_photo(p)
-            f = find_face(bgr, view)
-            if f is None:
-                print(f'  ! {name} {kind}: 얼굴을 못 찾음 → 이 사진은 건너뜀'); continue
-            head = cut_head(bgr, f)
-            if view == 'side' and f[4] is False: head = head.transpose(Image.FLIP_LEFT_RIGHT)
-            out[view] = head
-    if 'front' not in out and 'side' in out: out['front'] = out['side']
+    for kind in ('front', 'side'):
+        if not info.get(kind): continue
+        head, fb = cut_head(read_photo(info[kind]), info[kind + '_box'], kind == 'side', info.get('side_dir', 'L'))
+        if kind == 'side' and info.get('side_dir', 'L') == 'R':
+            head = head.transpose(Image.FLIP_LEFT_RIGHT)
+            fb = (head.width - fb[0] - fb[2], fb[1], fb[2], fb[3])
+        out[kind] = (head, fb)
     if 'side' not in out and 'front' in out: out['side'] = out['front']
     return out
 
+# ---------- 도트로 + 볼터치 ----------
+def pixelize(head, fbox, face_px, kind, blush=True, colors=18):
+    """얼굴 폭이 face_px 가 되게 줄인 도트 머리 (1px 윤곽 포함) + 그 안의 얼굴 상자 (도트 좌표)."""
+    s = face_px / fbox[2]
+    w, h = max(6, round(head.width * s)), max(6, round(head.height * s))
+    a = np.array(head.resize((w, h), Image.LANCZOS))
+    alpha = a[..., 3] >= 128
+    q = Image.fromarray(np.ascontiguousarray(a[..., :3])).quantize(colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    rgb = np.array(q).astype(np.float32)
+    fx, fy, fw, fh = (v * s for v in fbox)
+    if blush:   # 볼터치: 정면 = 양쪽 볼, 옆얼굴 = 보이는 볼 하나 (코 쪽이 왼쪽)
+        cheeks = [(fx + fw * .22, fy + fh * .68), (fx + fw * .78, fy + fh * .68)] if kind == 'front' else [(fx + fw * .52, fy + fh * .68)]
+        rx, ry = max(1.0, fw * .10), max(.7, fh * .045)
+        yy, xx = np.mgrid[0:h, 0:w]
+        for cx, cy in cheeks:
+            d = ((xx + .5 - cx) / rx) ** 2 + ((yy + .5 - cy) / ry) ** 2
+            k = (np.clip(1.25 - d, 0, 1) * .55)[..., None] * alpha[..., None]
+            rgb = rgb * (1 - k) + np.array(BLUSH, np.float32) * k
+    out = np.zeros((h + 2, w + 2, 4), np.uint8)
+    out[1:-1, 1:-1, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    out[1:-1, 1:-1, 3] = np.where(alpha, 255, 0)
+    m = out[..., 3] > 0
+    ring = (np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)) & ~m
+    out[ring] = OUTLINE
+    return Image.fromarray(out), (fx + 1, fy + 1, fw, fh)
+
+def compose(sprite, heads, adj, blush=True):
+    canvas = on_canvas(sprite)
+    x0, y0, x1, y1 = adj['box']
+    view = adj.get('view', 'front')
+    kind = adj.get('use') or ('front' if view == 'front' else 'side')
+    head, fb = heads[kind]
+    if view == 'right':
+        head = head.transpose(Image.FLIP_LEFT_RIGHT); fb = (head.width - fb[0] - fb[2], fb[1], fb[2], fb[3])
+    face_px = (x1 - x0) * adj.get('k', .95)
+    f, (fx, fy, fw, fh) = pixelize(head, fb, face_px, kind, blush and adj.get('blush', True))
+    # 얼굴 상자 가운데 = 포켓몬 얼굴 상자 가운데 (+ dx, dy). 96 칸 밖으로 나간 부분은 잘림
+    px = round((x0 + x1) / 2 - (fx + fw / 2) + adj.get('dx', 0))
+    py = round((y0 + y1) / 2 - (fy + fh / 2) + adj.get('dy', 0))
+    layer = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0))
+    layer.paste(f, (px, py), f)
+    canvas.alpha_composite(layer)
+    return canvas
+
+# ---------- 실행 ----------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--only'); ap.add_argument('--demo', action='store_true')
-    ap.add_argument('--lines', help='--demo 때 시험할 계열 (쉼표)', default='1,12,21,32,61,69')
+    ap.add_argument('--only'); ap.add_argument('--sp'); ap.add_argument('--heads', action='store_true')
+    ap.add_argument('--no-blush', action='store_true')
     a = ap.parse_args()
-    idx = load_index()
-    adj_all = json.load(open(ANCHORS, encoding='utf-8')) if os.path.exists(ANCHORS) else {}
+    faces = json.load(open(os.path.join(PRIVATE, 'faces.json'), encoding='utf-8'))
+    rows = json.load(open(os.path.join(PRIVATE, 'teacher_lines.json'), encoding='utf-8'))
+    anchors = json.load(open(ANCHORS, encoding='utf-8'))
     outdir = os.path.join(PRIVATE, 'out'); os.makedirs(outdir, exist_ok=True)
-    jobs = []
-    if a.demo:
-        if a.lines == 'all':
-            j = json.load(open(os.path.join(PRIVATE, 'teacher_lines.json'), encoding='utf-8'))
-            jobs = [('견본', l) for l in sorted({r['line'] for r in j})]
-        else:
-            jobs = [('견본', int(x)) for x in a.lines.split(',')]
-    else:
-        with open(os.path.join(PRIVATE, 'map.csv'), encoding='utf-8-sig') as fh:
-            for row in csv.reader(fh):
-                if len(row) >= 2 and row[1].strip().isdigit():
-                    if a.only and row[0].strip() != a.only: continue
-                    jobs.append((row[0].strip(), int(row[1])))
-    made = []
+    if a.only: rows = [r for r in rows if r['teacher'] == a.only]
+    if a.sp: rows = [r for r in rows if str(r['sp']) in a.sp.split(',')]
     cache = {}
-    for name, line in jobs:
-        if name not in cache: cache[name] = heads_for(name, a.demo)
-        heads = cache[name]
-        if not heads: print(f'! {name}: 쓸 사진 없음'); continue
-        for r in species_of(line):
-            sp = r['sp']
-            adj = adj_all.get(str(sp), {})
-            view = adj.get('view', 'front')
-            for shiny in (False, True):
-                base = base_sprite(idx, sp, shiny)
-                if base is None: print(f'  ! 종 {sp} 그림 없음'); break
-                img = compose(base, heads[view], head_anchor(base), adj)
-                fn = f'{sp}-s.png' if shiny else f'{sp}.png'
-                img.save(os.path.join(outdir, fn))
-                if not shiny: made.append((f'{name} · {line} · {r["name"]}', img, base))
-            print(f'  {name} → 계열 {line} {r["name"]} (종 {sp})')
-    # 한눈에 보기: 원래 | 합성 (2배)
-    if made:
-        cols = 6
-        rows = (len(made) + cols - 1) // cols
-        sheet = Image.new('RGBA', (cols * CELL * 4, rows * CELL * 2), (232, 240, 232, 255))
-        for i, (_, img, base) in enumerate(made):
-            x, y = (i % cols) * CELL * 4, (i // cols) * CELL * 2
-            b = Image.new('RGBA', (CELL, CELL)); b.alpha_composite(base, ((CELL - base.width) // 2, CELL - base.height - 2))
-            sheet.alpha_composite(b.resize((CELL * 2, CELL * 2), Image.NEAREST), (x, y))
-            sheet.alpha_composite(img.resize((CELL * 2, CELL * 2), Image.NEAREST), (x + CELL * 2, y))
+    def heads(name):
+        if name not in cache: cache[name] = heads_for(name, faces[name])
+        return cache[name]
+    if a.heads:   # 머리만 크게 보기 (위: 정면, 아래: 옆 — 왼쪽을 보게 돌린 것) + 도트 미리보기
+        names = sorted({r['teacher'] for r in rows})
+        sheet = Image.new('RGBA', (len(names) * 240, 520), (200, 220, 200, 255))
+        for i, n in enumerate(names):
+            for j, kind in enumerate(('front', 'side')):
+                h, fb = heads(n)[kind]
+                t = h.copy(); ImageDraw.Draw(t).rectangle([fb[0], fb[1], fb[0] + fb[2], fb[1] + fb[3]], outline=(255, 0, 0, 255), width=2)
+                t.thumbnail((230, 250)); sheet.alpha_composite(t, (i * 240 + 5, j * 260 + 5))
+                p, _ = pixelize(h, fb, 26, kind); p = p.resize((p.width * 3, p.height * 3), Image.NEAREST)
+                sheet.alpha_composite(p, (i * 240 + 240 - p.width - 2, j * 260 + 250 - p.height))
+        sheet.save(os.path.join(outdir, 'heads.png')); print('heads.png'); return
+    idx = load_index()
+    made = []
+    for r in rows:
+        sp = r['sp']; adj = anchors.get(str(sp))
+        if not adj: print(f'  ! 종 {sp} {r["name"]}: anchors 없음 → 건너뜀'); continue
+        hs = heads(r['teacher'])
+        for shiny in (False, True):
+            base = base_sprite(idx, [sp, r.get('form_of')], shiny)
+            if base is None: print(f'  ! 종 {sp} {"반짝 " if shiny else ""}그림 없음'); continue
+            img = compose(base, hs, adj, not a.no_blush)
+            img.save(os.path.join(outdir, f'{sp}-s.png' if shiny else f'{sp}.png'))
+            if not shiny: made.append((r, img, on_canvas(base)))
+        print(f'  {r["teacher"]} → {r["name"]} (종 {sp}, {adj.get("view", "front")})')
+    if made:   # 한눈에 보기: 원래 | 합성 (3배)
+        cols, Z = 4, 3
+        rows_n = (len(made) + cols - 1) // cols
+        sheet = Image.new('RGBA', (cols * CELL * Z * 2 + cols * 8, rows_n * (CELL * Z + 20)), (236, 242, 236, 255))
+        d = ImageDraw.Draw(sheet)
+        for i, (r, img, base) in enumerate(made):
+            x, y = (i % cols) * (CELL * Z * 2 + 8), (i // cols) * (CELL * Z + 20)
+            sheet.alpha_composite(base.resize((CELL * Z, CELL * Z), Image.NEAREST), (x, y + 20))
+            sheet.alpha_composite(img.resize((CELL * Z, CELL * Z), Image.NEAREST), (x + CELL * Z, y + 20))
+            d.text((x + 4, y + 4), f'{r["sp"]}', fill=(0, 0, 0, 255))
         sheet.save(os.path.join(outdir, 'sheet.png'))
-        print(f'완료 {len(made)}종 → {outdir}  (sheet.png 로 확인)')
+        print(f'완료 {len(made)}종 → {outdir}')
 
 if __name__ == '__main__':
     main()

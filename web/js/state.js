@@ -115,12 +115,12 @@ export function formKind(line) {
 }
 export const isTeacherForm = (line) => formKind(line) === 'teacher';
 export const familyOf = (line) => lineOf(line)?.family_id || line;
-// 보여 줄 이름 (서버 _sp_label 과 같음): 선생님 폼 = "물리 쌤의 피카츄". 이름 바탕 = sp.base_name (applyFormNames 가 sp.name 에 넣어 둠)
+// 보여 줄 이름 (서버 _sp_label 과 같음): 선생님 폼 = "물리 쌤의 피카츄", 이름표 붙은 특별 계열 (0061) 도 같은 꼴. 이름 바탕 = sp.base_name (applyFormNames 가 sp.name 에 넣어 둠)
 export function displayName(sp) {
   if (!sp) return '';
   const base = sp.base_name ?? sp.name;
   const l = lineOf(sp.line_id);
-  return isTeacherForm(sp.line_id) && l?.form_label ? `${l.form_label}의 ${base}` : base;
+  return ['teacher', 'special'].includes(formKind(sp.line_id)) && l?.form_label ? `${l.form_label}의 ${base}` : base;
 }
 // 카탈로그를 받거나 꺼낼 때 한 번: 모든 화면 (박스 · 배틀 · 잡기 · 축하 · 트레이너 카드 …) 이 sp.name 을 쓰므로 거기에 보여 줄 이름을 넣음
 export function applyFormNames(cat) {
@@ -147,7 +147,7 @@ export function formsOfDex(dex) {
     if ((l?.secret || l?.mythic) && !seen.has(sp.id)) continue;
     const key = `${k}:${sp.line_id}`;
     if (out.some((f) => f.key === key)) continue;
-    out.push({ key, kind: k, label: k === 'teacher' ? (l?.form_label || l?.teacher || '선생님') : k === 'event' ? '이벤트' : (l?.teacher || '특별'), sp, caught: seen.has(sp.id) });
+    out.push({ key, kind: k, label: k === 'teacher' ? (l?.form_label || l?.teacher || '선생님') : k === 'event' ? '이벤트' : (l?.form_label || l?.teacher || '특별'), sp, caught: seen.has(sp.id) });
   }
   return out;
 }
