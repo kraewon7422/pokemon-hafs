@@ -148,7 +148,7 @@ const GUIDES = {
   mon: ['포켓몬은 가족 (진화로 이어지는 묶음, 갈래 진화 포함) 마다 한 줄이에요. 한 가족에 모습 (폼) 이 여러 개 있어요: 일반 (야생) · 선생님 (예: "물리 쌤의 피카츄") · 이벤트.',
     '선생님 붙이기 = 가족을 고르고 [+ 선생님 폼 만들기]. 선생님 폼은 장소 QR 로만 나오고, 잡으면 학교 도감 칸이 채워져요. 일반 폼은 그대로 야생 · 사파리존에서 나와요.',
     '선생님 빼기 = 그 선생님 폼에서 [선생님 폼 끄기]. 학생이 잡은 포켓몬은 그대로 남아요. 다른 포켓몬으로 바꾸려면 [다른 포켓몬으로 옮기기] (장소 QR 보상이 함께 옮겨짐).',
-    '[선생님 찾기] = 선생님 → 과목 → 포켓몬 표. 선생님 얼굴 그림은 그 선생님 폼에서 올리면 그 폼에만 쓰여요. 동의를 철회하면 [선생님 동의 철회]를 켜서 숨겨요.'],
+    '[선생님 찾기] = 선생님 → 과목 → 포켓몬 표. 선생님 얼굴 그림은 그 선생님 폼에서 올리면 그 폼의 도감 그림에만 쓰여요. 동의를 철회하면 [선생님 동의 철회]를 켜서 숨겨요.'],
   raid: ['레이드 = 모두가 함께 보스를 탭해서 쓰러뜨리는 이벤트예요.',
     '[레이드 열기]로 아무 포켓몬이나 지금 바로 열 수 있어요 (TV 화면 또는 인쇄 QR).',
     '[시간대 전설]은 정해 둔 시간에 TV 화면이 저절로 여는 레이드예요. TV 화면이 켜져 있어야 해요.',
@@ -1161,7 +1161,70 @@ function spCards(l, redraw) {
     h('b', `${k === 'teacher' ? `${teacherLabel(l)}의 ` : ''}${sp.name}`),
     h('span.small-txt.muted', `${sp.stage}단계 · No.${String(sp.dex || 0).padStart(3, '0')} · 종 #${sp.id}`),
     sp.btype ? h('div.chips', String(sp.btype).split('/').map((t) => typeChip(t))) : null,
-    picTools(sp.id, redraw, k === 'teacher'))));
+    k === 'teacher' ? portraitTools(sp.id, redraw) : picTools(sp.id, redraw))));
+}
+
+// 0063 도감 얼굴 그림 (선생님 폼): 사진 화질 그림 (tools/teacher_portrait.py 로 만든 것) — 학생 앱 도감에서만 보임.
+//   배틀 · 미니게임 · 카드 · 잡기 장면 · 부스 · 대형 화면은 원래 포켓몬 그림.
+const PORTRAIT_TYPES = { 'image/webp': 'webp', 'image/png': 'png' };
+function portraitTools(dex, redraw) {
+  const sp = S.spById.get(dex);
+  const has = !!sp?.portrait;
+  const up = h('button.btn.small.go', { type: 'button' }, has ? '도감 얼굴 그림 바꾸기' : '도감 얼굴 그림 올리기');
+  up.onclick = () => uploadPortrait(dex, redraw).catch(fail);
+  const del = has ? h('button.btn.small', { type: 'button' }, '빼기') : null;
+  if (del) del.onclick = () => busy(del, () => removePortrait(dex, redraw));
+  const thumb = has ? h('img.portrait-thumb', { src: `${CONFIG.SUPABASE_URL}/storage/v1/object/public/sprites/${sp.portrait}`, alt: '', width: 64, height: 64 }) : null;
+  return h('div.pic-tools', thumb, has ? chip('도감 얼굴 있음', 'ok') : h('span.small-txt.muted', '도감 얼굴 없음 (원래 그림)'), up, del);
+}
+async function uploadPortrait(dex, redraw) {
+  const sp = S.spById.get(dex);
+  const n = h('input.inp', { type: 'file', accept: 'image/webp,image/png' });
+  const s = h('input.inp', { type: 'file', accept: 'image/webp,image/png' });
+  const info = h('p.small-txt.muted', 'WebP 또는 PNG, 1MB 까지. 정사각형 · 배경 투명 · 512~768픽셀을 추천해요.');
+  const body = h('div.stack',
+    h('p', `${sp?.name || `#${dex}`} (종 #${dex}) 의 도감 얼굴 그림이에요. 학생 앱 도감에서만 보이고, 다른 화면은 원래 포켓몬 그림이에요.`),
+    field('보통 그림', n), field('반짝이 그림 (없으면 보통 그림)', s), info);
+  const ok = await modal('도감 얼굴 그림 올리기', body, [
+    { label: '취소', value: null },
+    {
+      label: '올리기', cls: 'go',
+      onClick: async () => {
+        const fn = n.files[0], fs = s.files[0];
+        if (!fn) { toast('보통 그림 파일을 고르세요.'); return false; }
+        for (const f of [fn, fs].filter(Boolean)) {
+          if (!PORTRAIT_TYPES[f.type]) throw ready('WebP 또는 PNG 만 올릴 수 있어요.');
+          if (f.size > PIC_MAX_BYTES) throw ready('파일이 너무 커요 (1MB 까지).');
+        }
+        const tag = Date.now().toString(36);
+        const pn = `${dex}-hd${tag}.${PORTRAIT_TYPES[fn.type]}`, ps = fs ? `${dex}-hds${tag}.${PORTRAIT_TYPES[fs.type]}` : null;
+        const put = async (path, f) => {
+          const { error } = await sb.storage.from('sprites').upload(path, f, { contentType: f.type, cacheControl: '31536000', upsert: false });
+          if (error) throw ready(`그림을 올리지 못했어요 (${error.message})`);
+        };
+        await put(pn, fn);
+        if (ps) { try { await put(ps, fs); } catch (e) { await sb.storage.from('sprites').remove([pn]); throw e; } }
+        const old = [sp?.portrait, sp?.portrait_shiny].filter(Boolean).flatMap((x) => [x, x.replace(/\.webp$/, '-z.webp')]);   // 크게 보기용 '-z' 도
+        try {
+          await tq(sb.from('species').update({ portrait: pn, portrait_shiny: ps }).eq('id', dex));
+        } catch (e) { await sb.storage.from('sprites').remove([pn, ps].filter(Boolean)); throw e; }
+        if (old.length) await sb.storage.from('sprites').remove(old).catch((e) => console.warn('[admin] 옛 그림 지우기', e));
+        return true;
+      },
+    },
+  ]);
+  if (!ok) return;
+  toast('도감 얼굴 그림을 바꿨어요. 학생 앱은 다음에 열 때부터 보여요.', 5000);
+  await redraw();
+}
+async function removePortrait(dex, redraw) {
+  const sp = S.spById.get(dex);
+  if (!sp?.portrait) return;
+  if (!await confirmBox('도감 얼굴 그림 빼기', ['도감에서도 원래 포켓몬 그림으로 보여요. 파일은 지워져요.'], { ok: '빼기', danger: true })) return;
+  await tq(sb.from('species').update({ portrait: null, portrait_shiny: null }).eq('id', dex));
+  await sb.storage.from('sprites').remove([sp.portrait, sp.portrait_shiny].filter(Boolean).flatMap((x) => [x, x.replace(/\.webp$/, '-z.webp')]));
+  toast('뺐어요.');
+  await redraw();
 }
 
 async function formPanel(l, f, redraw) {
@@ -1206,8 +1269,8 @@ async function formPanel(l, f, redraw) {
       h('datalist#subjects-t', SUBJECTS.filter((x) => x !== '전설').map((x) => h('option', { value: x }))),
       h('div.fields', field('선생님', tname), field('과목', tsub), h('div.fld', h('span', ' '), save)), preview,
       h('div.row', onoff, move, wd.el)));
-    out.push(h('div.box.stack', h('h2', '선생님 얼굴 그림'),
-      h('p.small-txt.muted', '여기 올린 그림은 이 선생님 폼에만 쓰여요. 같은 포켓몬의 일반 모습 (야생) 은 원래 그림 그대로예요.'), spCards(l, redraw)));
+    out.push(h('div.box.stack', h('h2', '선생님 얼굴 그림 (도감)'),
+      h('p.small-txt.muted', '선생님 얼굴은 학생 앱 도감에서만 보여요 (도감 칸 · 자세히 · 크게 보기). 배틀 · 미니게임 · 카드 · 잡기 장면 · 부스 · 대형 화면은 원래 포켓몬 그림이에요. 그림은 tools/teacher_portrait.py 로 만들어요 (RUN.md).'), spCards(l, redraw)));
     return out;
   }
   out.push(h('div.box.stack', h('h2', k === 'event' ? `이벤트 폼 · ${spOfLine(l)[0]?.name || ''}` : `특별 전설 · ${l.teacher}`),

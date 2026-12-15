@@ -1,7 +1,7 @@
 // 지도 · 도감 · 요약 화면 · 진화.
 import { rpc, errorText } from './sb.js';
 import { kv } from './db.js';
-import { spriteCanvas, paint, monSprite } from './sprites.js';
+import { spriteCanvas, paint, monSprite, dexPic as dexPicRaw, portraitURL } from './sprites.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { h, $, josa, toast, typeText, sleep, reducedMotion, pix } from './ui.js';
 import { S, abilityOf, bag, dexKey, dexNo, dexStats, evosFrom, familyOf, formKind, formsOfDex, isEvent, isMythic, isSecret, isWild, isWithdrawn, lineOf, maxStage, mons, monSp, owned, rules, seenIds, seenKeys, speciesOf, spIdOf, spPath, stage2, unlockInfo, vibrate } from './state.js';
@@ -151,17 +151,19 @@ export function viewDex() {
   const D = dexStats();
   const open = stage2();                      // 0051: 2단계 전엔 학교 탭만 (범위 버튼 · 전국 도감 줄 없음)
   const scope = open ? S.dexScope || 'all' : 'school';
+  const tOnly = !!S.dexTeacher;               // 선생님 포켓몬만 (범위 · 타입과 같이 걸림)
   const tf = TYPES.includes(S.dexFilter) ? S.dexFilter : 'all';
   const ok = (sp) => (!isSecret(sp.line_id) || (scope === 'all' && tf === 'all') || owned(sp.line_id))
     && (!isMythic(sp.line_id) || owned(sp.line_id))                                   // 환상 = 잡기 전엔 도감에 없음
     && (formKind(sp.line_id) !== 'teacher' || lineOf(sp.line_id)?.active !== false || reached(sp))   // 꺼진 선생님 폼 = 잡은 학생만
     && (scope === 'all' || (scope === 'school' ? !isWild(sp.line_id) : scope === 'wild' ? isWild(sp.line_id) && !isEvent(sp.line_id) : reached(sp)))
-    && (tf === 'all' || typesOf(sp).includes(tf));
+    && (tf === 'all' || typesOf(sp).includes(tf))
+    && (!tOnly || formKind(sp.line_id) === 'teacher');
   const groups = new Map();      // 전국도감 번호 → 종들 (species 는 이미 번호 순)
   for (const sp of species) if (ok(sp)) { const k = dexKey(sp); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(sp); }
   const list = [...groups.values()].map((g) => { const r = pickRep(g, seenId); r.__got = g.some(reached); return r; });
   const pages = Math.max(1, Math.ceil(list.length / DEX_PER_PAGE));
-  const fkey = `${scope}|${tf}`;
+  const fkey = `${scope}|${tf}|${tOnly}`;
   if (S.dexPageKey !== fkey) { S.dexPageKey = fkey; S.dexPage = 0; }
   const page = Math.min(Math.max(0, S.dexPage || 0), pages - 1);
   const shown = list.slice(page * DEX_PER_PAGE, (page + 1) * DEX_PER_PAGE);
@@ -186,13 +188,15 @@ export function viewDex() {
       evoReady ? h('small.evo-ready', pix('spark'), ` 진화할 수 있는 포켓몬이 ${evoReady}마리 있어요!`) : null),
     open && h('div.filters', { role: 'toolbar', 'aria-label': '범위' },
       SCOPES.map(([k, t]) => h('button.chip', { 'aria-pressed': String(scope === k), onclick: () => { S.dexScope = k; renderTab(); } }, t))),
+    h('button.chip.teacher-only', { type: 'button', 'aria-pressed': String(tOnly), onclick: () => { sfx.blip(); S.dexTeacher = !tOnly; renderTab(); } },
+      pix('school'), tOnly ? '선생님 포켓몬만 보는 중 · 모두 보기' : '선생님 포켓몬만 보기'),
     h('div.filters.type-filters', { role: 'toolbar', 'aria-label': '타입' },
       ['all', ...TYPES].map((t) => h(`button.chip${t === 'all' ? '' : '.t-' + t}`, {
         'aria-pressed': String(tf === t),
         onclick: () => { S.dexFilter = t; renderTab(); },
       }, t === 'all' ? '모든 타입' : t))),
     pager(false),
-    list.length ? null : h('p.muted', { style: { textAlign: 'center' } }, '여기에 맞는 포켓몬이 없어요.'),
+    list.length ? null : h('p.muted', { style: { textAlign: 'center' } }, tOnly ? '여기에 맞는 선생님 포켓몬이 없어요. 범위나 타입을 바꿔 보세요.' : '여기에 맞는 포켓몬이 없어요.'),
     h('div.dex-grid', shown.map((sp) => {
       if (isWithdrawn(sp.line_id)) return h('div.dex-cell.unknown.withdrawn', h('span.no', dexNo(sp)), spriteCanvas(sp.id, 72, 'silhouette'), h('span.nm', '비공개'));
       const got = sp.__got;
@@ -205,7 +209,7 @@ export function viewDex() {
           : isWild(sp.line_id) ? '야생 포켓몬이에요. QR을 찍거나, 많이 걷거나, 알을 부화하면 만날 수 있어요!' : '아직 발견하지 못했어요. 학교 곳곳을 찾아보세요!')),
       },
       h('span.no', dexNo(sp)),
-      spriteCanvas(sp.id, 72, got ? 'normal' : 'silhouette'),
+      dexPic(sp.id, 72, got ? 'normal' : 'silhouette'),
       h('span.nm', got ? baseName(sp) : '???'),
       canEvo && h('span.evo-dot', '진화'));
     })),
@@ -305,6 +309,72 @@ function evoRandom(c, opts, chance, p, off) {
         + (minLv ? ` ${josa(`Lv.${minLv}`, '이', '가')} 되면 돌 없이 진화해요.` : '')));
 }
 
+// 도감 그림 (얼굴 그림 포함) — 동의 철회한 계열은 저장된 목록이 남아 있어도 포켓몬 그림만
+const dexPic = (id, size, mode = 'normal', shiny = false) => (isWithdrawn(speciesOf(id)?.line_id) ? spriteCanvas(id, size, mode) : dexPicRaw(id, size, mode, shiny));
+
+// 도감 자세히의 큰 그림: 선생님 얼굴 그림이 있으면 그것 (누르면 크게 보기), 없으면 포켓몬 그림 (잡은 포켓몬 = 그 포켓몬 모습)
+function habitatPic(sp, c) {
+  const shiny = !!c?.shiny;
+  const url = isWithdrawn(sp.line_id) ? null : portraitURL(sp.id, shiny);   // 동의 철회 = 저장된 목록이 남아 있어도 안 보임
+  if (!url) return c ? monSprite(sp.id, 176, c) : spriteCanvas(sp.id, 176);
+  return h('button.habitat-zoom', { type: 'button', 'aria-label': `${sp.name} 크게 보기`, onclick: () => openZoom(url, sp.name) },
+    dexPic(sp.id, 176, 'normal', shiny), h('span.hz-tag', { 'aria-hidden': 'true' }, '크게 보기'));
+}
+
+// 크게 보기: 화면 가득. 두 번 누르기 = 확대 / 원래대로, 두 손가락 = 확대 · 축소, 끌기 = 움직이기
+export function openZoom(url, name) {
+  const big = url.replace(/(\.webp)$/, '-z$1');           // 크게 보기용 큰 그림 (없으면 도감 그림)
+  const img = h('img.zoom-img', { src: big, alt: name, draggable: 'false' });
+  if (big !== url) img.onerror = () => { img.onerror = null; img.src = url; };
+  const stage = h('div.zoom-stage', img);
+  let z = 1, x = 0, y = 0;
+  const pts = new Map(); let pinch = null, drag = null, lastTap = 0;
+  const clamp = () => {
+    z = Math.min(4, Math.max(1, z));
+    const r = stage.getBoundingClientRect(); const mx = (r.width * (z - 1)) / 2, my = (r.height * (z - 1)) / 2;
+    x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+    img.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+    zl.textContent = `×${z.toFixed(1)}`;
+  };
+  const setZ = (nz) => { const k = nz / z; z = nz; x *= k; y *= k; clamp(); };
+  stage.addEventListener('pointerdown', (e) => {
+    stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z }; drag = null; }
+    else if (pts.size === 1) {
+      const now = Date.now();
+      if (now - lastTap < 300) { setZ(z > 1.2 ? 1 : 2.5); if (z === 1) { x = 0; y = 0; clamp(); } lastTap = 0; return; }
+      lastTap = now; drag = { sx: e.clientX - x, sy: e.clientY - y };
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; setZ(pinch.z * (Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d)); }
+    else if (drag && z > 1) { x = e.clientX - drag.sx; y = e.clientY - drag.sy; clamp(); }
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', (e) => { e.preventDefault(); setZ(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+  const zl = h('span.zoom-level', '×1.0');
+  // 뒤로 가기 = 크게 보기만 닫음 (밑의 도감 창은 그대로): 기록 한 칸을 더 쌓음
+  const done = () => { if (S.zoomClose === done) S.zoomClose = null; wrap.remove(); document.removeEventListener('keydown', key); };
+  const close = () => { if (wrap.isConnected) history.back(); };
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  history.pushState({ ...(history.state || {}), zoom: true }, '');
+  S.zoomClose = done;   // app.js onPop 이 부름
+  const wrap = h('div.zoom-view', { role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name} 크게 보기` },
+    h('div.zoom-bar', h('b', name), h('button.btn.small', { type: 'button', onclick: close }, '닫기')),
+    stage,
+    h('div.zoom-foot',
+      h('span.zoom-ctl',
+        h('button.btn.small', { type: 'button', 'aria-label': '축소', onclick: () => setZ(z / 1.5) }, '−'), zl,
+        h('button.btn.small', { type: 'button', 'aria-label': '확대', onclick: () => setZ(z * 1.5) }, '+')),
+      h('small.zoom-hint', '두 번 누르거나 두 손가락으로 벌려서 확대해요')));
+  document.addEventListener('keydown', key);
+  document.body.append(wrap);
+  sfx.select();
+}
+
 export function openDetail(sp) {
   sfx.select();
   const line = lineOf(sp.line_id);
@@ -325,7 +395,7 @@ export function openDetail(sp) {
   const cellOf = (id) => {
     const s2 = speciesOf(id); const ok = !!s2 && seen.has(dexKey(s2));
     return h('div.chain-cell', { style: { cursor: ok ? 'pointer' : 'default' }, onclick: () => ok && id !== sp.id && openDetail(s2) },
-      spriteCanvas(id, many ? 44 : 56, ok ? 'normal' : 'silhouette'), h('small', ok ? s2?.name : '???'));
+      dexPic(id, many ? 44 : 56, ok ? 'normal' : 'silhouette'), h('small', ok ? s2?.name : '???'));
   };
   const chain = levels.flatMap((ids, i) => {
     const col = ids.length > 1 ? h(`div.chain-col${ids.length > 3 ? '.many' : ''}`, ids.map(cellOf)) : cellOf(ids[0]);
@@ -345,11 +415,11 @@ export function openDetail(sp) {
         if (!f.caught) { sfx.blip(); toast(`${f.label} 모습은 아직 못 잡았어요. ${formHow(f.sp)}`, 3500); return; }
         closeOverlay({ replacing: true }); openDetail(f.sp);
       } },
-    spriteCanvas(f.sp.id, 32, f.caught ? 'normal' : 'silhouette'), h('span.ft-label', f.label), f.caught ? h('i.ft-caught', { 'aria-label': '잡음' }, '✓') : null);
+    dexPic(f.sp.id, 32, f.caught ? 'normal' : 'silhouette'), h('span.ft-label', f.label), f.caught ? h('i.ft-caught', { 'aria-label': '잡음' }, '✓') : null);
   }));
   sheet([
     h('div.grab'),
-    h(`div.habitat.t-${typesOf(sp)[0]}`, c ? monSprite(sp.id, 176, c) : spriteCanvas(sp.id, 176),
+    h(`div.habitat.t-${typesOf(sp)[0]}`, habitatPic(sp, c),
       // 잡은 포켓몬만: 가방(상태·레벨·기술)으로 바로 가기 — 가방의 '도감' 탭과 짝
       mine.length > 0 && h('button.habitat-bag', { type: 'button', onclick: () => toBag(mine[0].id) }, h('span.hb-arrow', '◀'), pix('bag'), '박스')),
     formBar,

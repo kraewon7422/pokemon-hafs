@@ -46,17 +46,19 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 
 ## 포켓몬 그림 바꾸기
 - 포켓몬 그림은 `web/sprites/pk-*.webp` 그림판 (보통 색 · 반짝 색) 에 들어 있음. 다시 만들 때: `python tools/build_pokemon_sheets.py` (위치표 `pk-index.js` 도 같이).
-- 축제 중에 한 마리 그림만 바꿀 때 (예: 선생님 얼굴): 운영자 페이지 → 포켓몬 → '그림 올리기' (0031, Storage `sprites`). 그림판을 다시 만들 필요 없음. 원본이 크면 먼저 `python tools/pixelize.py 원본.png 결과.png --preview` 로 도트로.
+- 축제 중에 한 마리 그림만 바꿀 때: 운영자 페이지 → 포켓몬 → '그림 올리기' (0031, Storage `sprites`). 그림판을 다시 만들 필요 없음. 원본이 크면 먼저 `python tools/pixelize.py 원본.png 결과.png --preview` 로 도트로.
 - `web/sprites/atlas.png` (`tools/build_atlas.py`) 는 옛 임시 몬스터 그림 — 그림판에 없는 번호일 때만 쓰임.
 - 그림 파일을 바꾸면 `web/sw.js`의 `VERSION`을 올려야 학생 폰에 반영된다.
 
-## 선생님 얼굴 합성 그림 (스타일 B, 2026-12)
-사진은 **저장소 밖** `C:/dev/projects/pokemon-hafs-private/teachers/` 에만 둠 (저장소가 공개라서 커밋 금지).
-1. 사진: 선생님마다 폴더 하나 (`이름 - 과목 - 포켓몬`). 고른 사진 · 얼굴 상자 · 옆얼굴 방향은 `faces.json`, 종 목록은 `teacher_lines.json` (둘 다 같은 private 폴더, 형식은 `tools/teacher_face.py` 맨 위 설명).
-2. `python tools/teacher_face.py` → `out/<종 id>.png` (보통) · `<종 id>-s.png` (반짝) + `out/sheet.png` (원래 | 합성). 머리만 미리 보기: `--heads`. 몇 종만: `--sp 63,121`. 볼터치 끄기: `--no-blush`.
-3. 위치 · 크기가 어색하면 `tools/teacher_face_anchors.json` 의 그 종을 고치고 2 다시: `box` = 96칸 그림에서 포켓몬 얼굴 (눈 · 입) 자리 `[x0,y0,x1,y1]`, `view` = 포켓몬이 보는 쪽 (front · left · right), `use` = 쓸 사진 (front · side, 없으면 view 로 정함), `k` = 얼굴 폭 / 상자 폭 (기본 0.95), `dx` `dy` = 옮기기. 원래 포켓몬의 눈 · 입이 얼굴 밖으로 보이지 않는지 확대해서 볼 것.
-4. 올리기: `ADMIN_EMAIL=<운영진 아이디>@id.local ADMIN_PASSWORD=<비밀번호> node tools/upload_teacher_faces.mjs` (몇 종만: 뒤에 `35,36`). ⚠️ `out/` 에 있는 숫자 이름 그림을 **모두** 올리므로 옛 그림은 다른 폴더로 치워 둘 것. 되돌리기: `... --reset <종들|all>`.
-5. 선생님이 동의를 철회하면 운영자 [포켓몬·퀴즈] → 그 선생님 폼 → '선생님 동의 철회' (그림 · 이름 숨김). 축제 뒤에는 `--reset all` 로 그림을 지움.
+## 선생님 얼굴 합성 그림 (v3 '왕머리 스티커', 2026-12-15)
+사진은 **저장소 밖** `C:/dev/projects/pokemon-hafs-private/teachers/` 에만 둠 (저장소가 공개라서 커밋 금지). 모델은 `C:/dev/projects/pokemon-hafs-private/models/` (Google MediaPipe `selfie_multiclass_256x256.tflite` · `face_landmarker.task`).
+선생님 얼굴은 **학생 앱 도감에서만** 보임 (도감 칸 · 자세히 · 진화 · 폼 단추 · 크게 보기, `species.portrait`, 0063). 배틀 · 미니게임 · 카드 · 잡기 장면 · 박스 · 부스 · 대형 화면은 원래 포켓몬 그림 (`species.sprite`).
+1. 사진: 선생님마다 폴더 하나 (`이름 - 과목 - 포켓몬`). 고른 사진 · 얼굴 상자 · 옆얼굴 방향은 `faces.json`, 종 목록은 `teacher_lines.json` (형식은 `tools/teacher_face_v2.py` 맨 위 설명).
+2. `python tools/teacher_portrait.py` → `out_hd/<종>.webp` (512, 도감) · `<종>-z.webp` (1400, 크게 보기) · 반짝이는 `-s` + `out_hd/sheet_hd.jpg` (원래 + 빨간 얼굴 상자 | 새 그림). 머리만: `--heads`. 몇 종만: `--sp 63,121`. 한 선생님: `--only 이름`. 종마다 얼굴 크기 · 덮음 % 가 출력됨 (덮음 = 원래 포켓몬 얼굴 상자를 가린 정도, 99.5% 이상이어야).
+3. 위치 · 크기: `tools/teacher_face_anchors.json` — `box` (96칸에서 포켓몬 눈 · 입 자리), `view` (front · left · right), `use`, `k`, `dx` `dy` + v3 값 `hk` (왕머리 배율, 기본 1.3), `cap` (몸 대비 최대 크기, 기본 0.36), `fw` (얼굴 폭 고정), `hx` `hy`, `rot`. 크기는 cap 안에서 시작해 원래 얼굴을 다 가릴 때까지 자동으로 키움.
+4. 올리기: `ADMIN_EMAIL=<운영진 아이디>@id.local ADMIN_PASSWORD=<비밀번호> node tools/upload_teacher_faces.mjs --hd` (몇 종만: 뒤에 `35,36`). ⚠️ `out_hd/` 의 숫자 이름 그림을 **모두** 올리므로 옛 그림은 다른 폴더로 치울 것. 빼기: `... --hd-reset <종들|all>`. 운영자 화면 [포켓몬] → 선생님 폼 → '도감 얼굴 그림 올리기' 로 한 종씩도 됨.
+(v2 도트 얼굴 `tools/teacher_face_v2.py` + `upload_teacher_faces.mjs` (옵션 없음) 은 기록용 — 얼굴이 모든 화면에 나와서 쓰지 않음.)
+5. 선생님이 동의를 철회하면 운영자 [포켓몬] → 그 선생님 폼 → '선생님 동의 철회' (그림 · 이름 숨김). 축제 뒤에는 `--hd-reset all` 로 도감 얼굴 그림을 지움.
 6. 퀴즈는 없음 (0062): 선생님 포켓몬을 잡으면 25% 로 진화의 돌 (하루 30개까지) · 25% 로 물건. 확률은 운영자 [고급 설정] 의 catch_stone_chance · catch_item_chance · catch_stone_daily_cap.
 7. 선생님 뮤츠 (0061): 과제연구 전설 뮤츠 (계열 41) 와 따로, 같은 가족의 선생님 폼 (능력치 합계 530). 이름 · 과목은 운영자 화면에서 넣음.
 
