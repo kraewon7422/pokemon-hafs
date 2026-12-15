@@ -37,20 +37,19 @@ export function unlockBar() {
     h('div.bar', h('i', { style: { width: `${Math.min(1, u.got / need) * 100}%` } })));
 }
 export const UNLOCK_PERKS = [['사파리존', '지도 탭에서 걸어 다니며 포켓몬 잡기'], ['야생 포켓몬', '장소 QR을 찍으면 야생 포켓몬도 나와요']];
-const perkList = () => h('ul.ul-perks', UNLOCK_PERKS.map(([t, d]) => h('li', h('b', t), h('small', d))));
 // 지도 탭 · 사파리존 (2단계 전): 잠긴 문 + 진행 상황
 function safariLocked() {
   const u = unlockInfo();
   const left = Math.max(0, (u.need || 0) - (u.got || 0));
   return h('div.box.ul-locked',
-    h('div.ul-gate', { 'aria-hidden': 'true' }, spriteCanvas(spOfDex(115), 96, 'silhouette'), h('span.ul-lock')),
-    h('b.ul-title', '사파리존은 아직 잠겨 있어요'),
-    h('p', `학교 포켓몬 (선생님 포켓몬 · 숨은 포켓몬) 을 ${u.need}마리 모으면 열려요!`),
+    h('div.ul-gate', { 'aria-hidden': 'true' }, spriteCanvas(spOfDex(115), 96, 'silhouette'), h('span.ul-lock', pix('lock'))),
+    h('b.ul-title', '사파리존 잠김'),
+    h('p', '학교 포켓몬 ', h('b', `${u.need}마리`), '를 모으면 열려요'),
     unlockBar(),
-    h('p.ul-left', left ? `앞으로 ${left}마리! 장소 QR · 레이드로 모아 보세요.` : '거의 다 왔어요! 잠시 뒤에 다시 열어 보세요.'),
-    h('div.ul-perk-head', '열리면 함께 생기는 것'),
-    perkList(),
-    h('button.btn.big.primary', { onclick: () => { sfx.select(); S.dexScope = 'school'; go('dex'); } }, pix('book'), '도감에서 학교 포켓몬 보기'));
+    h('p.ul-left', left ? ['앞으로 ', h('b', `${left}마리`), '!'] : '거의 다 왔어요! 잠시 뒤에 다시 열어 보세요.'),
+    h('div.ul-perks2', { 'aria-label': '열리면 생기는 것' },
+      h('span', pix('map'), '사파리존 탐험'), h('span', pix('spark'), '야생 포켓몬')),
+    h('button.btn.big.primary', { onclick: () => { sfx.select(); S.dexScope = 'school'; go('dex'); } }, pix('book'), '학교 포켓몬 보기'));
 }
 
 function viewQrMap() {
@@ -184,7 +183,7 @@ export function viewDex() {
       h('div.banner', { style: { fontSize: '13px' } },
         h('span', `전국 도감 ${D.allFound} / ${D.allTotal}`),
         h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
-      !open && h('small.ul-dex-note', pix('school'), ` 학교 포켓몬을 ${unlockInfo().need}마리 모으면 사파리존이 열려요! (지금 ${unlockInfo().got} / ${unlockInfo().need})`),
+      !open && h('small.ul-dex-note', pix('lock'), ` 학교 포켓몬 ${unlockInfo().got} / ${unlockInfo().need} → 사파리존 열림`),
       evoReady ? h('small.evo-ready', pix('spark'), ` 진화할 수 있는 포켓몬이 ${evoReady}마리 있어요!`) : null),
     h('div.filters.scope-bar', { role: 'toolbar', 'aria-label': '범위' },
       SCOPES.map(([k, t]) => h('button.chip', { type: 'button', 'aria-pressed': String(scope === k), onclick: () => { sfx.blip(); S.dexScope = k; renderTab(); } }, t))),

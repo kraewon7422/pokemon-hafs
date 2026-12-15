@@ -7,7 +7,7 @@ import { parsePlace, isBag, makeNonce, bagPayload, drawQR } from './qrfmt.js';
 import { Scanner } from './scanner.js';
 import { spriteCanvas, paint, monSprite, aliasSprites, ensureSprites } from './sprites.js';
 import { sfx, unlockAudio, isSfxOn, setSfxOn, isBgmOn, setBgmOn, bgmScene } from './sfx.js';
-import { h, $, josa, toast, typeText, timeAgo, sleep, reducedMotion, pixelFontScale, ICON, pix } from './ui.js';
+import { h, $, josa, toast, typeText, timeAgo, sleep, reducedMotion, pixelFontScale, ICON, pix, fold } from './ui.js';
 import { inAppBrowser, isIOS, signOut } from './auth.js';
 import { S, app, applyFormNames, spIdOfLine, bag, boxFull, boxMax, collection, dexOf, spIdOf, dexStats, evolvable, isSecret, isWithdrawn, lineOf, mons, monSp, normalBag, owned, partnerMon, rules, sortDex, speciesOf, stage2, titlesOf, unlockInfo, vibrate } from './state.js';
 import { fmtTime, openDetail, unlockBar, UNLOCK_PERKS, viewDex, viewMap } from './dex.js';
@@ -489,13 +489,14 @@ export function viewHome() {
       R.self_redeem === true && items.some((t) => t.synced) && h('button.btn.big.gold', { style: { marginTop: '8px' }, onclick: selfRedeem },
         pix('gift'), '지금은 앱에서 바로 받기 (부스 혼잡 모드)')),
 
-    h('button.btn.big.bag-btn', { onclick: () => openBagScreen() }, pix('bag', 'l'), h('span.btn-label', '가방')),
-    minigameButton(),
-    h('button.btn.big.ach-btn', { onclick: openAchievements }, pix('gold', 'l'), h('span.btn-label', '도전과제')),
+    h('div.home-trio',
+      h('button.btn.big.bag-btn', { onclick: () => openBagScreen() }, pix('bag', 'l'), h('span.btn-label', '가방')),
+      minigameButton(),
+      h('button.btn.big.ach-btn', { onclick: openAchievements }, pix('gold', 'l'), h('span.btn-label', '도전과제'))),
 
     rouletteBox(),
 
-    hint && h('section.box.hint', h('b', pix(hint.egg ? 'gift' : 'bulb'), hint.egg ? '수수께끼  ' : '힌트  '), hint.hint),
+    hint && h('details.box.hint.fold-hint', h('summary', pix(hint.egg ? 'gift' : 'bulb'), h('b', hint.egg ? '오늘의 수수께끼' : '오늘의 QR 힌트'), h('small', '눌러서 보기')), h('p', hint.hint)),
   ];
 }
 
@@ -507,11 +508,11 @@ function unlockHomeBox() {
   }
   const u = unlockInfo();
   return h('section.box.ul-home', { 'aria-label': '해금 단계' },
-    h('div.ul-home-head', pix('spark'), h('b', '다음 해금: 사파리존')),
+    h('div.ul-home-head', pix('lock'), h('b', '다음 해금: 사파리존')),
     unlockBar(),
-    h('p.ul-home-txt', `학교 포켓몬 ${u.got}/${u.need} — ${u.need}마리 모으면 사파리존이 열려요! (앞으로 ${Math.max(0, u.need - u.got)}마리)`),
-    h('small.muted', '함께 열림: 장소 QR의 야생 포켓몬'),
-    h('button.btn.small', { onclick: () => { sfx.select(); S.dexScope = 'school'; go('dex'); } }, pix('book'), '학교 포켓몬 보기'));
+    h('div.ul-home-row',
+      h('p.ul-home-txt', '앞으로 ', h('b', `${Math.max(0, u.need - u.got)}마리`), '!'),
+      h('button.btn.small', { onclick: () => { sfx.select(); S.dexScope = 'school'; go('dex'); } }, pix('book'), '학교 포켓몬')));
 }
 // 2단계가 처음 열렸을 때 한 번 (기기 · 학생마다): "사파리존이 열렸다!" 축하 화면
 let unlockBusy = false;
@@ -582,7 +583,7 @@ export function rouletteBox() {
     h('div.banner', h('b', '진화의 돌 룰렛'), h('span', { style: { fontSize: '13px' } }, `오늘 ${Math.max(0, left)}/${r.daily_max}번 남음`)),
     h('div.reel-row', (r.odds || []).map(([n]) => h('span.reel-cell', n ? `${n}개` : '꽝'))),
     btn,
-    h('small', `${r.every_min}분마다 한 번! 꽝이 나와도 다음 기회가 있어요.`));
+    h('small', `${r.every_min}분마다 한 번!`));
 }
 
 export async function spinRoulette() {
@@ -673,7 +674,7 @@ export function openSettings() {
       soundRow('sound', '효과음', isSfxOn, setSfxOn),
       soundRow('music', '배경 음악', isBgmOn, setBgmOn)),
     h('section.box', { style: { display: 'grid', gap: '8px' } },
-      h('button.btn', { onclick: () => showOnboarding(true) }, pix('book'), '게임 방법 다시 보기'),
+      h('button.btn', { onclick: () => { closeOverlay(); setTimeout(() => showOnboarding(), 300); } }, pix('book'), '게임 방법 다시 보기 (따라 하기)'),
       h('button.btn', { onclick: inquirySheet }, pix('memo'), '운영진에게 문의하기'),
       ['number', 'id'].includes(p.login) && h('button.btn', { onclick: () => passwordSheet() }, pix('ticket'), '비밀번호 바꾸기'),
       !isStandalone() && h('button.btn', { onclick: showInstall }, pix('phone'), '앱으로 설치하기'),
@@ -901,17 +902,17 @@ export function viewRank() {
       h('button', { 'aria-pressed': String(S.rankScope === 'gen'), onclick: () => { S.rankScope = 'gen'; loadRanking(); } }, `${p.gen}기`)),
     r ? h('div.box.banner', h('span', '내 순위 ', h('b', r.me ? `#${r.me.rank}` : '-'), ` / ${r.total}명`),
       h('small', `${timeAgo(r.at)} 기준`)) : h('div.box', S.online ? '불러오는 중…' : '오프라인이에요. 인터넷이 연결되면 랭킹을 불러와요.'),
-    p.nickname ? h('div.box', { style: { fontSize: '13px' } }, `별명 "${p.nickname}"${josa(p.nickname, '으로', '로').slice(p.nickname.length)} 표시돼요. 설정에서 바꿀 수 있어요.`)
-      : !p.show_on_board && h('div.box', { style: { fontSize: '13px' } }, '지금은 "익명 트레이너"로 표시돼요. 오른쪽 위 톱니바퀴 설정에서 별명을 정하거나 이름을 공개할 수 있어요.'),
+    p.nickname ? h('small.rank-me-note', `별명 "${p.nickname}"${josa(p.nickname, '으로', '로').slice(p.nickname.length)} 보여요 · ⚙ 설정에서 바꾸기`)
+      : !p.show_on_board && h('small.rank-me-note', '지금은 "익명 트레이너"로 보여요 · ⚙ 설정에서 바꾸기'),
     r && h('ol.rank-list', r.top.map((t) => h(`li${t.me ? '.me' : ''}`,
       h(`span.rank-no.r${t.rank}`, t.rank <= 3 ? pix(['gold', 'silver', 'bronze'][t.rank - 1], 'l') : `#${t.rank}`),
       h('span', h('div', t.display, t.me ? ' (나)' : ''), h('div.rank-sub', sub(t))),
       h('b', unit(t))))),
     r && !r.top.length && h('div.box', S.rankKind === 'battle' ? '아직 배틀에서 이긴 사람이 없어요. 배틀이 열리면 첫 승리를 노려 보세요!' : '아직 아무도 포켓몬을 잡지 않았어요. 첫 번째가 되어 보세요!'),
-    h('p', { style: { fontSize: '13px', margin: 0 } }, {
+    fold(S.rankKind === 'score' ? '점수 계산법' : '순위 기준', h('p', {
       dex: '도감: 모은 포켓몬 수 (진화한 단계까지 모두 셈). 동점이면 먼저 도달한 사람이 위.',
       score: '점수: 1단계 1점 · 2단계 3점 · 3단계 6점 (+희귀·전설 보너스). 동점이면 먼저 도달한 사람이 위. 상품은 점수 순위 기준.',
-      battle: '배틀 승리: 다른 트레이너·선생님과의 배틀에서 이긴 횟수. 동점이면 먼저 이긴 사람이 위.' }[S.rankKind]),
+      battle: '배틀 승리: 다른 트레이너·선생님과의 배틀에서 이긴 횟수. 동점이면 먼저 이긴 사람이 위.' }[S.rankKind])),
   ];
 }
 

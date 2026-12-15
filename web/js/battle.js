@@ -3,7 +3,7 @@ import { rpc, errorText } from './sb.js';
 import { drawQR } from './qrfmt.js';
 import { spriteCanvas, paintNow, monSprite } from './sprites.js';
 import { sfx, unlockAudio, bgmPush } from './sfx.js';
-import { h, $, josa, toast, typeText, sleep, reducedMotion, pix } from './ui.js';
+import { h, $, josa, toast, typeText, sleep, reducedMotion, pix, fold } from './ui.js';
 import { S, abilityOf, isWithdrawn, monById, mons, monSp, speciesOf, vibrate } from './state.js';
 import { closeOverlay, eggTap, openScanner, overlay, renderTab, say, sheet, sync } from './app.js';
 import { typeChips, typeMult, TYPES } from './dex.js';
@@ -132,8 +132,11 @@ export function teamStrip(team, size = 56, { slots = false, onAdd = null } = {})
   const cells = team.map((id) => {
     const m = monById(id); const sp = monSp(m);
     if (!sp) return null;
-    const name = h('b.bt-name', sp.name);
-    name.style.setProperty('--len', String([...sp.name].length));
+    // 선생님 폼 ("○○ 쌤의 블레이범") 은 두 줄로: 작은 글씨 주인 + 큰 글씨 포켓몬 (한 줄이면 글자가 너무 작아짐)
+    const cut = sp.name.indexOf(' 쌤의 ');
+    const [owner, base] = cut > 0 ? [sp.name.slice(0, cut + 3), sp.name.slice(cut + 4)] : [null, sp.name];
+    const name = h(`b.bt-name${owner ? '.two' : ''}`, owner && h('small.bt-owner', owner), owner ? h('span', base) : base);
+    name.style.setProperty('--len', String(Math.max(...[owner, base].filter(Boolean).map((x) => [...x].length))));
     return h('div.bt-mon', h('div.bt-tpic', { style: { height: `${size}px` } }, monSprite(sp.id, size, m)), name, h('small.bt-mlv', `Lv.${m.level}`), h('span.types', typeChips(sp)));
   }).filter(Boolean);
   if (!cells.length && !slots) return h('p', '아직 포켓몬이 없어요. QR을 찍어 포켓몬을 먼저 모아요!');
@@ -182,7 +185,7 @@ export function viewBattle() {
   return [
     h('div.box.stack',
       h('div.banner', h('b', pix('spark'), ' 배틀'), today ? h('span.chip', today.max >= 999 ? `오늘 이긴 배틀 ${today.wins}` : `오늘 보상 ${today.wins}/${today.max}`) : null),
-      h('p', { style: { margin: 0 } }, '내 포켓몬으로 겨뤄요. 친구를 이기면 진화의 돌 1개! (하루 3번 · 같은 친구는 하루 1번)'),
+      h('p.lead', '친구를 이기면 ', h('b.hl', '진화의 돌 1개!'), h('small', ' (하루 3번)')),
       act && h('button.btn.big.gold', { onclick: () => resumeBattle(act.id) }, pix('spark'),
         act.status === 'invite' ? '보낸 배틀 신청 보기' : pvp ? '하던 실시간 배틀 이어 하기' : '하던 배틀 이어 하기'),
       pvp && h('small.warn-txt', '실시간 배틀이 끝나기 전에는 다른 배틀을 시작할 수 없어요. (그만두려면 배틀 화면에서 기권)'),
@@ -201,7 +204,7 @@ export function viewBattle() {
       h('button.btn.big.primary', { disabled: !team.length || short || !!pvp, onclick: () => startBattle('cpu', null, S.btFmt) }, pix('spark'), h('span.btn-label', `연습 배틀 · ${FMT[S.btFmt].label}`), h('small.btn-sub', '보상 없음')),
       h('button.btn.big', { disabled: !team.length || !!pvp, onclick: openScanner }, pix('camera'), '친구 배틀 QR 찍기'),
       h('button.btn.big', { onclick: showBattleQr }, '내 배틀 QR 보여주기'),
-      h('small.muted', '친구가 내 QR을 찍으면 실시간 배틀을 신청하거나, 내 팀을 AI가 조종하는 배틀을 할 수 있어요. 1 대 1인지 2 대 2인지는 QR을 보여주는 사람이 정해요. 친구와는 두 팀 중 적은 마릿수만큼 각자 팀 앞에서부터 나가요.')),
+      fold('친구 배틀은 어떻게 해요?', h('p', '친구가 내 QR을 찍으면 실시간 배틀을 신청하거나, 내 팀을 AI가 조종하는 배틀을 할 수 있어요. 1 대 1인지 2 대 2인지는 QR을 보여주는 사람이 정해요. 친구와는 두 팀 중 적은 마릿수만큼 각자 팀 앞에서부터 나가요. 진화의 돌은 하루 3번까지, 같은 친구는 하루 1번만 받아요.'))),
     (S.btRecent || []).length > 0 && h('div.box.stack',
       h('b', '최근 배틀한 친구'),
       h('small.muted', 'QR 없이 바로 다시 붙을 수 있어요. 형식은 친구가 정해 둔 대로예요.'),

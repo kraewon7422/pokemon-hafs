@@ -2,7 +2,7 @@
 import { rpc, errorText } from './sb.js';
 import { spriteCanvas, monSprite } from './sprites.js';
 import { sfx, unlockAudio } from './sfx.js';
-import { h, $, josa, toast, typeText, pix } from './ui.js';
+import { h, $, josa, toast, typeText, pix, fold } from './ui.js';
 import { S, dexOf, isWithdrawn, monById, mons, monSp, owned, speciesOf, vibrate } from './state.js';
 import { catchEncounter, closeOverlay, fmtWait, openScanner, overlay, renderTab, say, sync } from './app.js';
 import { lv50, typeOf, typeMult } from './dex.js';
@@ -47,8 +47,9 @@ export function viewRaid() {
   return [
     h('div.box.stack',
       h('div.banner', h('b', pix('bolt'), ' 레이드'), live.length ? h('span.chip.hot', '보스 출현 중!') : null),
-      h('p', { style: { margin: 0 } }, '대형 화면이나 운영진이 보여 주는 레이드 QR을 찍으면 참가해요. 다 같이 보스를 마구 탭해서 체력을 0으로 만들면, 열심히 싸운 모두가 그 포켓몬 티켓을 받아요!'),
-      h('button.btn.big.primary', { onclick: openScanner }, pix('camera'), '레이드 QR 찍기')),
+      h('p.lead', '대형 화면 QR 찍고 ', h('b', '다 같이 마구 탭!')),
+      h('button.btn.big.primary', { onclick: openScanner }, pix('camera'), '레이드 QR 찍기'),
+      fold('자세히', h('p', '대형 화면이나 운영진이 보여 주는 레이드 QR을 찍으면 참가해요. 보스 체력을 0으로 만들면 열심히 싸운 모두가 그 포켓몬 티켓을 받아요.'))),
     open.length > 0 && h('div.box.stack.raid-open',
       h('b', pix('spark'), ' QR 없이 바로 참가할 수 있는 레이드'),
       open.map((r) => h('button.raid-row', { onclick: () => joinOpenRaid(r) },
@@ -72,7 +73,7 @@ export function viewRaid() {
       h('b', '시간대 전설 레이드'),
       h('div.raid-preview', [[112, '아침'], [115, '점심'], [118, '저녁'], [229, '야자1'], [232, '야자2']].map(([id, t]) =>
         h('div', spriteCanvas(id, 56, (owned(speciesOf(id)?.line_id) ? 'normal' : 'silhouette')), h('small', `${t} 전설`)))),
-      h('small.muted', '아침·점심·저녁, 야자1·야자2 시간마다 다른 전설이 대형 화면에 나타나요. 아르세우스 · 기라티나 수호 전설 레이드와 운영진 특별 레이드도 있어요.')),
+      fold('언제 나와요?', h('p', '아침·점심·저녁, 야자1·야자2 시간마다 다른 전설이 대형 화면에 나타나요. 아르세우스 · 기라티나 수호 전설 레이드와 운영진 특별 레이드도 있어요.'))),
   ];
 }
 
