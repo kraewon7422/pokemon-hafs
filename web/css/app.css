@@ -1352,3 +1352,29 @@ nav.tabs .badge.star { background: var(--gold, #e8b030); color: #182030; }
 .trade-result { text-align: center; justify-items: center; }
 .trade-result .trade-pic { height: 104px; }
 @media (prefers-reduced-motion: reduce) { .trade-ball, .trade-fly { transition: none; } }
+
+/* 0063 도감 얼굴 그림 (선생님 폼) + 크게 보기 */
+img.portrait { display: block; object-fit: contain; image-rendering: auto; pointer-events: none; user-select: none; }
+.habitat img.portrait { position: relative; }
+.habitat-zoom { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 10px; }
+.habitat-zoom:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.habitat-zoom .hz-tag { position: absolute; right: -6px; bottom: -4px; padding: 2px 8px; border-radius: 999px; border: 2px solid var(--ink);
+  background: #fff; color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.zoom-view { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; background: #14121c; color: #fff;
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); box-sizing: border-box; }
+.zoom-bar { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.zoom-bar b { flex: 1; min-width: 0; font-size: 16px; line-height: 1.3; word-break: keep-all; }
+.zoom-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; padding-top: 6px; }
+.zoom-ctl { display: inline-flex; align-items: center; gap: 6px; }
+.zoom-level { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.zoom-bar .btn.small { min-width: 44px; min-height: 44px; }
+.zoom-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: grab;
+  background: repeating-conic-gradient(#2b2838 0 25%, #322f40 0 50%) 0 0 / 32px 32px; border-radius: 12px; }
+.zoom-img { max-width: 100%; max-height: 100%; width: min(100%, 768px); object-fit: contain; transform-origin: center; user-select: none; -webkit-user-drag: none; }
+.zoom-hint { text-align: center; opacity: .75; word-break: keep-all; }
+/* 도감: 선생님 포켓몬만 보기 (한 줄 가득 · 글자가 길어도 줄바꿈) */
+.chip.teacher-only { display: flex; width: 100%; box-sizing: border-box; justify-content: center; align-items: center; gap: 6px; min-height: 44px;
+  padding: 4px 12px; border-width: 2px; cursor: pointer; font-size: var(--fs-s); font-weight: 700; white-space: normal; text-align: center; word-break: keep-all; }
+.chip.teacher-only svg { width: 16px; height: 16px; flex: none; }
+.chip.teacher-only[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.habitat:has(.habitat-bag) .habitat-zoom { margin-top: 34px; }

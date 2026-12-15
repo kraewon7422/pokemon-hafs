@@ -342,6 +342,7 @@ body.admin { word-break: keep-all; }
 
 /* 몬스터 그림 올리기 (0031) */
 .pic-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pic-tools img.portrait-thumb { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; background: #f2f2f2; }
 .pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .pv { margin: 0; border: 1px solid var(--line); border-radius: 8px; background: #f3f6f2; padding: 6px; display: grid; gap: 4px; justify-items: center; min-width: 0; }
 .pv .pv-pic { min-height: 72px; display: flex; align-items: flex-end; justify-content: center; max-width: 100%; overflow: hidden; }

@@ -227,6 +227,48 @@ export async function refreshSprites() {
 const firstSync = refreshSprites().catch(() => { /* 오프라인: 저장된 목록 그대로 */ });
 export const spritesReady = Promise.race([firstSync, timeout(3000)]);
 
+// ── 0063 도감 얼굴 그림 (선생님 폼): 사진 화질 그림. 도감 (목록 · 자세히 · 진화 · 폼 단추) 에서만 씀 — 다른 화면은 위의 포켓몬 그림 ──
+const PORT_KEY = 'hafs.portraits';
+let PORT = new Map();     // 종 번호 → { n, s }
+try { PORT = parseMap(JSON.parse(localStorage.getItem(PORT_KEY) || '{}')); } catch { /* 없음 */ }
+const portraitWait = new Set();   // 목록을 받기 전에 그린 칸 → 받은 뒤 다시
+let portraitFailed = false;
+export async function refreshPortraits() {
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/portraits`, {
+    method: 'POST', headers: { apikey: CONFIG.SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}',
+  });
+  if (!r.ok) throw new Error(`portraits ${r.status}`);
+  const obj = (await r.json()) || {};
+  try { localStorage.setItem(PORT_KEY, JSON.stringify(obj)); } catch { /* 괜찮음 */ }
+  PORT = parseMap(obj);
+  for (const f of portraitWait) f();
+  portraitWait.clear();
+}
+refreshPortraits().catch(() => { portraitFailed = true; portraitWait.clear(); /* 오프라인: 저장된 목록 */ });
+export const portraitURL = (id, shiny = false) => {
+  const m = PORT.get(Number(id));
+  return m ? spriteURL((shiny && m.s) || m.n) : null;
+};
+// 도감용 그림: 얼굴 그림이 있고 (잡아서) 보통 모습이면 <img>, 아니면 포켓몬 그림 (그림자 · 못 잡음 포함)
+// 자리 크기는 같음 (cssSize 정사각형) → 목록 칸이 흔들리지 않음. 그림을 못 받으면 포켓몬 그림으로 바꿈
+export function dexPic(id, cssSize = 96, mode = 'normal', shiny = false) {
+  const make = () => {
+    const url = mode === 'normal' ? portraitURL(id, shiny) : null;
+    if (!url) return null;
+    const img = document.createElement('img');
+    img.className = 'portrait'; img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.draggable = false;
+    img.width = img.height = cssSize; img.style.width = img.style.height = `${cssSize}px`;
+    img.onerror = () => img.replaceWith(spriteCanvas(id, cssSize, shiny ? 'shiny' : 'normal'));
+    img.src = url;
+    return img;
+  };
+  const el = make();
+  if (el) return el;
+  const c = spriteCanvas(id, cssSize, shiny && mode === 'normal' ? 'shiny' : mode);
+  if (mode === 'normal' && !PORT.size && !portraitFailed) portraitWait.add(() => { const e = c.isConnected && make(); if (e) c.replaceWith(e); });
+  return c;
+}
+
 // ── 그릴 그림 찾기: { img, sx, sy, w, h, key, fx } | WAIT (받는 중) | null (그림 없음) ──
 //    fx = 덧입힐 효과 (normal · silhouette · white · shiny = 색 돌리기)
 function sourceOf(dex, mode, preview) {

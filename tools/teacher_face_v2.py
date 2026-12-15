@@ -7,10 +7,10 @@
     teacher_lines.json  [{"line", "sp", "stage", "name", "dex", "form_of", "teacher"}]  (DB 에서 뽑은 선생님 폼 종)
 
 쓰는 법:
-  python tools/teacher_face.py                 # 모든 종 → <private>/out/<종>.png · <종>-s.png + sheet.png (원래 | 합성)
-  python tools/teacher_face.py --only 홍길동   # 한 선생님만
-  python tools/teacher_face.py --sp 31,32      # 몇 종만
-  python tools/teacher_face.py --heads         # 잘라 낸 머리만 크게 (out/heads.png) — 사진 · 상자 확인용
+  python tools/teacher_face_v2.py                 # 모든 종 → <private>/out/<종>.png · <종>-s.png + sheet.png (원래 | 합성)
+  python tools/teacher_face_v2.py --only 홍길동   # 한 선생님만
+  python tools/teacher_face_v2.py --sp 31,32      # 몇 종만
+  python tools/teacher_face_v2.py --heads         # 잘라 낸 머리만 크게 (out/heads.png) — 사진 · 상자 확인용
 조정: tools/teacher_face_anchors.json  {"<종 id>": {"box": [x0,y0,x1,y1], "view": "front"|"left"|"right", "use": "front"|"side",
         "k": 얼굴 폭 / 상자 폭 (기본 0.95), "dx", "dy", "blush": false}}
       box = 96 칸 그림에서 포켓몬 얼굴 (눈 · 입) 이 있는 곳 — 선생님 얼굴이 그 자리를 덮음. 사진 없이 숫자만 → 저장소에 둬도 됨.

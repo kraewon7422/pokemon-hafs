@@ -335,6 +335,7 @@ export function logoTap() {
 }
 
 export function go(tab, { push = true } = {}) {
+  S.zoomClose?.();   // 도감 크게 보기가 열린 채 탭을 바꾸면 닫음
   if (push && tab !== S.tab) history.pushState({ tab }, '');
   S.tab = tab;
   clearNoticeTab(tab);
@@ -347,6 +348,7 @@ export function go(tab, { push = true } = {}) {
 export let ignorePop = 0;
 export function onPop(e) {
   if (ignorePop > 0) { ignorePop--; return; }
+  if (S.zoomClose) { const f = S.zoomClose; S.zoomClose = null; f(); return; }   // 도감 크게 보기: 뒤로 = 크게 보기만 닫음
   if (S.overlay) { closeOverlay({ fromPop: true }); return; }
   if (e.state?.tab && $('nav.tabs')) go(e.state.tab, { push: false });
 }
@@ -1463,6 +1465,7 @@ export function sheet(content, { dismissable = true } = {}) {
 }
 
 export function closeOverlay({ fromPop = false, replacing = false } = {}) {
+  S.zoomClose?.();
   const ov = S.overlay;
   if (!ov) return;
   if (fromPop && ov.dataset.locked === '1') { history.pushState({ ov: true, tab: S.tab }, ''); return; }  // onboarding: back does nothing
