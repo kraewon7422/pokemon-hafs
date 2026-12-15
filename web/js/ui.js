@@ -178,6 +178,8 @@ const PX = {
   school: ['...rr...', '...k....', '..kkkk..', '.kssssk.', 'kssssssk', 'kswsswsk', 'ksskkssk', 'kkkkkkkk'],
   gold: ['.r....r.', '..r..r..', '...rr...', '..yyyy..', '.yyyyyy.', '.yywyyy.', '.yyyyyy.', '..yyyy..'],
   silver: ['.b....b.', '..b..b..', '...bb...', '..ssss..', '.ssssss.', '.sswsss.', '.ssssss.', '..ssss..'],
+  lock: ['..kkkk..', '.k....k.', '.k....k.', 'kkkkkkkk', 'kyyyyyyk', 'kyykkyyk', 'kyykkyyk', 'kkkkkkkk'],
+  map: ['kkkkkkkk', 'kgggbbbk', 'kggbbbgk', 'kgbbbggk', 'kbbbgggk', 'kbbggrgk', 'kbgggggk', 'kkkkkkkk'],
   bronze: ['.g....g.', '..g..g..', '...gg...', '..cccc..', '.cccccc.', '.ccwccc.', '.cccccc.', '..cccc..'],
 };
 export function pix(name, cls = '') {
@@ -189,3 +191,6 @@ export function pix(name, cls = '') {
     Object.entries(paths).map(([c, d]) => `<path fill="${PX_PAL[c]}" d="${d}"/>`).join('')}</svg>`;
   return h(`span.pix${cls ? '.' + cls : ''}`, { html: svg });
 }
+
+// 접는 설명: 화면엔 한 줄(요약)만, 누르면 자세히. 규칙·조건처럼 꼭 읽지 않아도 되는 글을 넣는다
+export const fold = (label, ...kids) => h('details.fold', h('summary', label || '자세히'), h('div.fold-body', ...kids));

@@ -7,6 +7,7 @@ import { sfx } from './sfx.js';
 import { h, $, josa, toast, pix } from './ui.js';
 import { inAppBrowser, escapeInApp, isIOS, renderGoogleButton, devLogin, signOut } from './auth.js';
 import { S, app } from './state.js';
+import { startTutorial, tutorialSeen } from './tutorial.js';
 import { ICONS, afterLogin, closeOverlay, go, handlePendingScan, installButton, renderShell, sheet } from './app.js';
 
 // ───────────────────────── first run: consent + how to play ─────────────────────────
@@ -46,13 +47,13 @@ export const maskName = (raw = '') => {
   return n.length >= 3 ? n[0] + '*'.repeat(n.length - 2) + n.slice(-1) : n.length === 2 ? n[0] + '*' : n || '트레이너';
 };
 
+// v76: 따라 하는 튜토리얼 (tutorial.js). 예전 글 카드 안내는 showOnboardingV1 로 남겨 둠 (쓰지 않음)
 export function maybeOnboard() {
-  let seen = false;
-  try { seen = localStorage.getItem('onboarded') === '1'; } catch { /* ignore */ }
-  if (!seen) showOnboarding();
+  if (!tutorialSeen()) startTutorial();
 }
+export function showOnboarding() { startTutorial(); }
 
-export function showOnboarding(again = false) {
+export function showOnboardingV1(again = false) {
   const steps = [
     ['camera', 'QR 찾기', '학교 곳곳에 붙은 QR을 아래 가운데 볼 버튼으로 찍어요. 폰 기본 카메라 말고 꼭 앱 버튼으로!'],
     ['ticket', '티켓 주머니에 티켓', '찍으면 티켓이 티켓 주머니에 들어가요 (최대 5장). 인터넷이 없어도 저장돼요.'],

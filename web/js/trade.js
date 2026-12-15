@@ -4,7 +4,7 @@
 import { rpc, errorText } from './sb.js';
 import { spriteCanvas, monSprite } from './sprites.js';
 import { sfx } from './sfx.js';
-import { h, $, josa, toast, sleep, reducedMotion, typeText } from './ui.js';
+import { h, $, josa, toast, sleep, reducedMotion, typeText, fold } from './ui.js';
 import { S, speciesOf, abilityOf, mons, vibrate } from './state.js';
 import { overlay, closeOverlay, sheet, say, sync, renderTab, openScanner } from './app.js';
 import { typeChips, evolutionScene } from './dex.js';
@@ -74,12 +74,12 @@ export function tradeBox() {
   const open = S.tradeOpen;
   return h('div.box.stack.trade-box',
     h('div.banner', h('b', '포켓몬 교환'), S.tradeToday ? h('span.chip', `오늘 ${S.tradeToday.today}/${S.tradeToday.max}`) : null),
-    h('p', { style: { margin: 0 } }, '친구와 만나서 포켓몬을 1마리씩 바꿔요. 친구가 내 QR을 찍고 [포켓몬 교환하기]를 누르면 두 폰에 교환방이 열려요.'),
+    h('p.lead', '친구와 포켓몬을 ', h('b', '1마리씩'), ' 바꿔요'),
     S.tradeToday?.open === false ? h('small.warn-txt', errorText('TRADE_CLOSED')) : null,
     open && h('button.btn.big.gold', { onclick: () => resumeTrade(open.id) }, `${josa(nameOf(open), '과', '와')} 하던 교환 이어 하기`),
     h('button.btn.big', { onclick: () => showBattleQr('trade') }, '내 교환 QR 보여주기'),
     h('button.btn.big', { disabled: !mons().length, onclick: openScanner }, '친구 QR 찍어서 교환'),
-    h('small.muted', `교환할 수 있는 포켓몬 = 야생 · 사파리에서 잡은 보통 포켓몬. 반짝이 · 선생님 · 전설 · 이벤트 · 울트라비스트, 배틀 팀 · 카드 포켓몬은 교환할 수 없어요. ${TRADE_EVO_NAMES}은 교환하면 진화해요!`));
+    fold('어떤 포켓몬을 바꿀 수 있어요?', h('p', `친구가 내 QR을 찍고 [포켓몬 교환하기]를 누르면 두 폰에 교환방이 열려요. 교환할 수 있는 포켓몬 = 야생 · 사파리에서 잡은 보통 포켓몬. 반짝이 · 선생님 · 전설 · 이벤트 · 울트라비스트, 배틀 팀 · 카드 포켓몬은 교환할 수 없어요. ${TRADE_EVO_NAMES}은 교환하면 진화해요!`)));
 }
 export function tradeMenu() {
   sfx.select();
