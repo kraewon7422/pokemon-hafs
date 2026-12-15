@@ -54,9 +54,12 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 사진은 **저장소 밖** `C:/dev/projects/pokemon-hafs-private/teachers/` 에만 둠 (저장소가 공개라서 커밋 금지). 모델은 `C:/dev/projects/pokemon-hafs-private/models/` (Google MediaPipe `selfie_multiclass_256x256.tflite` · `face_landmarker.task`).
 선생님 얼굴은 **학생 앱 도감에서만** 보임 (도감 칸 · 자세히 · 진화 · 폼 단추 · 크게 보기, `species.portrait`, 0063). 배틀 · 미니게임 · 카드 · 잡기 장면 · 박스 · 부스 · 대형 화면은 원래 포켓몬 그림 (`species.sprite`).
 1. 사진: 선생님마다 폴더 하나 (`이름 - 과목 - 포켓몬`). 고른 사진 · 얼굴 상자 · 옆얼굴 방향은 `faces.json`, 종 목록은 `teacher_lines.json` (형식은 `tools/teacher_face_v2.py` 맨 위 설명).
-2. `python tools/teacher_portrait.py` → `out_hd/<종>.webp` (512, 도감) · `<종>-z.webp` (1400, 크게 보기) · 반짝이는 `-s` + `out_hd/sheet_hd.jpg` (원래 + 빨간 얼굴 상자 | 새 그림). 머리만: `--heads`. 몇 종만: `--sp 63,121`. 한 선생님: `--only 이름`. 종마다 얼굴 크기 · 덮음 % 가 출력됨 (덮음 = 원래 포켓몬 얼굴 상자를 가린 정도, 99.5% 이상이어야).
+2. `python tools/teacher_portrait.py` → `out_hd/<종>.webp` (512, 도감) · `<종>-z.webp` (1400, 크게 보기) · 반짝이는 `-s` + `out_hd/sheet_hd.jpg` (원래 + 빨간 얼굴 상자 | 새 그림). 머리만: `--heads`. 몇 종만: `--sp 63,121`. 한 선생님: `--only 이름`. 종마다 얼굴 크기 · 덮음 % · 몸 보임 % 가 출력됨 (자동 크기는 몸이 절반 이상 보이게 멈춤 — 원래 얼굴이 살짝 보이면 아래 조정 도구로).
 3. 위치 · 크기: `tools/teacher_face_anchors.json` — `box` (96칸에서 포켓몬 눈 · 입 자리), `view` (front · left · right), `use`, `k`, `dx` `dy` + v3 값 `hk` (왕머리 배율, 기본 1.3), `cap` (몸 대비 최대 크기, 기본 0.36), `fw` (얼굴 폭 고정), `hx` `hy`, `rot`. 크기는 cap 안에서 시작해 원래 얼굴을 다 가릴 때까지 자동으로 키움.
 4. 올리기: `ADMIN_EMAIL=<운영진 아이디>@id.local ADMIN_PASSWORD=<비밀번호> node tools/upload_teacher_faces.mjs --hd` (몇 종만: 뒤에 `35,36`). ⚠️ `out_hd/` 의 숫자 이름 그림을 **모두** 올리므로 옛 그림은 다른 폴더로 치울 것. 빼기: `... --hd-reset <종들|all>`. 운영자 화면 [포켓몬] → 선생님 폼 → '도감 얼굴 그림 올리기' 로 한 종씩도 됨.
+5. **직접 조정 (얼굴 옮기기 · 크기 · 돌리기)**: `python tools/face_adjust.py` (또는 private 폴더의 `얼굴조정.bat` 더블클릭) → 브라우저 http://127.0.0.1:8150 (이 PC 에서만 열림).
+   왼쪽에서 포켓몬 고르기 → 얼굴을 끌어 옮기기 · 휠/슬라이더로 크기 · 돌리기 슬라이더 · 정면/측면 · 좌우 뒤집기 → **[저장하고 그림 만들기]** (20초쯤, `tools/teacher_face_anchors.json` 에 cx · cy · fw · rot · use · flip 저장) → 아래 **[저장한 것 모두 올리기]** 에 운영자 아이디 · 비밀번호.
+   [처음 자동 값으로] = private 폴더 `teacher_face_anchors.orig.json` 의 값으로 되돌림. ⚠️ 조정 도구를 쓰는 동안 `teacher_portrait.py` 전체 다시 만들기를 돌리지 말 것 (도구에서 저장한 그림을 덮어씀).
 (v2 도트 얼굴 `tools/teacher_face_v2.py` + `upload_teacher_faces.mjs` (옵션 없음) 은 기록용 — 얼굴이 모든 화면에 나와서 쓰지 않음.)
 5. 선생님이 동의를 철회하면 운영자 [포켓몬] → 그 선생님 폼 → '선생님 동의 철회' (그림 · 이름 숨김). 축제 뒤에는 `--hd-reset all` 로 도감 얼굴 그림을 지움.
 6. 퀴즈는 없음 (0062): 선생님 포켓몬을 잡으면 25% 로 진화의 돌 (하루 30개까지) · 25% 로 물건. 확률은 운영자 [고급 설정] 의 catch_stone_chance · catch_item_chance · catch_stone_daily_cap.

@@ -84,12 +84,16 @@ def head_cut(name, info, kind):
     L = lm.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=crop)).face_landmarks
     pts = np.array([(p.x * w, p.y * h) for p in L[0]], np.float32) if L else None
 
-    # 얼굴 피부: 상자와 이어진 가장 큰 덩어리
-    fmask = (face > .5).astype(np.uint8)
-    n, lab, st, _ = cv2.connectedComponentsWithStats(fmask)
+    # 얼굴 피부: 가장 큰 덩어리 — 안경테가 얼굴을 위 (이마) · 아래로 갈라 놓으므로 먼저 틈을 메우고 고름
+    raw = (face > .5).astype(np.uint8)
+    kk = max(5, int(bw * .12)) | 1
+    bridged = cv2.morphologyEx(raw, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kk, kk)))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(bridged)
+    fmask = raw
     if n > 1:
-        fmask = (lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])).astype(np.uint8)
+        fmask = ((lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])) & (raw > 0)).astype(np.uint8)
     ys, xs = np.nonzero(fmask)
+    if not ys.size: raise RuntimeError(f'{name} {kind}: 사진에서 얼굴 피부를 못 찾았어요 (faces.json 의 {kind}_box 확인)')
     fx0, fx1, fy0, fy1 = xs.min(), xs.max(), ys.min(), ys.max()
     fh = fy1 - fy0
     if pts is not None:   # 턱 끝 = 기준점 152, 얼굴 폭 = 234↔454
@@ -101,8 +105,18 @@ def head_cut(name, info, kind):
         fw, cx, cy = float(fx1 - fx0), (fx0 + fx1) / 2, (fy0 + fy1) / 2
 
     # 마스크 (장식) 를 쓴 사진: 턱 = 마스크 아래 끝
-    am = ((acc > .5) & (cv2.dilate(fmask, np.ones((int(fw * .5) | 1,) * 2, np.uint8)) > 0))
-    if am.sum() > fmask.sum() * .15:
+    # 얼굴에 붙은 장식 덩어리 통째로 (마스크 · 안경) — 옆얼굴은 드러난 피부가 눈 줄뿐이라 거리로 자르면 마스크 아래가 잘림
+    #   단, 턱 아래로 너무 내려가지 않게 (목도리 · 후드 · 끈 같은 것이 붙어도 목 · 어깨까지 끌려오지 않게)
+    fh0 = fh
+    cap = (pts[152, 1] + fh0 * .15) if pts is not None else (fy0 + max(fh0, bh) * 1.2)
+    rows = np.arange(acc.shape[0])[:, None]
+    accm = ((acc > .5) & (rows < cap)).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(accm)
+    r = max(3, int(fw * .04)) | 1
+    touch = np.unique(lab[cv2.dilate(fmask, np.ones((r, r), np.uint8)) > 0]); touch = touch[touch > 0]
+    am = np.isin(lab, touch) if touch.size else np.zeros_like(fmask, bool)
+    masked = am.sum() > fmask.sum() * .15
+    if masked:
         chin = max(chin, float(np.nonzero(am)[0].max()))
         fh = max(fh, chin - fy0)
     # 머리 = 머리카락 + 얼굴 피부 + (턱 위의 몸 피부 = 귀) + (얼굴 둘레 장식 = 안경 · 머리띠)
@@ -110,8 +124,8 @@ def head_cut(name, info, kind):
     yy = np.arange(h, dtype=np.float32)[:, None]
     above = np.clip((ear_cut - yy) / (fh * .05) + .5, 0, 1)          # 귀 높이 아래는 몸 피부 = 목 → 뺌
     near = cv2.dilate(fmask, np.ones((int(fw * .35) | 1,) * 2, np.uint8)).astype(np.float32)
-    near2 = cv2.dilate(fmask, np.ones((int(fw * .9) | 1,) * 2, np.uint8)).astype(np.float32)
-    p = hair + face + body * above * near + acc * near2           # 합 (경계에서 둘로 나뉜 확률도 머리로)
+    near2 = cv2.dilate(fmask, np.ones((int(max(fw, fh) * .9) | 1,) * 2, np.uint8)).astype(np.float32)
+    p = hair + face + body * above * near + acc * near2 + am * 1.0   # 합 (경계에서 둘로 나뉜 확률도 머리로) + 얼굴에 붙은 마스크 · 안경
     # 긴 머리: 턱 아래 조금까지만 (부드러운 가로 선)
     hair_cut = chin + fh * .02
     p *= np.clip((hair_cut - yy) / (fh * .04) + .5, 0, 1)
@@ -132,6 +146,7 @@ def head_cut(name, info, kind):
     alpha = cv2.ximgproc.guidedFilter(crop, (m * 255).astype(np.uint8), int(fw * .02) + 2, 1e-2 * 255 * 255)
     alpha = np.clip(alpha.astype(np.float32) / 255, 0, 1)
     alpha = np.clip((alpha - .5) * 1.6 + .5, 0, 1) * (cv2.dilate(m, np.ones((5, 5), np.uint8)) > 0)
+    if not (alpha > 0).any(): raise RuntimeError(f'{name} {kind}: 머리 모양을 못 만들었어요')
 
     rgb = retouch(crop, fmask, alpha, pts, fw)
     cheeks = []
@@ -243,41 +258,82 @@ def sticker(head, face_w_px, rot=0):
     out[..., :3] = top[..., :3] * ta + base[..., :3] * (1 - ta)
     out[..., 3] = np.maximum(base[..., 3], top[..., 3] / 255)
     res = Image.fromarray((np.dstack([out[..., :3], out[..., 3] * 255])).clip(0, 255).astype(np.uint8))
-    if rot:
-        res = res.rotate(rot, Image.BICUBIC, expand=False, center=(cx, cy))
+    if rot:   # 얼굴 가운데를 축으로 돌림 — 먼저 그 축 둘레로 넉넉히 넓혀서 모서리가 잘리지 않게
+        r = int(np.ceil(max(np.hypot(x - cx, y - cy) for x in (0, res.width) for y in (0, res.height)))) + 2
+        sq = Image.new('RGBA', (2 * r, 2 * r), (0, 0, 0, 0))
+        sq.alpha_composite(res, (round(r - cx), round(r - cy)))
+        cx, cy = cx + round(r - cx), cy + round(r - cy)
+        res = sq.rotate(rot, Image.BICUBIC, expand=False, center=(cx, cy))
     return res, (cx, cy)
 
 # ---------- 합성 ----------
 _size_cache = {}
-def compose(sprite, heads, adj):
-    body = on_canvas(sprite).resize((CELL * Z, CELL * Z), Image.NEAREST)
+BODY_MIN = .5   # 포켓몬 몸은 적어도 이만큼 보이게 (자동 크기일 때)
+
+def pick_head(heads, adj):
+    """adj → 쓸 사진 (front/side) 과 좌우 뒤집기. 직접 조정한 값 (use, flip) 이 있으면 그것이 먼저."""
     view = adj.get('view', 'front')
     kind = adj.get('use') or ('front' if view == 'front' else 'side')
+    if kind not in heads: kind = 'front' if 'front' in heads else next(iter(heads))
     head = heads[kind]
-    if view == 'right':   # 옆얼굴은 왼쪽을 보게 저장됨 → 오른쪽으로 돌림
+    flip = adj['flip'] if 'flip' in adj else (view == 'right' and kind == 'side')
+    if flip:   # 옆얼굴은 왼쪽을 보게 저장됨 → 뒤집으면 오른쪽
         r = head['rgba'][:, ::-1].copy(); cx, cy, fw = head['face']
         head = dict(head, rgba=r, face=(r.shape[1] - 1 - cx, cy, fw))
+    return kind, flip, head
+
+def head_target(adj):
+    """머리 가운데 (도트 칸 단위). 직접 조정 (cx, cy) 이 있으면 그것, 없으면 얼굴 상자 가운데 + 보정."""
+    if 'cx' in adj: return adj['cx'], adj['cy']
     x0, y0, x1, y1 = adj['box']
-    tx = ((x0 + x1) / 2 + adj.get('dx', 0) + adj.get('hx', 0)) * Z
-    ty = ((y0 + y1) / 2 + adj.get('dy', 0) + adj.get('hy', 0)) * Z
-    # 크기: 왕머리지만 몸이 보이게 (포켓몬 크기의 36% 까지) — 단, 포켓몬 얼굴 상자는 꼭 다 덮을 때까지 키움
+    return (x0 + x1) / 2 + adj.get('dx', 0) + adj.get('hx', 0), (y0 + y1) / 2 + adj.get('dy', 0) + adj.get('hy', 0)
+
+def measure(st, cx, cy, tx, ty, box, body_a):
+    """(얼굴 상자를 덮은 비율, 몸이 보이는 비율)."""
+    lay = Image.new('L', (CELL * Z, CELL * Z), 0); lay.paste(st.getchannel('A'), (round(tx - cx), round(ty - cy)))
+    L = np.array(lay) > 200
+    x0, y0, x1, y1 = box
+    A = L[y0 * Z:y1 * Z, x0 * Z:x1 * Z]
+    cover = A.mean() if A.size else 1
+    bm = body_a > .5
+    vis = 1 - (bm & L).sum() / max(1, bm.sum())
+    return cover, vis
+
+def compose(sprite, heads, adj):
+    body = on_canvas(sprite).resize((CELL * Z, CELL * Z), Image.NEAREST)
+    body_a = np.array(body)[..., 3] / 255
+    kind, flip, head = pick_head(heads, adj)
+    ux, uy = head_target(adj); tx, ty = ux * Z, uy * Z
+    box = adj['box']; x0, y0, x1, y1 = box
+    rot = adj.get('rot', 0)
     bb = body.getbbox(); S = max(bb[2] - bb[0], bb[3] - bb[1])
-    want = (x1 - x0) * Z * adj.get('k', .95) * adj.get('hk', HK)
-    face_w = adj.get('fw', 0) * Z or min(want, S * adj.get('cap', .36))
-    key = (id(heads), kind, view, tuple(adj['box']), adj.get('rot', 0))
+    key = (Z, id(heads), kind, flip, tuple(box), rot, ux, uy, adj.get('fw'))
     hit = _size_cache.get(key)   # 반짝이 = 보통과 같은 크기 (다시 찾지 않음)
-    if hit: face_w, cover = hit
-    for _ in range(30):
-        st, (cx, cy) = sticker(head, face_w, adj.get('rot', 0))
-        if hit: break
-        A = np.zeros((CELL * Z, CELL * Z), np.float32)
-        lay = Image.new('L', (CELL * Z, CELL * Z), 0); lay.paste(st.getchannel('A'), (round(tx - cx), round(ty - cy)))
-        A = np.array(lay)[y0 * Z:y1 * Z, x0 * Z:x1 * Z]
-        cover = (A > 200).mean() if A.size else 1
-        if cover >= .995 or adj.get('fw'): break
-        face_w *= 1.06
-    _size_cache[key] = (face_w, cover)
-    compose.last = dict(face_w=face_w / Z, cover=cover, ratio=face_w / S)
+    if hit:
+        face_w, cover, vis = hit
+        st, (cx, cy) = sticker(head, face_w, rot)
+    elif adj.get('fw'):          # 직접 정한 크기
+        face_w = adj['fw'] * Z
+        st, (cx, cy) = sticker(head, face_w, rot)
+        cover, vis = measure(st, cx, cy, tx, ty, box, body_a)
+    else:
+        # 자동: 왕머리 (포켓몬 크기의 cap 까지) → 얼굴 상자를 덮을 때까지 키우되, 몸이 절반 넘게 가려지면 멈춤
+        want = (x1 - x0) * Z * adj.get('k', .95) * adj.get('hk', HK)
+        face_w = min(want, S * adj.get('cap', .36))
+        st, (cx, cy) = sticker(head, face_w, rot)
+        cover, vis = measure(st, cx, cy, tx, ty, box, body_a)
+        while vis < BODY_MIN and face_w > S * .12:            # 처음부터 너무 크면 줄임
+            face_w /= 1.06
+            st, (cx, cy) = sticker(head, face_w, rot)
+            cover, vis = measure(st, cx, cy, tx, ty, box, body_a)
+        for _ in range(30):
+            if cover >= .995: break
+            st2, c2 = sticker(head, face_w * 1.06, rot)
+            cov2, vis2 = measure(st2, *c2, tx, ty, box, body_a)
+            if vis2 < BODY_MIN: break
+            face_w *= 1.06; st, (cx, cy), cover, vis = st2, c2, cov2, vis2
+    _size_cache[key] = (face_w, cover, vis)
+    compose.last = dict(face_w=face_w / Z, cover=cover, ratio=face_w / S, vis=vis, kind=kind, flip=flip, cx=ux, cy=uy, rot=rot)
     P = 50 * Z
     canvas = Image.new('RGBA', (CELL * Z + 2 * P, CELL * Z + 2 * P), (0, 0, 0, 0))
     canvas.alpha_composite(body, (P, P))
@@ -346,7 +402,7 @@ def main():
             img.save(os.path.join(outdir, f'{name}-z.webp'), 'WEBP', quality=86, method=6)
             img.resize((OUT_SMALL, OUT_SMALL), Image.LANCZOS).save(os.path.join(outdir, f'{name}.webp'), 'WEBP', quality=88, method=6)
             if not shiny: made.append((r, img, on_canvas(base))); info = compose.last
-        print(f'  {r["teacher"]} → {r["name"]} (종 {sp}, {adj.get("view", "front")}) 얼굴 {info["face_w"]:.1f}px · 몸의 {info["ratio"]:.0%} · 덮음 {info["cover"]:.1%}')
+        print(f'  {r["teacher"]} → {r["name"]} (종 {sp}, {info["kind"]}{" 뒤집음" if info["flip"] else ""}) 얼굴 {info["face_w"]:.1f}칸 · 덮음 {info["cover"]:.1%} · 몸 보임 {info["vis"]:.0%}')
     if made:   # 한눈에: 원래 (도트) | 새 그림
         T = 360; cols = 4
         rows_n = (len(made) + cols - 1) // cols

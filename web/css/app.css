@@ -1378,3 +1378,8 @@ img.portrait { display: block; object-fit: contain; image-rendering: auto; point
 .chip.teacher-only svg { width: 16px; height: 16px; flex: none; }
 .chip.teacher-only[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .habitat:has(.habitat-bag) .habitat-zoom { margin-top: 34px; }
+
+/* 도감 범위: 4칸으로 나눈 줄 (사파리존 전에도 언제나 보임) */
+.filters.scope-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.filters.scope-bar .chip { width: 100%; padding: 2px 4px; white-space: nowrap; }
+.filters.scope-bar .chip { font-size: min(var(--fs-s), 3.6vw); }

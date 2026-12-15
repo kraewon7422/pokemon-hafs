@@ -510,7 +510,7 @@ function unlockHomeBox() {
     h('div.ul-home-head', pix('spark'), h('b', '다음 해금: 사파리존')),
     unlockBar(),
     h('p.ul-home-txt', `학교 포켓몬 ${u.got}/${u.need} — ${u.need}마리 모으면 사파리존이 열려요! (앞으로 ${Math.max(0, u.need - u.got)}마리)`),
-    h('small.muted', '함께 열림: 장소 QR의 야생 포켓몬 · 전체 도감'),
+    h('small.muted', '함께 열림: 장소 QR의 야생 포켓몬'),
     h('button.btn.small', { onclick: () => { sfx.select(); S.dexScope = 'school'; go('dex'); } }, pix('book'), '학교 포켓몬 보기'));
 }
 // 2단계가 처음 열렸을 때 한 번 (기기 · 학생마다): "사파리존이 열렸다!" 축하 화면

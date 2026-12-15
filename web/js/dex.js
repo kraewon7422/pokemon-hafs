@@ -36,7 +36,7 @@ export function unlockBar() {
     h('div.banner', h('span', '학교 포켓몬'), h('b', `${Math.min(u.got, need)} / ${need}`)),
     h('div.bar', h('i', { style: { width: `${Math.min(1, u.got / need) * 100}%` } })));
 }
-export const UNLOCK_PERKS = [['사파리존', '지도 탭에서 걸어 다니며 포켓몬 잡기'], ['야생 포켓몬', '장소 QR을 찍으면 야생 포켓몬도 나와요'], ['전체 도감', '전국의 모든 포켓몬 칸이 보여요']];
+export const UNLOCK_PERKS = [['사파리존', '지도 탭에서 걸어 다니며 포켓몬 잡기'], ['야생 포켓몬', '장소 QR을 찍으면 야생 포켓몬도 나와요']];
 const perkList = () => h('ul.ul-perks', UNLOCK_PERKS.map(([t, d]) => h('li', h('b', t), h('small', d))));
 // 지도 탭 · 사파리존 (2단계 전): 잠긴 문 + 진행 상황
 function safariLocked() {
@@ -149,8 +149,8 @@ export function viewDex() {
   const seenId = seenIds();
   const reached = (sp) => seenId.has(sp.id);   // 0052: 폼마다 (학교 칸 = 선생님 폼을 잡아야 채워짐)
   const D = dexStats();
-  const open = stage2();                      // 0051: 2단계 전엔 학교 탭만 (범위 버튼 · 전국 도감 줄 없음)
-  const scope = open ? S.dexScope || 'all' : 'school';
+  const open = stage2();                      // 0051: 사파리존이 열렸는지 (도감 범위는 언제나 4개 다 고를 수 있음)
+  const scope = SCOPES.some(([k]) => k === S.dexScope) ? S.dexScope : open ? 'all' : 'school';   // 처음: 열리기 전엔 학교
   const tOnly = !!S.dexTeacher;               // 선생님 포켓몬만 (범위 · 타입과 같이 걸림)
   const tf = TYPES.includes(S.dexFilter) ? S.dexFilter : 'all';
   const ok = (sp) => (!isSecret(sp.line_id) || (scope === 'all' && tf === 'all') || owned(sp.line_id))
@@ -182,12 +182,12 @@ export function viewDex() {
       h('div.banner', h('b', '포켓몬 도감'), h('span', `학교 ${D.found} / ${D.total}`)),
       h('div.bar', h('i', { style: { width: `${(D.found / Math.max(1, D.total)) * 100}%` } })),
       h('div.banner', { style: { fontSize: '13px' } },
-        open ? h('span', `전국 도감 ${D.allFound} / ${D.allTotal}`) : h('span', '선생님 · 숨은 포켓몬'),
+        h('span', `전국 도감 ${D.allFound} / ${D.allTotal}`),
         h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
-      !open && h('small.ul-dex-note', pix('school'), ` 학교 포켓몬을 ${unlockInfo().need}마리 모으면 사파리존과 전체 도감이 열려요! (지금 ${unlockInfo().got} / ${unlockInfo().need})`),
+      !open && h('small.ul-dex-note', pix('school'), ` 학교 포켓몬을 ${unlockInfo().need}마리 모으면 사파리존이 열려요! (지금 ${unlockInfo().got} / ${unlockInfo().need})`),
       evoReady ? h('small.evo-ready', pix('spark'), ` 진화할 수 있는 포켓몬이 ${evoReady}마리 있어요!`) : null),
-    open && h('div.filters', { role: 'toolbar', 'aria-label': '범위' },
-      SCOPES.map(([k, t]) => h('button.chip', { 'aria-pressed': String(scope === k), onclick: () => { S.dexScope = k; renderTab(); } }, t))),
+    h('div.filters.scope-bar', { role: 'toolbar', 'aria-label': '범위' },
+      SCOPES.map(([k, t]) => h('button.chip', { type: 'button', 'aria-pressed': String(scope === k), onclick: () => { sfx.blip(); S.dexScope = k; renderTab(); } }, t))),
     h('button.chip.teacher-only', { type: 'button', 'aria-pressed': String(tOnly), onclick: () => { sfx.blip(); S.dexTeacher = !tOnly; renderTab(); } },
       pix('school'), tOnly ? '선생님 포켓몬만 보는 중 · 모두 보기' : '선생님 포켓몬만 보기'),
     h('div.filters.type-filters', { role: 'toolbar', 'aria-label': '타입' },

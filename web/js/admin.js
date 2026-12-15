@@ -99,7 +99,7 @@ const SETTING_HELP = {
   egg_incubators: '부화기 칸 수 (1~3칸, 기본 3)',
   egg_legend: '보라 알에서 전설이 나올 확률 (0~1, 기본 0.1 = 10%)',
   safari_open: '사파리존 열기 ON/OFF (false = 학생 앱에 "아직 닫혀 있어요")',
-  unlock_safari_pct: '2단계 해금: 학교 도감을 몇 % 모으면 사파리존 · 장소 QR 야생 포켓몬 · 전체 도감이 열리나 (0~100, 기본 30)',
+  unlock_safari_pct: '2단계 해금: 학교 도감을 몇 % 모으면 사파리존 · 장소 QR 야생 포켓몬이 열리나 (0~100, 기본 30)',
   unlock_all: '2단계 해금을 모두에게 열기 ON/OFF (true = 모은 수와 상관없이 모두 열림, 기본 false) — [축제 운영] 탭의 스위치',
   safari_balls_daily: '사파리존: 충전 주기마다 한 사람이 받는 사파리볼 (개, 기본 20)',
   safari_reset_hours: '사파리존: 사파리볼 충전 주기 (시간, 0.25~24, 기본 0.5 = 30분)',
@@ -3054,8 +3054,8 @@ async function unlockCard(set) {
   const allBtn = h('button.btn' + (allOn ? '.primary' : '.gold'), allOn ? '모두에게 열기 끄기' : '모두에게 열기');
   allBtn.onclick = async () => {
     const ok = await confirmBox(allOn ? '모두에게 열기를 끌까요?' : '2단계를 모두에게 열까요?', allOn
-      ? ['끄면 학교 도감을 아직 덜 모은 학생은 다시 잠겨요 (사파리존 · 장소 QR 야생 포켓몬 · 전체 도감).', '이미 스스로 모아서 연 학생은 그대로 열려 있어요.', '하던 사파리 잡기는 끝낼 수 있어요.']
-      : ['모은 수와 상관없이 모든 학생에게 사파리존 · 장소 QR 야생 포켓몬 · 전체 도감이 열려요 (앱이 다음에 동기화할 때, 1분 안에).', '예: 오후부터 모두 즐기게 할 때.', '사파리존 열기 (야생 포켓몬 카드) 가 꺼져 있으면 사파리존은 여전히 닫혀 있어요.'],
+      ? ['끄면 학교 도감을 아직 덜 모은 학생은 다시 잠겨요 (사파리존 · 장소 QR 야생 포켓몬).', '이미 스스로 모아서 연 학생은 그대로 열려 있어요.', '하던 사파리 잡기는 끝낼 수 있어요.']
+      : ['모은 수와 상관없이 모든 학생에게 사파리존 · 장소 QR 야생 포켓몬이 열려요 (앱이 다음에 동기화할 때, 1분 안에).', '예: 오후부터 모두 즐기게 할 때.', '사파리존 열기 (야생 포켓몬 카드) 가 꺼져 있으면 사파리존은 여전히 닫혀 있어요.'],
     { ok: allOn ? '끄기' : '모두에게 열기', danger: false });
     if (!ok) return;
     busy(allBtn, async () => { await saveSetting('unlock_all', !allOn); toast(allOn ? '모두에게 열기를 껐어요.' : '2단계를 모두에게 열었어요.'); rerender(); });
@@ -3066,7 +3066,7 @@ async function unlockCard(set) {
     h('ul.small-txt',
       h('li', h('b', '늘 열림: '), 'QR 찍기 · 선생님 포켓몬 · 레이드 · 배틀 · 룰렛 · 부스'),
       h('li', h('b', '1단계: '), `포켓몬 ${st?.minigame ?? '?'}종류를 모으면 미니게임`),
-      h('li', h('b', '2단계: '), `학교 도감의 ${st?.pct ?? '?'}% (${st?.need ?? '?'} / ${st?.total ?? '?'}칸) 를 모으면 사파리존 · 장소 QR에서 야생 포켓몬 · 전체 도감. 그 전에는 장소 QR이 선생님 포켓몬만 줘요.`)),
+      h('li', h('b', '2단계: '), `학교 도감의 ${st?.pct ?? '?'}% (${st?.need ?? '?'} / ${st?.total ?? '?'}칸) 를 모으면 사파리존 · 장소 QR에서 야생 포켓몬. 전체 도감은 처음부터 보여요. 그 전에는 장소 QR이 선생님 포켓몬만 줘요.`)),
     st ? h('p', chip(`2단계를 연 학생 ${st.unlocked} / ${st.students}명`, 'blue'), allOn ? ' ' : null, allOn ? chip('지금은 모두에게 열림', 'hot') : null) : h('p.small-txt.warn-txt', '통계를 불러오지 못했어요.'),
     h('div.kill', h('div.state', { class: allOn ? 'warn-txt' : 'muted' }, allOn ? '● 모두에게 열림' : '○ 모은 학생만 열림'), allBtn),
     h('p.small-txt.muted', '모두에게 열기를 켜도 [야생 포켓몬] 카드의 "사파리존 열기" 가 꺼져 있으면 아무도 사파리존에 못 들어가요. ', changedTxt(ua)),
