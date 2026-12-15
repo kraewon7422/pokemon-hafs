@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>선생님 얼굴 조정</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: oklch(17% 0.01 270);
+  --panel: oklch(21% 0.012 270);
+  --raise: oklch(26% 0.014 270);
+  --line: rgb(255 255 255 / .1);
+  --ink: oklch(95% 0.005 270);
+  --mute: oklch(72% 0.01 270);
+  --accent: oklch(86% 0.16 92);
+  --accent-ink: oklch(22% 0.03 92);
+  --warn: oklch(78% 0.14 55);
+  --ok: oklch(78% 0.13 150);
+  --r: 10px;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 15px/1.45 "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+  word-break: keep-all;
+}
+button, input { font: inherit; color: inherit; }
+button {
+  min-height: 40px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+  background: var(--raise); border: 1px solid var(--line);
+}
+button:hover:not(:disabled) { border-color: rgb(255 255 255 / .28); }
+button:disabled { opacity: .4; cursor: default; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: 290px minmax(0, 1fr) 330px; height: 100dvh; }
+.col { min-width: 0; overflow: auto; }
+.list { background: var(--panel); border-right: 1px solid var(--line); }
+.side { background: var(--panel); border-left: 1px solid var(--line); padding: 18px; display: flex; flex-direction: column; gap: 18px; }
+
+.list h1 { font-size: 17px; margin: 0; padding: 18px 16px 6px; }
+.list .hint { margin: 0; padding: 0 16px 12px; color: var(--mute); font-size: 13px; }
+.items { list-style: none; margin: 0; padding: 0 8px 16px; }
+.item {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center;
+  width: 100%; text-align: left; padding: 6px 8px; min-height: 64px; margin-bottom: 2px;
+  background: transparent; border: 1px solid transparent; border-radius: 8px;
+}
+.item[aria-current="true"] { background: var(--raise); border-color: rgb(255 255 255 / .2); }
+.item img { width: 52px; height: 52px; object-fit: contain; background: rgb(255 255 255 / .04); border-radius: 6px; }
+.item b { display: block; font-size: 15px; }
+.item span:not(.tag) { display: block; color: var(--mute); font-size: 13px; }
+em.tags { display: block; font-style: normal; }
+.tag { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 4px; font-size: 12px; line-height: 20px; }
+.tag.up { background: oklch(78% 0.14 55 / .18); color: var(--warn); }
+.tag.draft { background: rgb(255 255 255 / .1); color: var(--ink); }
+
+.stage-col { display: flex; flex-direction: column; min-height: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.bar h2 { font-size: 18px; margin: 0; flex: 1 1 auto; min-width: 0; }
+.stats { display: flex; gap: 14px; font-family: var(--mono); font-size: 14px; color: var(--mute); }
+.stats b { color: var(--ink); font-weight: 600; }
+.stats .bad b { color: var(--warn); }
+.stage-wrap { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; }
+canvas#stage {
+  width: min(100%, 72dvh); aspect-ratio: 1; border-radius: var(--r); touch-action: none; cursor: grab;
+  background: repeating-conic-gradient(oklch(30% 0.01 270) 0 25%, oklch(26% 0.01 270) 0 50%) 0 0 / 24px 24px;
+}
+canvas#stage.drag { cursor: grabbing; }
+.keys { padding: 0 18px 14px; color: var(--mute); font-size: 13px; text-align: center; }
+
+.group { display: flex; flex-direction: column; gap: 8px; }
+.group > label, .group > .lab { font-size: 13px; color: var(--mute); display: flex; justify-content: space-between; gap: 8px; }
+.group output { font-family: var(--mono); color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.row > button { flex: 1 1 auto; }
+input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+.save { background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 700; min-height: 46px; }
+.save:hover:not(:disabled) { filter: brightness(1.05); }
+.msg { font-size: 13px; color: var(--mute); min-height: 20px; }
+.msg.err { color: var(--warn); }
+.result { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.result figure { margin: 0; background: rgb(255 255 255 / .04); border-radius: 8px; padding: 6px; }
+.result img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.result figcaption { font-size: 12px; color: var(--mute); text-align: center; }
+.upload { border-top: 1px solid var(--line); padding-top: 16px; }
+.upload input { width: 100%; min-height: 40px; padding: 0 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+.upload pre { margin: 0; white-space: pre-wrap; font: 12px/1.5 var(--mono); color: var(--mute); }
+
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto auto; height: auto; min-height: 100dvh; }
+  .side { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .list { max-height: 100dvh; }
+  canvas#stage { width: min(100%, 640px); }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; }
+  .list { max-height: 260px; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="col list" aria-label="포켓몬 목록">
+    <h1>선생님 얼굴 조정</h1>
+    <p class="hint">포켓몬을 고르고, 얼굴을 끌어서 옮겨 보세요.</p>
+    <ul class="items" id="items"></ul>
+  </nav>
+
+  <main class="col stage-col">
+    <div class="bar">
+      <h2 id="title">불러오는 중…</h2>
+      <div class="stats" aria-live="polite">
+        <span id="st-cover">덮음 <b>–</b></span>
+        <span id="st-vis">몸 보임 <b>–</b></span>
+      </div>
+    </div>
+    <div class="stage-wrap"><canvas id="stage" width="880" height="880" aria-label="얼굴 위치 미리보기. 끌어서 옮기기, 휠로 크기"></canvas></div>
+    <p class="keys">끌기: 옮기기 · 휠: 크기 · 방향키: 조금씩 옮기기 (Shift = 크게) · [ ]: 돌리기 · − +: 크기</p>
+  </main>
+
+  <aside class="col side" aria-label="조정">
+    <div class="group">
+      <label for="fw">크기 <output id="fw-o"></output></label>
+      <input type="range" id="fw" min="6" max="90" step="0.1">
+    </div>
+    <div class="group">
+      <label for="rot">돌리기 <output id="rot-o"></output></label>
+      <input type="range" id="rot" min="-60" max="60" step="0.5">
+    </div>
+    <div class="group">
+      <span class="lab">사진</span>
+      <div class="row">
+        <button type="button" id="k-front" aria-pressed="false">정면</button>
+        <button type="button" id="k-side" aria-pressed="false">측면</button>
+        <button type="button" id="flip" aria-pressed="false">좌우 뒤집기</button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="lab">보기</span>
+      <div class="row">
+        <button type="button" id="v-box" aria-pressed="true">원래 얼굴 자리</button>
+        <button type="button" id="v-shiny" aria-pressed="false">반짝이</button>
+      </div>
+    </div>
+    <div class="group">
+      <button type="button" class="save" id="save">저장하고 그림 만들기</button>
+      <div class="row">
+        <button type="button" id="undo">저장한 값으로</button>
+        <button type="button" id="reset">처음 자동 값으로</button>
+      </div>
+      <div class="msg" id="msg" aria-live="polite"></div>
+    </div>
+    <div class="group">
+      <span class="lab">저장된 그림 (도감에 올라갈 것)</span>
+      <div class="result">
+        <figure><img id="r-n" alt="보통 그림"><figcaption>보통</figcaption></figure>
+        <figure><img id="r-s" alt="반짝이 그림"><figcaption>반짝이</figcaption></figure>
+      </div>
+    </div>
+    <form class="group upload" id="up" autocomplete="off">
+      <span class="lab">서버에 올리기 <output id="up-n"></output></span>
+      <label for="up-id" class="lab">운영자 아이디</label>
+      <input id="up-id" autocomplete="username" required>
+      <label for="up-pw" class="lab">비밀번호</label>
+      <input id="up-pw" type="password" autocomplete="new-password" required>
+      <button type="submit" id="up-go">저장한 것 모두 올리기</button>
+      <pre id="up-log" aria-live="polite"></pre>
+    </form>
+  </aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const cv = $('stage'), ctx = cv.getContext('2d');
+let V = { x: -40, y: -40, n: 176 };              // 보이는 범위 (칸 단위): 포켓몬 몸에 맞춰 확대 (viewFit)
+let list = [], cur = null, st = null, saved = null, body = {}, head = null, headMeta = null;
+const drafts = {};                               // 종 → 저장 안 한 값
+const view = { box: true, shiny: false };
+const ver = {};                                  // 결과 그림 새로 고침용
+
+const api = async (p, opt) => {
+  if (opt?.method === 'POST') opt = { ...opt, headers: { 'Content-Type': 'application/json', 'X-Face-Adjust': '1' } };
+  const r = await fetch(p, opt); const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || j.log || r.status); return j;
+};
+const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const fmt = (n, d = 1) => Number(n).toFixed(d);
+
+async function loadList() {
+  list = await api('/api/list');
+  const ul = $('items'); ul.textContent = '';
+  for (const r of list) {
+    const li = document.createElement('li');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.dataset.sp = r.sp;
+    b.innerHTML = `<img alt="" loading="lazy"><div><b></b><span></span><em class="tags"></em></div>`;
+    b.querySelector('img').src = `/out/${r.sp}.webp?v=${ver[r.sp] || 0}`;
+    b.querySelector('b').textContent = r.name;
+    b.querySelector('span').textContent = `${r.teacher} 쌤`;
+    b.onclick = () => pick(r.sp);
+    li.append(b); ul.append(li);
+  }
+  tags();
+}
+function tags() {
+  for (const b of document.querySelectorAll('.item')) {
+    const r = list.find((x) => x.sp == b.dataset.sp);
+    const t = b.querySelector('.tags'); t.textContent = '';
+    if (drafts[r.sp]) t.insertAdjacentHTML('beforeend', '<span class="tag draft">저장 안 함</span> ');
+    if (r.pending) t.insertAdjacentHTML('beforeend', '<span class="tag up">안 올림</span>');
+    b.setAttribute('aria-current', String(cur === r.sp));
+  }
+  const n = list.filter((r) => r.pending).length;
+  $('up-n').textContent = n ? `${n}종` : '없음';
+  $('up-go').disabled = !n;
+}
+
+let token = 0;                                   // 가장 마지막에 고른 것만 화면에 반영
+async function pick(sp) {
+  if (st && cur !== null && changed()) drafts[cur] = { ...st };
+  const my = ++token;
+  cur = sp; st = null; saved = null; head = null; tags();
+  $('title').textContent = '불러오는 중…'; msg(''); $('save').disabled = $('undo').disabled = true;
+  const s = await api(`/api/state?sp=${sp}`);
+  const bn = await img(`/api/body?sp=${sp}`), bs = await img(`/api/body?sp=${sp}&shiny=1`);
+  const st0 = drafts[sp] ? { ...drafts[sp] } : { ...s.cur };
+  const hd = await fetchHead(sp, st0);
+  if (my !== token) return;
+  saved = { ...s.cur }; st = st0; window.box = s.box; body = { n: bn, s: bs }; [headMeta, head] = hd;
+  const r = list.find((x) => x.sp === sp);
+  $('title').textContent = `${r.name} · ${r.teacher} 쌤`;
+  for (const k of ['front', 'side']) $('k-' + k).disabled = !s.kinds.includes(k);
+  bodyMask(); results(); sync(); tags();
+}
+const fetchHead = (sp, v) => { const q = `sp=${sp}&kind=${v.use}&flip=${v.flip ? 1 : 0}`; return Promise.all([api(`/api/head?${q}&meta=1`), img(`/api/head?${q}`)]); };
+let headTok = 0;
+async function loadHead() {
+  const my = ++headTok, sp = cur, v = { ...st };
+  const hd = await fetchHead(sp, v);
+  if (my !== headTok || sp !== cur || !st || st.use !== v.use || st.flip !== v.flip) return;
+  [headMeta, head] = hd;
+}
+function results() {
+  const v = ver[cur] || 0;
+  $('r-n').src = `/out/${cur}.webp?v=${v}`; $('r-s').src = `/out/${cur}-s.webp?v=${v}`;
+}
+const changed = () => saved && ['cx', 'cy', 'fw', 'rot', 'use', 'flip'].some((k) => String(st[k]) !== String(saved[k]));
+
+// ----- 그리기 -----
+function draw() {
+  const W = cv.width, s = W / V.n;
+  ctx.clearRect(0, 0, W, W);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(view.shiny ? body.s : body.n, -V.x * s, -V.y * s, 96 * s, 96 * s);
+  if (head) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.translate((st.cx - V.x) * s, (st.cy - V.y) * s);
+    ctx.rotate(-st.rot * Math.PI / 180);          // 저장 값은 그림 도구 기준 (반시계가 +)
+    const k = (st.fw * s) / headMeta.fw;
+    ctx.scale(k, k);
+    ctx.drawImage(head, -headMeta.cx, -headMeta.cy);
+    ctx.restore();
+  }
+  if (view.box && window.box) {
+    const [x0, y0, x1, y1] = window.box;
+    ctx.save(); ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeStyle = 'oklch(70% 0.2 25)';
+    ctx.strokeRect((x0 - V.x) * s, (y0 - V.y) * s, (x1 - x0) * s, (y1 - y0) * s); ctx.restore();
+  }
+}
+// 덮음 · 몸 보임 (96칸 × 4 로 계산)
+const Q = 4, off = new OffscreenCanvas(96 * Q, 96 * Q), octx = off.getContext('2d', { willReadFrequently: true });
+let bodyA = null;
+function bodyMask() {
+  octx.clearRect(0, 0, off.width, off.height); octx.imageSmoothingEnabled = false;
+  octx.drawImage(body.n, 0, 0, off.width, off.height);
+  const d = octx.getImageData(0, 0, off.width, off.height).data;
+  bodyA = new Uint8Array(off.width * off.height);
+  for (let i = 0; i < bodyA.length; i++) bodyA[i] = d[i * 4 + 3] > 127;
+  viewFit();
+}
+// 포켓몬 몸 둘레 + 여유 (머리가 밖으로 나가도 보이게) 를 정사각형으로
+function viewFit() {
+  let x0 = 96, y0 = 96, x1 = 0, y1 = 0; const w = 96 * Q;
+  for (let i = 0; i < bodyA.length; i++) if (bodyA[i]) {
+    const x = (i % w) / Q, y = Math.floor(i / w) / Q;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (x1 <= x0) { V = { x: -40, y: -40, n: 176 }; return; }
+  const n = Math.max(x1 - x0, y1 - y0) * 1.7 + 16;
+  V = { x: (x0 + x1) / 2 - n / 2, y: (y0 + y1) / 2 - n / 2, n };
+}
+function measure() {
+  if (!head || !bodyA) return;
+  octx.clearRect(0, 0, off.width, off.height);
+  octx.save(); octx.translate(st.cx * Q, st.cy * Q); octx.rotate(-st.rot * Math.PI / 180);
+  const k = (st.fw * Q) / headMeta.fw; octx.scale(k, k); octx.drawImage(head, -headMeta.cx, -headMeta.cy); octx.restore();
+  const d = octx.getImageData(0, 0, off.width, off.height).data;
+  let bodyN = 0, hid = 0, boxN = 0, cov = 0;
+  const [x0, y0, x1, y1] = (window.box || [0, 0, 0, 0]).map((v) => v * Q);
+  for (let y = 0; y < off.height; y++) for (let x = 0; x < off.width; x++) {
+    const i = y * off.width + x, h = d[i * 4 + 3] > 200;
+    if (bodyA[i]) { bodyN++; if (h) hid++; }
+    if (x >= x0 && x < x1 && y >= y0 && y < y1) { boxN++; if (h) cov++; }
+  }
+  const c = boxN ? cov / boxN : 1, v = bodyN ? 1 - hid / bodyN : 1;
+  $('st-cover').innerHTML = `덮음 <b>${Math.round(c * 100)}%</b>`; $('st-cover').classList.toggle('bad', c < .9);
+  $('st-vis').innerHTML = `몸 보임 <b>${Math.round(v * 100)}%</b>`; $('st-vis').classList.toggle('bad', v < .5);
+}
+let raf = 0;
+function sync() {
+  if (!st) return;
+  $('fw').value = st.fw; $('fw-o').textContent = fmt(st.fw);
+  $('rot').value = st.rot; $('rot-o').textContent = `${fmt(st.rot)}°`;
+  $('k-front').setAttribute('aria-pressed', String(st.use === 'front'));
+  $('k-side').setAttribute('aria-pressed', String(st.use === 'side'));
+  $('flip').setAttribute('aria-pressed', String(!!st.flip));
+  $('save').disabled = !changed() && !drafts[cur];
+  $('undo').disabled = !changed();
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); measure(); });
+}
+const setv = (k, v) => { if (!st) return; st[k] = v; drafts[cur] = { ...st }; if (!changed()) delete drafts[cur]; sync(); tags(); };
+
+// ----- 조작 -----
+let dragFrom = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (!st) return; cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
+  dragFrom = { x: e.clientX, y: e.clientY, cx: st.cx, cy: st.cy };
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!dragFrom) return;
+  const s = cv.getBoundingClientRect().width / V.n;
+  st.cx = +(dragFrom.cx + (e.clientX - dragFrom.x) / s).toFixed(2);
+  st.cy = +(dragFrom.cy + (e.clientY - dragFrom.y) / s).toFixed(2);
+  setv('cx', st.cx);
+});
+const endDrag = () => { dragFrom = null; cv.classList.remove('drag'); };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('wheel', (e) => {
+  if (!st) return; e.preventDefault();
+  setv('fw', +Math.min(90, Math.max(6, st.fw * (e.deltaY < 0 ? 1.03 : 1 / 1.03))).toFixed(2));
+}, { passive: false });
+$('fw').oninput = (e) => setv('fw', +e.target.value);
+$('rot').oninput = (e) => setv('rot', +e.target.value);
+$('k-front').onclick = async () => { setv('use', 'front'); await loadHead(); sync(); };
+$('k-side').onclick = async () => { setv('use', 'side'); await loadHead(); sync(); };
+$('flip').onclick = async () => { setv('flip', !st.flip); await loadHead(); sync(); };
+$('v-box').onclick = () => { view.box = !view.box; $('v-box').setAttribute('aria-pressed', String(view.box)); sync(); };
+$('v-shiny').onclick = () => { view.shiny = !view.shiny; $('v-shiny').setAttribute('aria-pressed', String(view.shiny)); sync(); };
+document.addEventListener('keydown', (e) => {
+  if (!st || e.target.closest('input')) return;
+  const n = e.shiftKey ? 1 : .25;
+  const keys = { ArrowLeft: ['cx', -n], ArrowRight: ['cx', n], ArrowUp: ['cy', -n], ArrowDown: ['cy', n] };
+  if (keys[e.key]) { e.preventDefault(); const [k, d] = keys[e.key]; setv(k, +(st[k] + d).toFixed(2)); }
+  else if (e.key === '[') setv('rot', Math.max(-60, st.rot + 1));
+  else if (e.key === ']') setv('rot', Math.min(60, st.rot - 1));
+  else if (e.key === '+' || e.key === '=') setv('fw', Math.min(90, +(st.fw * 1.03).toFixed(2)));
+  else if (e.key === '-') setv('fw', Math.max(6, +(st.fw / 1.03).toFixed(2)));
+});
+
+function msg(t, err) { $('msg').textContent = t; $('msg').classList.toggle('err', !!err); }
+function busy(on) { for (const id of ['save', 'undo', 'reset']) $(id).disabled = on; }
+$('save').onclick = async () => {
+  if (!st) return;
+  const sp = cur, snap = { ...st }; busy(true); msg('그림 만드는 중… (20초쯤 걸려요)');
+  try {
+    const r = await api('/api/save', { method: 'POST', body: JSON.stringify({ sp, ...snap }) });
+    if (drafts[sp] && ['cx', 'cy', 'fw', 'rot', 'use', 'flip'].every((k) => String(drafts[sp][k]) === String(snap[k]))) delete drafts[sp];
+    ver[sp] = Date.now();
+    list.find((x) => x.sp === sp).pending = true;
+    document.querySelector(`.item[data-sp="${sp}"] img`).src = `/out/${sp}.webp?v=${ver[sp]}`;
+    if (cur === sp && st) { saved = snap; if (!changed()) delete drafts[sp]; results(); }
+    msg(`저장했어요 (${r.sec}초). 덮음 ${Math.round(r.cover * 100)}% · 몸 보임 ${Math.round(r.vis * 100)}%`);
+  } catch (e) { msg('저장 실패: ' + e.message, true); }
+  busy(false); sync(); tags();
+};
+$('undo').onclick = async () => { if (!st) return; st = { ...saved }; delete drafts[cur]; await loadHead(); sync(); tags(); };
+$('reset').onclick = async () => {
+  const sp = cur; busy(true); msg('처음 자동 값으로 다시 만드는 중…');
+  try {
+    await api('/api/reset', { method: 'POST', body: JSON.stringify({ sp }) });
+    delete drafts[sp]; ver[sp] = Date.now(); list.find((x) => x.sp === sp).pending = true;
+    document.querySelector(`.item[data-sp="${sp}"] img`).src = `/out/${sp}.webp?v=${ver[sp]}`;
+    if (cur === sp) { st = null; saved = null; await pick(sp); }
+    msg('처음 자동 값으로 되돌렸어요.');
+  } catch (e) { msg('실패: ' + e.message, true); }
+  busy(false); sync(); tags();
+};
+$('up').onsubmit = async (e) => {
+  e.preventDefault();
+  const go = $('up-go'); go.disabled = true; $('up-log').textContent = '올리는 중…';
+  try {
+    const r = await api('/api/upload', { method: 'POST', body: JSON.stringify({ id: $('up-id').value, password: $('up-pw').value }) });
+    $('up-log').textContent = r.log;
+    for (const sp of r.done || []) list.find((x) => x.sp === sp).pending = false;
+  } catch (err) { $('up-log').textContent = '실패: ' + err.message; }
+  $('up-pw').value = ''; tags();
+};
+addEventListener('beforeunload', (e) => { if (Object.keys(drafts).length) e.preventDefault(); });
+
+loadList().then(() => list.length && pick(list[0].sp)).catch((e) => { $('title').textContent = '불러오기 실패: ' + e.message; });
+</script>
+</body>
+</html>
