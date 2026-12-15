@@ -43,23 +43,24 @@ export async function startTutorial() {
     }
     if (S.overlay) return;   // 아직 다른 창: 다음 로그인 때 다시 (본 것으로 적지 않음)
     if (!document.querySelector('nav.tabs')) return;
-    const t = new Tour();
+    const t = new Tour({ canSkip: tutorialSeen() });   // 처음 볼 때는 건너뛰기 없음 (습관처럼 넘기지 않게), 다시 보기에서만
     try { await t.play(); } finally { t.destroy(); }
   } finally { running = false; }
 }
 
 class Tour {
-  constructor() {
+  constructor({ canSkip = true } = {}) {
     this.skipped = false;
+    this.canSkip = canSkip;
     this.hole = h('button.tut-hole', { type: 'button' });
     this.text = h('p.tut-text', { 'aria-live': 'polite' });
     this.step = h('span.tut-step');
-    this.skipBtn = h('button.tut-skip', { type: 'button', onclick: () => this.skip() }, '건너뛰기');
+    this.skipBtn = this.skipButton();
     this.bubble = h('div.tut-bubble', this.text, h('div.tut-foot', this.step, this.skipBtn));
     this.panel = h('div.tut-panel');
     this.root = h('div.tut', { role: 'dialog', 'aria-modal': 'true', 'aria-label': '게임 방법 따라 하기' }, this.hole, this.bubble, this.panel);
     this.root.addEventListener('click', (e) => { if (e.target === this.root) this.nudge(); });
-    this.onKey = (e) => { if (e.key === 'Escape' && !this.root.hidden) this.skip(); };
+    this.onKey = (e) => { if (e.key === 'Escape' && this.canSkip && !this.root.hidden) this.skip(); };
     document.addEventListener('keydown', this.onKey);
     document.body.append(this.root);
     this.page = app();
@@ -83,7 +84,9 @@ class Tour {
     if (this.page) this.page.inert = false;
     this.root.remove();
   }
+  skipButton() { return this.canSkip ? h('button.tut-skip', { type: 'button', onclick: () => this.skip() }, '건너뛰기') : null; }
   skip() {
+    if (!this.canSkip) return;
     sfx.blip();
     this.skipped = true;
     markSeen();
@@ -99,7 +102,7 @@ class Tour {
     if (!this.sel) return;
     const el = document.querySelector(this.sel);
     if (!el) return;
-    const r = el.getBoundingClientRect();
+    const r = outerRect(el);
     const pad = 6;
     const vw = window.innerWidth; const vh = window.innerHeight;
     Object.assign(this.hole.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
@@ -142,7 +145,7 @@ class Tour {
     this.sel = null;
     this.root.classList.remove('spot');
     const btns = h('div.tut-card-btns');
-    const card = h('div.tut-card', ...kids, btns, h('div.tut-foot', h('span.tut-step', n), h('button.tut-skip', { type: 'button', onclick: () => this.skip() }, '건너뛰기')));
+    const card = h('div.tut-card', ...kids, btns, h('div.tut-foot', h('span.tut-step', n), this.skipButton()));
     this.panel.replaceChildren(card); this.panel.hidden = false;
     const v = await new Promise((res) => {
       this.wake = () => res(null);
@@ -162,7 +165,7 @@ class Tour {
     const ticket = h('span.tut-ticket', { 'aria-hidden': 'true' }, pix('ticket', 'l'));
     const btn = h('button.btn.big.go', { type: 'button' }, pix('camera'), '연습 QR 찍기');
     const view = h('div.tut-scan', h('div.tut-scan-box', qr, h('i.tut-reticle')), h('p.tut-scan-tip', '학교 곳곳에 이런 QR이 붙어 있어요'), btn, flash, ticket,
-      h('div.tut-foot', h('span.tut-step', n), h('button.tut-skip', { type: 'button', onclick: () => this.skip() }, '건너뛰기')));
+      h('div.tut-foot', h('span.tut-step', n), this.skipButton()));
     this.sel = null; this.root.classList.remove('spot');
     this.panel.replaceChildren(view); this.panel.hidden = false;
     setTimeout(() => btn.focus({ preventScroll: true }), 50);
@@ -202,7 +205,7 @@ class Tour {
     if (!await this.mockScan(nn(3))) return this.end();
 
     // 4. 티켓 주머니 (연습 티켓을 잠깐 보여 줌)
-    go('home', { push: false });
+    if (S.tab !== 'home' || !document.querySelector('section[aria-label="티켓 주머니"]')) go('home', { push: false });   // 이미 홈이면 다시 그리지 않음 (끊김 방지)
     await sleep(150);
     const pouch = document.querySelector('section[aria-label="티켓 주머니"]');
     if (pouch) {
@@ -225,7 +228,7 @@ class Tour {
         try {
           const { catchScene } = await import('./catch.js');
           const c = await catchScene({ dex: base.id, name: base.name, rarity: 'common', balls: 3, fleeChance: 0, intro: '연습이에요! 몬스터볼을 위로 휙 던져요' });
-          caught = !!c && !c.fled && !c.skipped;
+          caught = !!c && !c.fled;   // '바로 잡기' 도 잡은 것 (진짜 게임과 같음)
         } catch { /* 잡기 장면을 못 띄움: 그냥 넘어감 */ }
         this.root.hidden = false; this.inCatch = false;
         if (caught && await this.card([h('div.tut-faces.one.won', h('span', pic(base, 160))), h('h2.tut-title', '잡았다!'),
@@ -256,6 +259,18 @@ class Tour {
     markSeen();
     if (S.tab !== 'home') go('home', { push: false });
   }
+}
+
+// 요소 + 밖으로 튀어나온 자식 (QR 버튼의 몬스터볼처럼) 까지 모두 감싸는 사각형
+function outerRect(el) {
+  const b = el.getBoundingClientRect();
+  let { left, top, right, bottom } = b;
+  for (const c of el.querySelectorAll(':scope > *, .capsule')) {   // 바로 아래 자식 + QR 몬스터볼만 (매 프레임 가볍게)
+    const q = c.getBoundingClientRect();
+    if (!q.width || !q.height) continue;
+    left = Math.min(left, q.left); top = Math.min(top, q.top); right = Math.max(right, q.right); bottom = Math.max(bottom, q.bottom);
+  }
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
 }
 
 // 연습용 가짜 QR 그림 (읽히지 않는 무늬, 모서리 세 개만 진짜처럼)

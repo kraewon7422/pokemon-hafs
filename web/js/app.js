@@ -359,8 +359,8 @@ export function renderStatus() {
   const waiting = S.outbox.length;
   el.className = 'status' + (S.online ? '' : ' off');
   el.replaceChildren(h('i'), S.online ? '온라인' : '오프라인',
-    S.snap?.synced_at ? ` · ${timeAgo(S.snap.synced_at)}` : '',
-    waiting ? ` · 보낼 티켓 ${waiting}` : '');
+    S.snap?.synced_at ? h('span.st-time', ` · ${timeAgo(S.snap.synced_at)}`) : '',
+    waiting ? h('span.st-wait', ` · 보낼 티켓 ${waiting}`) : '');
   const homeBtn = $('nav.tabs [data-tab="home"]');
   homeBtn?.querySelector('.badge')?.remove();
   const n = bag().length;
@@ -674,7 +674,7 @@ export function openSettings() {
       soundRow('sound', '효과음', isSfxOn, setSfxOn),
       soundRow('music', '배경 음악', isBgmOn, setBgmOn)),
     h('section.box', { style: { display: 'grid', gap: '8px' } },
-      h('button.btn', { onclick: () => { closeOverlay(); setTimeout(() => showOnboarding(), 300); } }, pix('book'), '게임 방법 다시 보기 (따라 하기)'),
+      h('button.btn', { onclick: () => { closeOverlay(); setTimeout(() => showOnboarding(), 300); } }, pix('book'), '튜토리얼 다시 보기'),
       h('button.btn', { onclick: inquirySheet }, pix('memo'), '운영진에게 문의하기'),
       ['number', 'id'].includes(p.login) && h('button.btn', { onclick: () => passwordSheet() }, pix('ticket'), '비밀번호 바꾸기'),
       !isStandalone() && h('button.btn', { onclick: showInstall }, pix('phone'), '앱으로 설치하기'),
@@ -1128,10 +1128,12 @@ export async function openBag() {
         ? h('span.chip.special', pix('spark'), speciesOf(t.special.species_id)?.name || t.name)
         : h('span.chip', t.name)))) : h('p', '티켓 주머니가 비었어요. 그래도 부스에서 고유번호로 확인할 수 있어요.')),
     h('button.btn', { onclick: () => closeOverlay() }, '닫기')));
+  grabToClose(ov);
   S.bagOpen = true;
-  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* best effort */ }
   const poll = setInterval(() => sync(), CONFIG.BAG_POLL_MS);
-  ov.onclose = () => { clearInterval(poll); S.bagOpen = false; wakeLock?.release?.().catch(() => {}); wakeLock = null; };
+  let closed = false;
+  ov.onclose = () => { closed = true; clearInterval(poll); S.bagOpen = false; wakeLock?.release?.().catch(() => {}); wakeLock = null; };
+  try { const wl = await navigator.wakeLock?.request('screen'); if (closed) wl?.release?.().catch(() => {}); else wakeLock = wl; } catch { /* best effort */ }
 }
 
 // ───────────────────────── 획득 축하 ─────────────────────────
@@ -1462,7 +1464,61 @@ export function sheet(content, { dismissable = true } = {}) {
   const ov = overlay(h('div.sheet', content));
   if (dismissable) ov.addEventListener('click', (e) => { if (e.target === ov) closeOverlay(); });
   ov.dataset.locked = dismissable ? '' : '1';
+  if (dismissable) grabToClose(ov);
   return ov;
+}
+
+// v77: 위 손잡이 (애플 시트처럼) — 누르면 닫힘, 아래로 끌어도 닫힘. 짧게 끌다 놓으면 제자리로.
+function grabToClose(ov) {
+  const sh = ov.querySelector('.sheet');
+  if (!sh) return;
+  let grab = sh.querySelector(':scope > .grab');
+  if (!grab) { grab = h('div.grab'); sh.prepend(grab); }   // 손잡이가 없던 시트 (가방 · 도감 등) 에도 똑같이
+  grab.setAttribute('role', 'button');
+  grab.setAttribute('aria-label', '닫기');
+  grab.tabIndex = 0;
+  grab.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeOverlay(); } });
+  let x0 = 0, y0 = 0, t0 = 0, dx = 0, dy = 0, id = null, dragged = false;
+  const back = () => {
+    sh.style.transition = 'transform .22s cubic-bezier(.2,.9,.3,1.2)';
+    sh.style.transform = '';
+    setTimeout(() => { sh.style.transition = ''; }, 240);
+  };
+  const move = (e) => {
+    if (e.pointerId !== id) return;
+    dx = e.clientX - x0; dy = Math.max(0, e.clientY - y0);
+    if (Math.abs(dx) > 6 || dy > 6) dragged = true;
+    sh.style.transform = `translateY(${dy}px)`;
+  };
+  const end = (e, cancelled = false) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    grab.releasePointerCapture?.(e.pointerId);
+    if (!dragged) { sh.style.transition = ''; return; }          // 탭은 click 에서 닫음
+    const fast = dy > 30 && dy / Math.max(1, performance.now() - t0) > 0.5;
+    if (!cancelled && dy > Math.abs(dx) && (dy > Math.min(120, sh.offsetHeight * 0.25) || fast)) {   // 충분히 / 휙 내리기 → 닫기
+      ov.style.pointerEvents = 'none';
+      sh.style.transition = 'transform .18s ease-in';
+      sh.style.transform = 'translateY(110%)';
+      ov.style.transition = 'opacity .18s'; ov.style.opacity = '0';
+      setTimeout(() => { if (S.overlay === ov) closeOverlay(); }, 170);
+    } else back();                                                 // 조금 · 옆으로 · 시스템이 끊음 → 제자리
+  };
+  grab.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); dx = dy = 0; dragged = false;
+    sh.style.transition = 'none';
+    grab.setPointerCapture?.(e.pointerId);
+  });
+  grab.addEventListener('pointermove', move);
+  grab.addEventListener('pointerup', (e) => end(e));
+  grab.addEventListener('pointercancel', (e) => end(e, true));
+  grab.addEventListener('lostpointercapture', (e) => end(e, true));
+  grab.addEventListener('click', (e) => {
+    e.stopPropagation();                                           // 끌고 난 뒤 바깥 닫기로 번지지 않게
+    if (!dragged && S.overlay === ov) closeOverlay();
+    dragged = false;
+  });
 }
 
 export function closeOverlay({ fromPop = false, replacing = false } = {}) {

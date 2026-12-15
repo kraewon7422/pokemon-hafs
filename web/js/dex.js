@@ -138,7 +138,7 @@ const baseName = (sp) => sp?.base_name ?? sp?.name ?? '';
 const formHow = (sp) => {
   const k = formKind(sp.line_id); const l = lineOf(sp.line_id);
   if (k === 'event') return EVENT_NOTE;
-  if (k === 'teacher') return `${l?.teacher || '선생님'} (${l?.subject || ''}) · 장소 QR`;
+  if (k === 'teacher') return `${l?.teacher || '선생님'} (${l?.subject || ''}) · 장소\u00a0QR`;
   if (k === 'special') return l?.teacher || '특별한 방법';
   return '야생 (QR · 걷기 · 알 · 사파리존)';
 };

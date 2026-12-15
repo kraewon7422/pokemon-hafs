@@ -153,7 +153,7 @@ export function renderLogin(error = '') {
       h('div.clubs', { 'aria-label': '만든 동아리: Watson & Decfi' },
         h('figure', h('img', { src: 'img/clubs/watson.png', alt: 'Watson 로고', width: 56, height: 56 }), h('figcaption', 'Watson')),
         h('span.amp', { 'aria-hidden': 'true' }, '&'),
-        h('figure', h('img', { src: 'img/clubs/decfi.png', alt: 'Decfi 로고', width: 39, height: 44 }), h('figcaption', 'Decfi'))),
+        h('figure', h('img', { src: 'img/clubs/decfi.png', alt: 'Decfi 로고', width: 43, height: 46 }), h('figcaption', 'Decfi'))),
       h('div.help-btns',
         h('button.btn.small', { type: 'button', onclick: () => inquiryPublicSheet() }, pix('memo'), '문의하기'),
         h('button.btn.small', { type: 'button', onclick: () => forgotSheet() }, pix('ticket'), '비밀번호를 잊었어요'))),
