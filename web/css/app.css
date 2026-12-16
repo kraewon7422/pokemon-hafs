@@ -60,6 +60,9 @@ nav.tabs .scan-tab:active .capsule { transform: translateY(3px); box-shadow: 0 1
   nav.tabs .scan-tab .capsule { width: 52px; height: 52px; margin-top: -24px; }
   nav.tabs .scan-tab .capsule svg { width: 40px; height: 40px; }
 }
+/* 0065: 레이드가 꺼지면 5칸 (홈 · 지도 · QR · 배틀 · 도감) — QR 이 정가운데 */
+nav.tabs.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 359px) { nav.tabs.five { grid-template-columns: repeat(2, minmax(0, 1fr)) 62px repeat(2, minmax(0, 1fr)); } }
 
 .gear { appearance: none; width: 44px; height: 44px; border-radius: 8px; border: 3px solid #586890; background: #182030; color: #fff; font-size: var(--fs-l); cursor: pointer; display: grid; place-items: center; }
 .gear:active { transform: translateY(2px); }
@@ -1419,7 +1422,7 @@ details.fold .fold-body p { margin: 2px 0 0; line-height: 1.5; word-break: keep-
 .ul-home-row .ul-home-txt b { color: var(--red-dark); font-size: var(--fs-l); }
 .ul-home-row .btn.small { flex: none; }
 /* 홈: 가방 · 미니게임 · 도전과제 한 줄 */
-.home-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.home-trio { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }   /* 0065: 가방 · 미니게임 · 도전과제 · 랭킹 */
 .home-trio > .btn { margin: 0; min-height: 76px; padding: 8px 4px; display: grid; justify-items: center; align-content: center; gap: 4px; text-align: center; position: relative; }
 .home-trio > .btn .pix.l { margin: 0; }
 .home-trio .btn-label { font-size: var(--fs-m); white-space: nowrap; }
@@ -1497,3 +1500,10 @@ details.fold-hint p { margin: 8px 0 0; word-break: keep-all; overflow-wrap: brea
 /* 좁은 폰 (360px 등): 위 막대의 '온라인 · 방금' 이 두 줄로 깨지지 않게 시간은 숨김 (보낼 티켓 수는 남김) */
 @media (max-width: 400px) { .status .st-time { display: none; } .status { padding: 3px 8px; } }
 .lead small, .lead b { white-space: nowrap; }   /* "(하루 3번)" · "다 같이 마구 탭!" 이 줄 가운데서 쪼개지지 않게 */
+
+/* 0065: 잡기 결과 한 줄 + 작은 칩 */
+.catch-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; white-space: normal; }
+.catch-chips .chip { font-size: var(--fs-s); }
+.catch-chips .catch-sub { flex-basis: 100%; font-size: var(--fs-s); color: #586078; word-break: keep-all; overflow-wrap: break-word; }
+/* 0065: 진화까지 남은 레벨 */
+.evo-panel .evo-bar { margin: 6px 0 8px; }

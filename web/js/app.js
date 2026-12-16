@@ -88,7 +88,8 @@ export async function boot() {
   [S.catalog, S.snap, S.outbox] = await Promise.all([kv.get('catalog'), kv.get('snap'), kv.get('outbox')]);
   S.snap ||= null;   // 이 기기에 저장된 기록이 없으면 undefined 로 옴 → 늘 null (= 아직 첫 동기화 전)
   if (S.catalog && (!S.catalog.species?.some((x) => x.dex) || !('evo_item' in (S.catalog.species[0] || {})) || !('evolutions' in S.catalog) || !('abilities' in S.catalog)
-      || (S.catalog.evolutions?.length && !('weight' in S.catalog.evolutions[0])))) S.catalog = null;   // 0032·0034·0037·0039·0058 전 목록은 버리고 새로 받음
+      || (S.catalog.evolutions?.length && !('weight' in S.catalog.evolutions[0]))
+      || S.catalog.evolutions?.some((e) => e.how === 'item'))) S.catalog = null;   // 0065: 돌 진화가 남은 옛 목록 (이제 모두 레벨)   // 0032·0034·0037·0039·0058 전 목록은 버리고 새로 받음
   if (S.catalog?.lines) { sortDex(S.catalog); applyFormNames(S.catalog); aliasSprites(S.catalog.species); }
   S.outbox ||= [];
   S.celebrated = new Set((await kv.get('celebrated')) || []);
@@ -293,7 +294,11 @@ export const CAPSULE = `<svg viewBox="0 0 32 32" aria-hidden="true">
   <circle cx="16" cy="16" r="5" fill="#f8f8f8" stroke="#202838" stroke-width="2.5"/>
   <circle cx="16" cy="16" r="2" fill="#fff" stroke="#c8c8c8" stroke-width="1"/></svg>`;
 
-export const TABS = [['home', '홈'], ['map', '지도'], ['raid', '레이드'], ['scan', 'QR'], ['battle', '배틀'], ['dex', '도감'], ['rank', '랭킹']];
+// 0065: 레이드는 운영자 설정 (rules.raid_enabled) 이 꺼지면 탭에서 빠짐 · 랭킹은 홈의 버튼으로 (QR 이 가운데에 오도록 5칸)
+export const ALL_TABS = [['home', '홈'], ['map', '지도'], ['raid', '레이드'], ['scan', 'QR'], ['battle', '배틀'], ['dex', '도감'], ['rank', '랭킹']];
+export const raidOn = () => rules().raid_enabled !== false;
+export const tabsNow = () => (raidOn() ? ALL_TABS : [['home', '홈'], ['map', '지도'], ['scan', 'QR'], ['battle', '배틀'], ['dex', '도감']]);
+export const TABS = ALL_TABS;
 
 export function renderShell() {
   app().replaceChildren(
@@ -303,7 +308,7 @@ export function renderShell() {
         h('span#gift-slot', giftButton()),
         h('button.gear', { 'aria-label': '설정', onclick: openSettings, html: ICON.gear }))),
     h('main#main', { tabindex: -1 }),
-    h('nav.tabs', { 'aria-label': '메뉴' }, TABS.map(([id, label]) => id === 'scan'
+    h(`nav.tabs${raidOn() ? '' : '.five'}`, { 'aria-label': '메뉴' }, tabsNow().map(([id, label]) => id === 'scan'
       ? h('button.scan-tab', { 'aria-label': 'QR 찍기', onclick: openScanner }, h('span.capsule', { html: CAPSULE }), label)
       : h('button', { 'data-tab': id, onclick: () => { sfx.blip(); go(id); } },
         h('span', { html: `<svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">${ICONS[id]}</svg>` }), label))),
@@ -335,6 +340,7 @@ export function logoTap() {
 }
 
 export function go(tab, { push = true } = {}) {
+  if (tab === 'raid' && !raidOn()) tab = 'home';   // 0065: 레이드가 꺼져 있으면 홈으로
   S.zoomClose?.();   // 도감 크게 보기가 열린 채 탭을 바꾸면 닫음
   if (push && tab !== S.tab) history.pushState({ tab }, '');
   S.tab = tab;
@@ -392,11 +398,7 @@ export function nextAction() {
   const items = bag();
   const p = S.snap.profile;
   if (items.length) return [pix('ticket', 'l'), `티켓 ${items.length}장! 메인 부스로 가요`, 'primary', openBag];
-  const ev = evolvable();
-  if (p.evo_tickets > 0 && ev.length) {
-    return [pix('spark', 'l'), `진화의 돌 ${p.evo_tickets}개 - 포켓몬을 진화시켜요`, 'gold',
-      () => openDetail(monSp(ev[0]))];
-  }
+  void p;   // 0065: 진화의 돌 안내는 없앰 (레벨이 되면 도감에 '진화' 표시)
   return [pix('camera', 'l'), 'QR을 찾아서 찍어 보세요', 'go', openScanner];
 }
 
@@ -442,7 +444,7 @@ export function viewHome() {
       h('div', h('b', '전설의 포켓몬 출현'), h('br'),
         [...new Set(R.legend_schedule.map((l) => (l.from ? `${fmtTime(l.from)}${l.until ? '~' + fmtTime(l.until) : ''}` : '지금')))].join(' · '),
         ' · 메인 부스 대형 화면')),
-    (S.snap.raids_live || []).length > 0 && !R.festival_ended && h('button.box.raid-banner', { onclick: () => go('raid') },
+    raidOn() && (S.snap.raids_live || []).length > 0 && !R.festival_ended && h('button.box.raid-banner', { onclick: () => go('raid') },
       spriteCanvas(S.snap.raids_live[0].species_id, 48),
       h('div', h('b', '레이드 보스 출현!'), h('br'), h('small', `${S.snap.raids_live.map((x) => x.title).join(' · ')} — 대형 화면의 QR을 찍어 참가해요`))),
     encounters().length > 0 && h('button.box.raid-banner.enc-banner', { onclick: () => { sfx.select(); catchEncounter(encounters()[0]); } },
@@ -472,9 +474,9 @@ export function viewHome() {
         partner && h('button.partner-edit', { 'aria-label': '카드 포켓몬 바꾸기', onclick: (e) => { e.stopPropagation(); pickPartner(); } }, pix('pencil'))),
       h('div.stats',
         h('span', '도감', h('b', `${D.found}/${total}`)), h('span', '점수', h('b', p.score)),
-        h('span', '순위', h('b', p.in_ranking === false ? '제외' : p.rank ? `#${p.rank}` : '-')), h('span', '진화의 돌', h('b', p.evo_tickets))),
-      h('div.badges', { title: '최종 진화시킨 쌤 포켓몬' }, S.catalog.lines.filter((l) => !l.secret && !l.bonus && l.subject !== '야생').map((l) => {
-        const done = (owned(l.id)?.stage || 0) >= (l.max_stage ?? 3);
+        h('span', '순위', h('b', p.in_ranking === false ? '제외' : p.rank ? `#${p.rank}` : '-')), h('span', '포켓몬', h('b', mons().length))),
+      h('div.badges', { title: '모은 쌤 포켓몬' }, S.catalog.lines.filter((l) => !l.secret && !l.bonus && l.subject !== '야생').map((l) => {
+        const done = !!owned(l.id);   // 0065: 선생님 포켓몬은 진화하지 않음 → 그 쌤 포켓몬을 가졌으면 배지
         return h(`i${done ? '.on.t-' + l.subject : ''}`, { title: done ? `${l.subject} 완성` : '?' });
       })),
       h('button.btn.small.card-share', { onclick: openCardShare }, pix('phone'), '카드 공유 · 저장')),
@@ -492,9 +494,8 @@ export function viewHome() {
     h('div.home-trio',
       h('button.btn.big.bag-btn', { onclick: () => openBagScreen() }, pix('bag', 'l'), h('span.btn-label', '가방')),
       minigameButton(),
-      h('button.btn.big.ach-btn', { onclick: openAchievements }, pix('gold', 'l'), h('span.btn-label', '도전과제'))),
-
-    rouletteBox(),
+      h('button.btn.big.ach-btn', { onclick: openAchievements }, pix('gold', 'l'), h('span.btn-label', '도전과제')),
+      h('button.btn.big.rank-btn', { onclick: () => { sfx.blip(); go('rank'); } }, pix('silver', 'l'), h('span.btn-label', '랭킹'))),
 
     hint && h('details.box.hint.fold-hint', h('summary', pix(hint.egg ? 'gift' : 'bulb'), h('b', hint.egg ? '오늘의 수수께끼' : '오늘의 QR 힌트'), h('small', '눌러서 보기')), h('p', hint.hint)),
   ];
@@ -560,80 +561,8 @@ export function installBanner() {
   return box;
 }
 
-// ───────── 진화의 돌 룰렛: every N minutes, the server picks 0/1/3/5 tickets ─────────
-export const rouletteWait = (r) => Math.max(0, (r.next_at ? new Date(r.next_at) - Date.now() : 0));
+// fmtWait: 남은 시간 m:ss (레이드 타이머). 0065: 진화의 돌 룰렛은 없앰 → 코드는 web/js/off/roulette_v1.js (불러오지 않음 · 되살릴 때 참고)
 export const fmtWait = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-
-export function rouletteBox() {
-  const r = S.snap.roulette;
-  if (!r || !r.enabled || !S.snap.festival_open) return null;
-  const left = Number(r.daily_max) - Number(r.used_today);
-  const btn = h('button.btn.big.roulette-btn', { onclick: spinRoulette });
-  const tick = () => {
-    const ms = rouletteWait(r);
-    btn.disabled = left <= 0 || ms > 0 || !S.online;
-    btn.textContent = left <= 0 ? '오늘은 다 돌렸어요' : !S.online ? '인터넷이 필요해요'
-      : ms > 0 ? `다음 룰렛까지 ${fmtWait(ms)}` : '룰렛 돌리기!';
-    btn.classList.toggle('gold', !btn.disabled);
-  };
-  tick();
-  clearInterval(S.rouletteTimer);
-  S.rouletteTimer = setInterval(() => (btn.isConnected ? tick() : clearInterval(S.rouletteTimer)), 1000);
-  return h('section.box.roulette', { 'aria-label': '진화의 돌 룰렛' },
-    h('div.banner', h('b', '진화의 돌 룰렛'), h('span', { style: { fontSize: '13px' } }, `오늘 ${Math.max(0, left)}/${r.daily_max}번 남음`)),
-    h('div.reel-row', (r.odds || []).map(([n]) => h('span.reel-cell', n ? `${n}개` : '꽝'))),
-    btn,
-    h('small', `${r.every_min}분마다 한 번!`));
-}
-
-export async function spinRoulette() {
-  unlockAudio();
-  if (S.spinning) return;
-  S.spinning = true;
-  let res;
-  try {
-    res = await rpc('spin_roulette', {}, { retries: 0 });
-  } catch (e) { S.spinning = false; sfx.error(); toast(errorText(e.message)); sync({ force: true }); return; }
-  if (!S.snap) { S.spinning = false; return; }   // 돌리는 사이 로그아웃
-  S.snap.roulette = res.roulette;
-  S.snap.profile = { ...S.snap.profile, evo_tickets: res.evo_tickets, titles: res.titles || S.snap.profile.titles };
-  await kv.set('snap', S.snap);
-  // the prize is already decided; the reel runs a fixed time so the wait never hints at the result
-  const vals = (res.roulette.odds || []).map(([n]) => n);
-  const cells = vals.map((n) => h('span.reel-cell', n ? `${n}개` : '꽝'));
-  const text = h('div.box.textbox');
-  overlay(h('div.stage', h('div.scene', h('div.reel-row.big', cells)), text), 'full');
-  text.textContent = '룰렛이 돌아간다…!';
-  const ov = S.overlay;                  // 도는 동안 다른 창이 덮어써도 (S.overlay = null) 이 창만 만짐 → S.spinning 이 풀리지 않는 일 없게
-  ov.dataset.locked = '1';
-  const target = Math.max(0, vals.indexOf(res.prize));
-  let i = 0;
-  if (!reducedMotion()) {
-    const steps = vals.length * 4 + ((target - (vals.length * 4) % vals.length) + vals.length) % vals.length;
-    for (let k = 0; k <= steps; k++) {
-      i = k % vals.length;
-      cells.forEach((c, j) => c.classList.toggle('on', j === i));
-      sfx.evoTick();
-      await sleep(70 + Math.pow(k / steps, 3) * 380);     // slows down towards the end
-    }
-  }
-  cells.forEach((c, j) => c.classList.toggle('on', j === target));
-  if (res.jackpot) {                     // 이스터에그 5: 아주 드물게 꽝 대신 777
-    await sleep(reducedMotion() ? 0 : 500);
-    cells[target].textContent = '777';
-    cells[target].classList.add('jackpot');
-    ov.querySelector('.scene')?.classList.add('golden');
-    sfx.catch(); vibrate([70, 50, 70, 50, 70, 50, 200]);
-    await typeText(text, '7 7 7 !!! 럭키 세븐!\n아주 드문 행운이에요. 칭호 「럭키 세븐」을 얻었다!');
-  } else {
-    if (res.prize > 0) { sfx.correct(); vibrate([40, 30, 80]); } else sfx.fail();
-    await typeText(text, res.prize > 0 ? `진화의 돌 ${res.prize}개를 받았다! (지금 ${res.evo_tickets}개)` : `꽝…! ${res.roulette.every_min}분 뒤에 다시 도전해요.`);
-  }
-  ov.dataset.locked = '0';
-  text.append(h('button.btn.big.primary', { style: { marginTop: '10px' }, onclick: () => closeOverlay() }, '확인'));
-  S.spinning = false;
-  renderTab();
-}
 
 // 소리 설정: 효과음 · 배경 음악 따로 켜고 끄기 (이 폰에 기억)
 function soundRow(icon, label, get, set) {
@@ -1210,7 +1139,20 @@ async function reportCatch(t, c, fled) {
 const rarityFor = (sp) => (isSecret(sp.line_id) ? 'legendary' : lineOf(sp.line_id)?.mythic ? 'mythic' : lineOf(sp.line_id)?.rarity || 'common');
 const tagFor = (sp) => (isSecret(sp.line_id) ? '★비밀 포켓몬 발견★' : lineOf(sp.line_id)?.mythic ? '★환상의 포켓몬★'
   : lineOf(sp.line_id)?.rarity === 'legendary' ? '★전설의 포켓몬★' : lineOf(sp.line_id)?.rarity !== 'common' ? '★희귀 포켓몬★' : '');
-const throwText = (b) => (b?.exp > 0 ? `\n${{ nice: '나이스', great: '그레이트', excellent: '엑설런트' }[b.grade] || ''} 던지기! 경험치 +${b.exp}${b.levels ? ` (Lv.${b.level})` : ''}` : '');
+const GRADE = { nice: '나이스', great: '그레이트', excellent: '엑설런트' };
+// 0065: 잡기 결과는 한 줄 ("○○ 잡았다!") + 작은 칩 (등급 · 레벨 · 던지기 · 장소). 긴 문장은 없앰
+const catchChips = (sp, { sub = '', bonus = null, shiny = false, lucky = '' }) => {
+  const l = lineOf(sp.line_id);
+  const evoForm = l?.form_kind === 'teacher' && sp.stage > 1;   // 선생님 포켓몬의 진화형 (QR 에서 드물게)
+  const tag = isSecret(sp.line_id) ? '비밀 포켓몬' : l?.mythic ? '환상' : l?.rarity === 'legendary' ? '전설' : evoForm ? '진화한 모습!' : l?.rarity && l.rarity !== 'common' ? '희귀' : '';
+  return h('div.catch-chips',
+    shiny && h('span.chip.special', '반짝'),
+    tag && h('span.chip.special', tag),
+    bonus?.level && h('span.chip', `Lv.${bonus.level}`),
+    bonus?.exp > 0 && h('span.chip', `${GRADE[bonus.grade] || ''} +${bonus.exp}`),
+    lucky && h('span.chip.special', lucky),
+    sub && h('small.catch-sub', sub));
+};
 
 // 한 마리 획득 축하 화면 (탭하면 닫힘)
 async function showCatch(sp, { isNew, sub = '', bonus = null, shiny = false }) {
@@ -1226,10 +1168,8 @@ async function showCatch(sp, { isNew, sub = '', bonus = null, shiny = false }) {
   sfx.catch(); vibrate([80, 60, 160]);
   if (lucky) sfx.correct();
   if (shiny) setTimeout(() => sfx.ability?.(), 700);   // 0042: 반짝이는 포켓몬
-  // 등급 표시는 첫 줄에 따로 (문장 끝에 붙이면 좁은 폰에서 혼자 다음 줄로 떨어짐)
-  const tag = [shiny ? '✦반짝이는 색✦' : '', tagFor(sp)].filter(Boolean).join(' ');
-  await typeText(text, `${tag ? `${tag}\n` : ''}축하합니다! ${josa(sp.name, '을', '를')} 획득했습니다!${sub ? `\n(${sub})` : ''}${throwText(bonus)}${lucky ? `\n✦ ${lucky} ✦` : ''}`);
-  text.append(h('span.more', '▼'));
+  await typeText(text, `${josa(sp.name, '을', '를')} 잡았다!`);
+  text.append(catchChips(sp, { sub, bonus, shiny, lucky }), h('span.more', '▼'));
   return ov;
 }
 // 도망쳤다 화면
@@ -1238,8 +1178,8 @@ async function showFled(sp, sub = '', next = '다른 QR을 찾아 다시 만나 
   const text = h('div.box.textbox', { style: { whiteSpace: 'pre-line' } });
   const ov = overlay(h('div.stage', scene, text), 'full');
   sfx.fail(); vibrate([40, 40, 40]);
-  await typeText(text, `${josa(sp.name, '이', '가')} 도망쳤다…\n아쉽지만 이번에는 놓쳤어요.${sub ? `\n(${sub})` : ''}\n${next}`);
-  text.append(h('span.more', '▼'));
+  await typeText(text, `${josa(sp.name, '이', '가')} 도망쳤다…`);
+  text.append(h('div.catch-chips', next && h('small.catch-sub', next), sub && h('small.catch-sub', sub)), h('span.more', '▼'));
   return ov;
 }
 // 남은 포켓몬 모두 바로 잡기 → 한 화면에 모아서 축하

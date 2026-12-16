@@ -181,8 +181,7 @@ export function viewDex() {
       h('div.banner', h('b', '포켓몬 도감'), h('span', `학교 ${D.found} / ${D.total}`)),
       h('div.bar', h('i', { style: { width: `${(D.found / Math.max(1, D.total)) * 100}%` } })),
       h('div.banner', { style: { fontSize: '13px' } },
-        h('span', `전국 도감 ${D.allFound} / ${D.allTotal}`),
-        h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
+        h('span', `전국 도감 ${D.allFound} / ${D.allTotal}`)),
       !open && h('small.ul-dex-note', pix('lock'), ` 학교 포켓몬 ${unlockInfo().got} / ${unlockInfo().need} → 사파리존 열림`),
       evoReady ? h('small.evo-ready', pix('spark'), ` 진화할 수 있는 포켓몬이 ${evoReady}마리 있어요!`) : null),
     h('div.filters.scope-bar', { role: 'toolbar', 'aria-label': '범위' },
@@ -200,7 +199,7 @@ export function viewDex() {
       if (isWithdrawn(sp.line_id)) return h('div.dex-cell.unknown.withdrawn', h('span.no', dexNo(sp)), spriteCanvas(sp.id, 72, 'silhouette'), h('span.nm', '비공개'));
       const got = sp.__got;
       // 0036: 같은 종을 여러 마리 가질 수 있음 → 그중 한 마리라도 진화할 수 있으면 '진화'
-      const canEvo = got && monsOfKey(dexKey(sp)).some((m) => evoOpts(m).length > 0 && (canLevelEvolve(m) || p.evo_tickets > 0));
+      const canEvo = got && monsOfKey(dexKey(sp)).some((m) => canLevelEvolve(m));
       return h(`button.dex-cell${got ? '.caught' : '.unknown'}`, {
         'aria-label': got ? sp.name : '미발견',
         onclick: () => (got ? openDetail(sp) : toast(isSecret(sp.line_id) ? '지도에 없는 곳에 숨어 있다는 소문이… 학교를 구석구석 찾아보세요!'
@@ -216,96 +215,53 @@ export function viewDex() {
   ];
 }
 
-// 진화 (0037 갈래): 그 포켓몬의 종에서 갈 수 있는 길 (public.evolutions). how 'level' = lv 가 되면 진화의 돌 없이 100%, 'item' = 진화의 돌 1개로 100%
+// 진화 (0065): 레벨만. 진화 레벨 (1차 Lv.15 · 2차 Lv.30 까지, 원래 더 낮으면 그 레벨) 이 되면 진화. 진화의 돌은 없음.
+//   선생님 포켓몬은 진화하지 않음 (진화한 모습은 QR 에서 직접 나옴). 갈래가 여럿이면 서버가 무작위로 (0049).
 export const evoOpts = (c) => {
   if (!c) return [];
   const line = c.line_id ?? c.line;
+  if (formKind(line) === 'teacher') return [];
   return c.stage < maxStage(line) && !isWithdrawn(line) ? evosFrom(spIdOf({ ...c, line_id: line })) : [];
 };
-export const canLevelEvolve = (c) => evoOpts(c).some((e) => e.how === 'level' && e.lv && (c.level || 0) >= e.lv);
+export const evoNeed = (c) => { const lvs = evoOpts(c).map((e) => e.lv || 101); return lvs.length ? Math.min(...lvs) : null; };
+export const canLevelEvolve = (c) => { const n = evoNeed(c); return n != null && (c.level || 1) >= n; };
 
+// 진화 실패 확률 (0065 전 서버의 장면 문구용으로만 남김 — 지금은 늘 성공)
 export function evoChance(c) {
   const R = rules();
-  if (c.evo_fails >= (R.evo_pity_max[c.stage] ?? 99)) return 1;
-  return Math.min(1, (R.evo_prob[c.stage] ?? 0) + c.evo_fails * R.evo_pity_step);
+  if (c.evo_fails >= (R.evo_pity_max?.[c.stage] ?? 99)) return 1;
+  return Math.min(1, (R.evo_prob?.[c.stage] ?? 0) + c.evo_fails * (R.evo_pity_step ?? 0));
 }
 
 const isLegendLine = (line) => lineOf(line)?.rarity === 'legendary';
 
-// 진화 한 갈래의 조건: { sp, ok, cond (조건 글), reason (못 하는 이유), btn }
-function evoInfo(c, e, p, chance) {
-  const sp = speciesOf(e.to_species);
-  const pct = chance >= 1 ? '확정' : `${Math.round(chance * 100)}%`;
-  const stones = p.evo_tickets > 0;
-  if (e.how === 'level' && e.lv && (c.level || 0) >= e.lv) return { sp, ok: true, cond: `Lv.${e.lv} 도달 · 돌 없이 100%`, btn: '진화시키기!' };
-  if (e.how === 'item') return { sp, ok: stones, cond: '진화의 돌 1개 · 100%', reason: '진화의 돌이 필요해요', btn: '진화의 돌로 진화 (100%)' };
-  return { sp, ok: stones, cond: e.lv ? `Lv.${e.lv}에 진화 · 지금은 진화의 돌로 ${pct}` : `진화의 돌로 ${pct}`,
-           reason: e.lv ? `${josa(`Lv.${e.lv}`, '이', '가')} 되면 진화해요 (진화의 돌 없음)` : '진화의 돌이 필요해요', btn: `진화의 돌로 진화 (성공 ${pct})` };
-}
-
-// 진화: 진화 레벨이 되면 진화의 돌 없이 100%, 그 전에는 진화의 돌로 (확률). 갈래가 여럿이면 서버가 무작위로 (evoRandom, 0049)
-function evoPanel(c, chance, p) {
+function evoPanel(c) {
+  const line = c.line_id ?? c.line;
+  if (formKind(line) === 'teacher') {
+    return h('div.box.evo-panel', h('b', '선생님 포켓몬은 진화하지 않아요'), h('small', '진화한 모습은 QR에서 직접 만날 수 있어요!'));
+  }
   const opts = evoOpts(c);
+  if (!opts.length) return h('div.box.evo-panel', '이 포켓몬은 더 진화하지 않아요.');
   const off = !S.online ? '진화는 인터넷이 필요해요' : !S.snap.festival_open ? '지금은 진화할 수 없어요' : null;
-  if (opts.length > 1) return evoRandom(c, opts, chance, p, off);
-  const e = opts[0];
-  if (!e) return h('div.box.evo-panel', '이 포켓몬은 더 진화하지 않아요.');
-  const x = evoInfo(c, e, p, chance);
-  if (e.how === 'level' && e.lv && (c.level || 0) >= e.lv) {
-    return h('div.box.evo-panel',
-      h('div.banner', h('span', `Lv.${c.level}`), h('b.prob', pix('spark'), `Lv.${e.lv} 진화 레벨 도달!`)),
-      h('button.btn.big.gold', { disabled: !!off, onclick: () => doEvolve(c, e.to_species) }, off || x.btn),
-      h('small', '진화 레벨이 되어서 진화의 돌 없이 반드시 진화해요.'));
-  }
-  if (e.how === 'item') {
-    return h('div.box.evo-panel',
-      h('div.banner', h('span', '진화의 돌로 진화하는 포켓몬'), h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
-      h('button.btn.big.gold', { disabled: !p.evo_tickets || !!off, onclick: () => doEvolve(c, e.to_species) },
-        off || (!p.evo_tickets ? '진화의 돌이 필요해요 (선생님 포켓몬 잡기·배틀·룰렛에서 가끔 받아요)' : x.btn)),
-      h('small', '이 포켓몬은 레벨로는 진화하지 않아요. 진화의 돌 1개면 반드시 진화해요.'));
-  }
-  const need = e.lv;
-  return h('div.box.evo-panel',
-    h('div.banner', h('span', need ? `Lv.${c.level || 1} → Lv.${need}에 진화` : `Lv.${c.level || 1}`),
-      h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
-    h('button.btn.big.gold', { disabled: !p.evo_tickets || !!off, onclick: () => doEvolve(c, e.to_species) },
-      off || (!p.evo_tickets ? '진화의 돌이 없어요 (선생님 포켓몬 잡기·룰렛으로 받아요)' : x.btn)),
-    h('small', need ? `레벨을 올리면(배틀·잡기·이상한사탕) Lv.${need}에 진화의 돌 없이 진화해요. 진화의 돌은 실패해도 다음 확률이 올라가요.`
-      : '진화의 돌은 실패해도 다음 확률이 올라가고, 몇 번 실패하면 반드시 성공해요.'));
-}
-
-// 갈래 진화 (0049 · 0058): 고르지 않음 — 서버가 모든 갈래 중 하나를 무게 (운영자 [진화 갈래], 기본 = 모두 같은 확률) 대로 고름 (결과는 진화 장면에서).
-//   갈래 중 가장 낮은 레벨 조건이 되면 진화의 돌 없이, 그 전에는 진화의 돌 1개로 (돌 갈래가 뽑히면 반드시, 레벨 갈래가 뽑히면 확률).
-//   갈래가 모두 돌 진화 (냄새꼬) 면 늘 진화의 돌. 전설 갈래 (코스모움) 는 이미 가진 모습을 빼고 뽑음.
-function evoRandom(c, opts, chance, p, off) {
   const lv = c.level || 1;
-  const lvs = opts.filter((e) => e.how === 'level' && e.lv).map((e) => e.lv);
-  const minLv = lvs.length ? Math.min(...lvs) : null;
-  const free = minLv != null && lv >= minLv;
+  const need = evoNeed(c);
+  const ready = lv >= need;
+  const multi = opts.length > 1;
   const seen = seenKeys();
-  const pct = chance >= 1 ? '반드시' : `${Math.round(chance * 100)}%`;
-  const allItem = opts.every((e) => e.how === 'item');
-  const legend = isLegendLine(c.line_id ?? c.line) || isMythic(c.line_id ?? c.line);
+  const legend = isLegendLine(line) || isMythic(line);
   const ws = opts.map((e) => Math.max(0, Number(e.weight ?? 1)));
-  const tot = ws.reduce((x, y) => x + y, 0);
-  const share = (i) => (tot > 0 ? ws[i] / tot : 1 / opts.length);
-  const even = ws.every((w) => w === ws[0]);
-  const shown = opts.map((e, i) => [e, share(i)]).filter(([, s]) => s > 0);
-  const why = off || (!free && !p.evo_tickets ? '진화의 돌이 필요해요 (선생님 포켓몬 잡기·배틀·룰렛에서 가끔 받아요)' : null);
-  const odds = legend ? ' 이미 가진 모습은 빼고 골라요.' : even ? ' 모두 같은 확률이에요.' : ' 모습마다 나올 확률이 달라요 (아래 %).';
+  const shown = opts.filter((_, i) => ws[i] > 0 || ws.every((w) => w === 0));
   return h('div.box.evo-panel',
-    h('div.banner', h('b', `${shown.length}가지 중 하나로 진화!`), h('span', h('i.ticket-icon'), ` 진화의 돌 × ${p.evo_tickets}`)),
-    h('div.evo-choices', { 'aria-label': '진화할 수 있는 모습' }, shown.map(([e, s]) => {
+    h('div.banner', h('span', `Lv.${lv}`), ready ? h('b.prob', pix('spark'), '진화할 수 있어요!') : h('b', `Lv.${need}에 진화`)),
+    !ready && h('div.bar.evo-bar', { 'aria-hidden': 'true' }, h('i', { style: { width: `${Math.min(100, (lv / need) * 100)}%` } })),
+    multi && h('div.evo-choices', { 'aria-label': '진화할 수 있는 모습' }, shown.map((e) => {
       const sp = speciesOf(e.to_species); const known = !!sp && seen.has(dexKey(sp));   // 도감에서 본 모습만 이름 · 색
-      return h('div.evo-choice', spriteCanvas(e.to_species, 56, known ? 'normal' : 'silhouette'), h('b', known ? sp.name : '???'),
-        h('small', e.how === 'item' ? '진화의 돌' : `Lv.${e.lv}`), !even && !legend ? h('small', `${Math.round(s * 1000) / 10}%`) : null);
+      return h('div.evo-choice', spriteCanvas(e.to_species, 56, known ? 'normal' : 'silhouette'), h('b', known ? sp.name : '???'));
     })),
-    h('button.btn.big.gold', { disabled: !!why, onclick: () => doEvolve(c) },
-      why || (free ? '진화시키기! (진화의 돌 없이)' : allItem ? '진화의 돌로 진화 (100%)' : '진화의 돌로 진화')),
-    h('small', free
-      ? `진화 레벨 (Lv.${minLv}) 이 되어서 진화의 돌 없이 반드시 진화해요. 어떤 모습이 될지는 진화해 봐야 알아요.${odds}`
-      : `진화의 돌 1개로 ${shown.length}가지 중 하나가 정해져요.${odds}${allItem ? ' 반드시 진화해요.' : ` 돌로 진화하는 모습이면 반드시, 레벨로 진화하는 모습이면 ${pct} 확률이에요.`}`
-        + (minLv ? ` ${josa(`Lv.${minLv}`, '이', '가')} 되면 돌 없이 진화해요.` : '')));
+    h('button.btn.big.gold', { disabled: !ready || !!off, onclick: () => doEvolve(c, multi ? null : opts[0].to_species) },
+      off || (ready ? '진화시키기!' : `${josa(`Lv.${need}`, '이', '가')} 되면 진화해요`)),
+    !ready ? h('small', '배틀 · 잡기 · 이상한사탕으로 레벨을 올려요')
+      : multi ? h('small', `${shown.length}가지 중 하나! 무엇이 될지는 진화해 봐야 알아요.${legend ? ' 이미 가진 모습은 빼고 골라요.' : ''}`) : null);
 }
 
 // 도감 그림 (얼굴 그림 포함) — 동의 철회한 계열은 저장된 목록이 남아 있어도 포켓몬 그림만
@@ -433,7 +389,7 @@ export function openDetail(sp) {
         h('span', '가진 수'), h('span', `${mine.length}마리`))),
     mine.length > 0 && h('div.box.my-mons', h('b', `내 ${sp.name} ${mine.length}마리`),
       h('div.my-mon-list', mine.map((m) => {
-        const evo = evoOpts(m).length > 0 && (canLevelEvolve(m) || p.evo_tickets > 0);
+        const evo = canLevelEvolve(m);
         return h('button.my-mon', { type: 'button', onclick: () => toBag(m.id) },
           monSprite(sp.id, 40, m),
           h('span.mm-txt', h('b', `Lv.${m.level}`), h('small', `BOX ${Math.floor(m.pos / 30) + 1} · ${(m.pos % 30) + 1}번`)),
@@ -487,7 +443,8 @@ async function toBag(id) {
 export function evoSheet(c) {
   sfx.select();
   const p = S.snap.profile;
-  sheet([h('div.grab'), evoPanel(c, evoChance(c), p), h('button.btn', { onclick: () => closeOverlay() }, '닫기')]);
+  void p;
+  sheet([h('div.grab'), evoPanel(c), h('button.btn', { onclick: () => closeOverlay() }, '닫기')]);
 }
 
 // ───────── 요약 화면 (3세대 START → 요약 느낌): 정보 / 능력치 / 기술 ─────────
@@ -629,8 +586,6 @@ export async function doEvolve(c, to = null) {
   Object.assign(col, { stage: res.stage, evo_fails: res.evo_fails, species_id: res.species_id ?? col.species_id });
   const bx = (S.bag?.box || []).find((m) => m.id === c.id);
   if (bx) Object.assign(bx, { stage: res.stage, evo_fails: res.evo_fails, species_id: res.species_id ?? bx.species_id });
-  if (res.by_level) toast('진화 레벨이 되어서 진화의 돌을 쓰지 않았어요.', 2500);
-  else if (res.by_item) toast('진화의 돌을 써서 진화했어요.', 2500);
   await kv.set('snap', S.snap);
   await evolutionScene(before, res.success ? res.species_id : (res.to || to || before), res.success, col);
   sync({ force: true });

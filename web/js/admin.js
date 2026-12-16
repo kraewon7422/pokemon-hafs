@@ -15,7 +15,7 @@ const TSTATUS = { pending: ['대기', 'warn'], redeemed: ['사용', 'ok'], expir
 const SETTING_HELP = {
   festival_open: '게임 동작 ON/OFF (비상 스위치)',
   email_domains: '학교 구글 계정의 도메인 (예: ["hafs.hs.kr"]). 로그인은 아무 구글 계정이나 되지만, 이 도메인 계정이면 메일 속 고유번호를 알아봐서 학생이 직접 비밀번호를 초기화할 수 있어요. 축제 뒤 개인정보 삭제 때도 써요',
-  battle_daily_max: '배틀: 하루에 보상(진화의 돌 기회)을 받는 승리 수. 999 = 제한 없음 (기본 999). 배틀 자체는 언제나 제한 없음', battle_turn_sec: '실시간 대전: 한 턴 제한 시간(초). 지나면 AI가 대신 골라요 (기본 30)',
+  battle_daily_max: '배틀: 하루에 보상(이상한사탕 기회)을 받는 승리 수. 999 = 제한 없음 (기본 999). 배틀 자체는 언제나 제한 없음', battle_turn_sec: '실시간 대전: 한 턴 제한 시간(초). 지나면 AI가 대신 골라요 (기본 30)',
   battle_invite_sec: '실시간 대전 신청: 이 시간(초) 안에 수락해야 시작 (기본 60)',
   email_regex: '학교 구글 메일에서 고유번호를 찾는 규칙 (email_domains 와 함께 씀)',
   admin_emails: '운영자 이메일 목록 (그 구글 계정으로 첫 로그인할 때 운영자가 됨)',
@@ -29,8 +29,8 @@ const SETTING_HELP = {
   bag_max: '가방에 들어가는 티켓 최대 수',
   ticket_ttl_hours: '안 쓴 티켓이 만료되는 시간(시간)',
   token_grace_minutes: '토큰 교체 후 옛 토큰이 유효한 시간(분)',
-  catch_stone_daily_cap: '하루에 선생님 포켓몬을 잡아 받을 수 있는 진화의 돌 최대 수 (기본 30)',
-  roulette_enabled: '진화의 돌 룰렛 ON/OFF (true/false)',
+  catch_stone_daily_cap: '하루에 선생님 포켓몬을 잡아 이상한사탕을 받는 최대 횟수 (기본 30)',
+  roulette_enabled: '룰렛 ON/OFF (지금은 꺼 둠 · 진화의 돌이 없어서 켜지 마세요)',
   code_self_signup: '구글 없이 고유번호 + 비밀번호로 새 계정을 만들 수 있게 할지 ON/OFF',
   reset_requests_per_10min: '비밀번호 초기화 요청을 10분 동안 전체에서 최대 몇 개 받을지 (장난 방지, 기본 30)',
   raid_slots: '시간대 전설 레이드 시간표 ([레이드] 탭에서 표로 고쳐요)',
@@ -44,7 +44,7 @@ const SETTING_HELP = {
   dev_login: '개발용 테스트 로그인(아무 이메일, 비밀번호 1234abcd!) — 실전 서버에서는 반드시 false',
   roulette_every_min: '룰렛을 한 번 돌린 뒤 다음까지 기다리는 시간(분, 기본 5)',
   roulette_daily_max: '한 사람이 하루에 돌릴 수 있는 룰렛 횟수 (기본 12)',
-  roulette_odds: '룰렛 칸 [진화의 돌 수, 가중치] 목록. 기본 [[0,72],[1,24],[3,4]] = 꽝 72% · 1개 24% · 3개 4%',
+  roulette_odds: '(꺼 둔 룰렛) 칸 [보상 수, 가중치] 목록. 기본 [[0,72],[1,24],[3,4]] = 꽝 72% · 1개 24% · 3개 4%',
   rotating_window_sec: '대형 화면 QR이 바뀌는 간격(초)',
   rotating_accept_sec: '대형 화면 QR을 찍은 뒤 인정되는 시간(초). 짧을수록 사진 공유가 어려워요',
   self_redeem: '셀프 지급 모드 ([축제 운영] 탭의 스위치)',
@@ -70,7 +70,7 @@ const SETTING_HELP = {
   // ui8: 고급 설정 표의 모든 키에 한 줄 설명 (단위 · 보통 값)
   notice: '앱 홈 맨 위 공지 한 줄 (글자, 없으면 null) — [축제 운영] 탭에서 고쳐요',
   prize_note: '상품 안내 글 (글자, 없으면 null) — [축제 운영] 탭에서 고쳐요',
-  dup_bonus_every: '중복 보너스: 같은 계열을 N번째 잡을 때마다 진화의 돌 +1 (기본 3, 0 = 끔)',
+  dup_bonus_every: '중복 보너스: 같은 계열을 N번째 잡을 때마다 이상한사탕 (기본 3, 0 = 끔)',
   minigame_unlock: '미니게임이 열리는 포켓몬 수 (마리, 기본 10)',
   minigame_off: '꺼 둔 미니게임 id 목록 (예: ["surf"], 빈 목록 [] = 모두 켜짐)',
   box_max: '포켓몬 박스에 넣을 수 있는 최대 마리 수 (기본·최대 900). 꽉 차면 더 못 잡아요',
@@ -87,8 +87,8 @@ const SETTING_HELP = {
   wild_shiny_chance: '새로 잡는 포켓몬이 반짝일 확률 (0~1, 기본 0.001953125 = 1/512)',
   shiny_charm_mult: '빛나는 부적: 반짝이 확률 배수 (배, 기본 3)',
   ditto_disguise_chance: '야생 포켓몬이 사실 메타몽일 확률 (0~1, 기본 0.005 = 0.5%)',
-  catch_stone_chance: '선생님 포켓몬을 잡을 때 진화의 돌을 받을 확률 (0~1, 기본 0.25 = 25%)',
-  battle_stone_chance: '친구 배틀 승리 때 진화의 돌을 받을 확률 (0~1, 기본 0.5 = 50%)',
+  catch_stone_chance: '선생님 포켓몬을 잡을 때 이상한사탕을 받을 확률 (0~1, 기본 0.25 = 25%)',
+  battle_stone_chance: '친구 배틀 승리 때 이상한사탕을 받을 확률 (0~1, 기본 0.5 = 50%)',
   steps_per_min_max: '걸음 세기: 1분에 인정하는 최대 걸음 (흔들기 방지, 기본 200)',
   steps_day_max: '걸음 세기: 하루에 인정하는 최대 걸음 (기본 30000)',
   egg_steps: '알 부화에 필요한 걸음 {green 초록, yellow 노랑, purple 보라} (기본 1000 · 2500 · 5000)',
@@ -138,7 +138,7 @@ const SUBTABS = {
 const GUIDES = {
   dash: ['지금 축제가 잘 돌아가는지 한눈에 봐요 (10초마다 저절로 새로 고침).',
     '빨간 칸·빨간 안내가 보이면 먼저 처리하세요: 게임 정지, 포켓몬 미설정 QR, 앱 오류 등.',
-    '학교 수호 전설 (아르세우스 · 기라티나) 레이드를 TV에 바로 띄울 수 있어요.'],
+    '레이드가 켜져 있을 때만: 학교 수호 전설 (아르세우스 · 기라티나) 레이드를 TV에 바로 띄울 수 있어요.'],
   ops: ['축제 당일에 자주 만지는 스위치가 모두 여기 있어요.',
     '비상 스위치(게임 정지), 셀프 지급(부스가 너무 밀릴 때), 공지, 축제 끝나는 시각, 상품 안내.',
     '레이드 보상 방식과 부스 포켓몬이 도망갈 확률도 여기서 바로 바꿀 수 있어요.'],
@@ -153,7 +153,7 @@ const GUIDES = {
     '[레이드 열기]로 아무 포켓몬이나 지금 바로 열 수 있어요 (TV 화면 또는 인쇄 QR).',
     '[시간대 전설]은 정해 둔 시간에 TV 화면이 저절로 여는 레이드예요. TV 화면이 켜져 있어야 해요.',
     '이긴 학생이 받는 보상(특별 티켓 또는 앱에서 잡기)도 여기서 정해요.'],
-  people: ['학생을 찾아서 진화의 돌·포켓몬·물건·알·반·역할을 고쳐요.',
+  people: ['학생을 찾아서 이상한사탕·포켓몬·물건·알·반·역할을 고쳐요.',
     '비밀번호를 잊은 학생의 초기화 요청을 허용하거나, 학생 문의에 답해요.',
     '급할 때는 임시 비밀번호 쪽지를 인쇄해서 줄 수도 있어요.',
     '최종 랭킹(상품용 실명) CSV도 [학생 찾기·고치기]에 있어요.'],
@@ -481,6 +481,10 @@ async function showApp() {
     nav,
     h('main#main', h('p.loading', '불러오는 중…')));
   try { await loadCatalog(); } catch (e) { fail(e); }
+  // 0065: 레이드가 꺼져 있으면 (settings.raid_enabled = false) 레이드 탭 · 현황판 레이드 버튼을 회색으로 잠금
+  try { S.raidOff = (await loadSettings()).raid_enabled?.value === false; } catch { S.raidOff = false; }
+  const rb = $('nav.tabs button[data-tab="raid"]');
+  if (rb && S.raidOff) { rb.disabled = true; rb.classList.add('off'); rb.title = '레이드는 꺼져 있어요'; rb.textContent = '레이드 (꺼짐)'; }
   goHash();
   rpc('admin_stats').then((s) => { S.stats = s; setBanner(s.festival_open, s.self_redeem); }, () => {});
 }
@@ -538,6 +542,7 @@ async function tabSub() {
 async function go(tab, sub) {
   if (TAB_ALIAS[tab]) [tab, sub] = [TAB_ALIAS[tab][0], sub || TAB_ALIAS[tab][1]];
   if (!RENDER[tab]) tab = 'dash';
+  if (tab === 'raid' && S.raidOff) { toast('레이드는 지금 꺼져 있어요.'); tab = 'dash'; }
   S.tab = tab;
   if (sub) S.sub[tab] = sub;
   const id = ++S.renderId;
@@ -569,6 +574,10 @@ async function tabDash() {
 // 전설 출현: rotating QRs appear on the TV (screen.html) only while switched on here
 // 현황판: 학교 수호 전설 (아르세우스 · 기라티나) TV 레이드 바로 시작 (0013). 시간대 전설(아침·점심·저녁)은 TV 화면이 알아서 열어요.
 function legendCard() {
+  if (S.raidOff) {
+    return h('div.box.stack.off-box', h('h2', '⚡ 전설 레이드 (꺼짐)'),
+      h('p.small-txt', '레이드는 지금 꺼져 있어요. 레이드 전설은 장소 QR에서 아주 가끔 나와요. 다시 켜려면 서버 설정 raid_enabled 를 true 로 (개발 담당에게 말해 주세요).'));
+  }
   const quick = (sp, label) => {
     const btn = h('button.btn.go', `${label} 레이드 시작`);
     btn.onclick = () => busy(btn, async () => {
@@ -697,10 +706,10 @@ function dashBody() {
         `연습 ${g.battles.cpu} · 친구팀 ${g.battles.team} · 실시간 ${g.battles.pvp} · 2대2 ${g.battles.double}`),
       tile('배틀한 학생', g.battles.players),
       tile('지금 실시간 대전', g.pvp_live),
-      tile('배틀 승리 보상', g.battle_wins, '진화의 돌 1개씩'),
+      tile('배틀 승리 보상', g.battle_wins, '이상한사탕 기회'),
       tile('레이드', g.raids.active, `진행 중 · 오늘 승리 ${g.raids.won} · 실패 ${g.raids.failed}`, g.raids.active ? 'good' : ''),
       tile('레이드 참가', g.raids.players, '오늘 참가한 학생'),
-      tile('나간 진화의 돌', (g.tickets.catch || 0) + (g.tickets.roulette || 0) + (g.tickets.battle || 0),
+      tile('이상한사탕 보상 (번)', (g.tickets.catch || 0) + (g.tickets.roulette || 0) + (g.tickets.battle || 0),
         `잡기 ${g.tickets.catch || 0} · 룰렛 ${g.tickets.roulette} · 배틀 ${g.tickets.battle}`),
       tile('오늘 진화', g.evolve.success, `${g.evolve.tries}번 시도`)));
 
@@ -1264,7 +1273,7 @@ async function formPanel(l, f, redraw) {
     const move = h('button.btn', { type: 'button', onclick: () => moveTeacher(l, redraw).catch(fail) }, '다른 포켓몬으로 옮기기');
     out.push(h('div.box.stack',
       h('div.row', h('h2', `선생님 폼 · ${l.teacher}`), h('span', { style: { flex: 1 } }), l.active ? chip('켜짐', 'ok') : chip('꺼짐', 'off')),
-      h('p.small-txt.muted', '이 폼은 장소 QR 로만 나와요 (야생 · 사파리 · 알에는 안 나옴). 잡으면 학교 도감 칸이 채워지고, 가끔 진화의 돌 · 물건이 같이 나와요.'),
+      h('p.small-txt.muted', '이 폼은 장소 QR 로만 나와요 (야생 · 사파리 · 알에는 안 나옴). 잡으면 학교 도감 칸이 채워지고, 가끔 이상한사탕 · 물건이 같이 나와요. 진화하지 않고, 진화형이 QR에서 드물게 직접 나와요 (80 · 16 · 4%).'),
       !l.active ? h('p.notice', '꺼진 폼이에요: QR 에서 안 나오고 학교 도감 칸에서도 빠졌어요. 학생이 이미 잡은 포켓몬은 그대로 있어요.') : null,
       h('datalist#subjects-t', SUBJECTS.filter((x) => x !== '전설').map((x) => h('option', { value: x }))),
       h('div.fields', field('선생님', tname), field('과목', tsub), h('div.fld', h('span', ' '), save)), preview,
@@ -1518,7 +1527,7 @@ async function tabStu() {
       results.replaceChildren(h('div.box',
         h('div.row', h('h2', { style: { flex: 1 } }, `검색 결과 (${rows.length}${rows.length === 50 ? '+' : ''}명)`), rows.length ? delBtn : null),
         rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl',
-          h('thead', h('tr', h('th.chk', all), h('th', '학번'), h('th', '이름'), h('th', '역할'), h('th.num', '점수'), h('th.num', '진화의 돌'), h('th', '접속'))),
+          h('thead', h('tr', h('th.chk', all), h('th', '학번'), h('th', '이름'), h('th', '역할'), h('th.num', '점수'), h('th', '접속'))),
           h('tbody', rows.map((p) => {
             const chk = p.role === 'student'
               ? h('input', { type: 'checkbox', 'data-sid': p.student_id, checked: S.stuChecked.has(p.student_id), 'aria-label': `${p.student_id} 체크`,
@@ -1527,7 +1536,7 @@ async function tabStu() {
             const tr = h('tr.click', { tabindex: 0, onclick: () => open(p.student_id), onkeydown: (e) => { if (e.key === 'Enter') open(p.student_id); } },
               h('td.chk', { onclick: (e) => e.stopPropagation() }, chk),
               h('td.mono', p.student_id), h('td', p.name || '–'), h('td', isGuest(p.student_id) ? '손님·선생님' : ROLE[p.role] || p.role),
-              h('td.num', p.score), h('td.num', p.evo_tickets), h('td', p.last_seen ? timeAgo(p.last_seen) : '–'));
+              h('td.num', p.score), h('td', p.last_seen ? timeAgo(p.last_seen) : '–'));
             if (p.student_id === S.stuSel) tr.classList.add('sel');
             return tr;
           })))) : h('p.muted', '찾는 학생이 없어요.')));
@@ -1561,8 +1570,8 @@ async function deleteStudents(ids, after) {
   if (!n) { toast(allMode ? '지울 학생 기록이 없어요.' : '먼저 지울 학생을 체크하세요.'); return; }
   const step1 = await confirmBox(allMode ? '학생 기록 전체 삭제 (1/2)' : `체크한 학생 기록 삭제 (1/2)`, [
     h('p.warn-txt', allMode
-      ? `학생 계정 ${n}명의 기록을 전부 지워요. 도감·티켓·진화의 돌·점수·배틀 기록이 모두 사라지고 되돌릴 수 없어요.`
-      : `${n}명의 기록을 지워요. 도감·티켓·진화의 돌·점수·배틀 기록이 모두 사라지고 되돌릴 수 없어요.`),
+      ? `학생 계정 ${n}명의 기록을 전부 지워요. 도감·티켓·물건·점수·배틀 기록이 모두 사라지고 되돌릴 수 없어요.`
+      : `${n}명의 기록을 지워요. 도감·티켓·물건·점수·배틀 기록이 모두 사라지고 되돌릴 수 없어요.`),
     allMode ? '축제 전에 테스트로 만든 데이터를 정리할 때만 쓰세요. 축제 중에는 절대 누르지 마세요!' : h('p.small-txt.mono', ids.slice(0, 30).join(', ') + (ids.length > 30 ? ` 외 ${ids.length - 30}명` : '')),
     '고유번호로 만든 계정은 로그인도 같이 지워져서, 같은 번호로 처음부터 다시 가입할 수 있어요.',
   ], { ok: '다음', danger: true });
@@ -1593,11 +1602,11 @@ async function studentDetail(sid, reload) {
     try { await rpc(fn, args); toast(okMsg); await reload(); } catch (e) { fail(e); }
   };
 
-  const delta = h('input.inp.w-num', { type: 'number', min: 1, step: 1, value: 1, 'aria-label': '진화의 돌 개수' });
+  const delta = h('input.inp.w-num', { type: 'number', min: 1, step: 1, value: 1, 'aria-label': '이상한사탕 보상 횟수' });
   const adj = (sign) => () => {
     const n = Math.floor(Number(delta.value));
     if (!(n >= 1)) { toast('1 이상의 숫자를 넣으세요.'); return; }
-    act('admin_adjust_tickets', { p_student_id: sid, p_delta: sign * n }, `진화의 돌 ${sign > 0 ? '+' : '-'}${n}`);
+    act('admin_adjust_tickets', { p_student_id: sid, p_delta: sign * n }, `이상한사탕 보상 ${n}번`);   // 0065: 서버가 돌 대신 사탕 (×stone_candy_mult)
   };
   const roleSel = h('select.inp', { style: { width: 'auto' } }, Object.entries(ROLE).map(([k, v]) => h('option', { value: k, selected: p.role === k }, v)));
   const setRole = async () => {
@@ -1616,7 +1625,7 @@ async function studentDetail(sid, reload) {
   };
   const unlink = async () => {
     const ok = await confirmBox('기록까지 삭제', [
-      h('p.warn-txt', `${sid} 계정을 지워요. 이 학번의 도감·티켓·진화의 돌·점수가 모두 사라지고 되돌릴 수 없어요.`),
+      h('p.warn-txt', `${sid} 계정을 지워요. 이 학번의 도감·티켓·물건·점수가 모두 사라지고 되돌릴 수 없어요.`),
       '폰을 잃어버린 경우에는 이걸 쓰지 말고, 새 폰에서 고유번호 + 비밀번호로 로그인하게 하세요.',
       '다른 사람이 이 학번을 잘못 가져갔을 때만 쓰세요. 삭제 후 진짜 학생이 다시 로그인하면 처음부터 시작해요.',
     ], { ok: '기록까지 삭제', danger: true, typeToConfirm: sid });
@@ -1640,13 +1649,12 @@ async function studentDetail(sid, reload) {
       h('dt', '기수'), h('dd', p.gen ? `${p.gen}기` : '–'),
       h('dt', '역할'), h('dd', ROLE[p.role] || p.role),
       h('dt', '점수'), h('dd', `${p.score}점 · 도감 ${p.dex_count}`),
-      h('dt', '진화의 돌'), h('dd', h('b', p.evo_tickets)),
       h('dt', '랭킹 포함'), h('dd', p.in_ranking === false ? chip('랭킹 제외', 'off') : chip('랭킹 포함', 'ok')),
       h('dt', '랭킹 공개'), h('dd', p.show_on_board ? '공개' : '익명'),
       h('dt', '별명'), h('dd', p.nickname ? h('b', p.nickname) : h('span.muted', '없음')),
       h('dt', '마지막 접속'), h('dd', p.last_seen ? `${fmtTime(p.last_seen)} (${timeAgo(p.last_seen)})` : '–'),
       h('dt', '가입'), h('dd', fmtTime(p.created_at))),
-    h('div.row', h('b', '진화의 돌'), delta, h('button.btn.small', { onclick: adj(-1) }, '빼기 −'), h('button.btn.small.go', { onclick: adj(1) }, '더하기 +')),
+    h('div.row', h('b', '이상한사탕 주기'), delta, h('span.small-txt.muted', '번 × 3개'), h('button.btn.small.go', { onclick: adj(1) }, '주기 +')),
     h('div.row', h('b', '역할'), roleSel, h('button.btn.small', { onclick: setRole }, '변경')),
     h('div.row', h('b', '랭킹'), h('button.btn.small', { onclick: toggleRanking }, p.in_ranking === false ? '랭킹에 넣기' : '랭킹에서 빼기'),
       h('span.small-txt.muted', '선생님·손님(g:) 계정은 처음부터 빠져 있어요.')),
@@ -1662,7 +1670,7 @@ async function studentDetail(sid, reload) {
     if (!/^[^\s@]+@[^\s@]+$/.test(em)) { toast('이메일을 정확히 넣어 주세요.'); email.classList.add('bad'); return; }
     email.classList.remove('bad');
     const ok = await confirmBox('다른 로그인으로 옮기기', [
-      `${sid}의 도감·티켓·진화의 돌·점수를 모두 ${em} 로그인으로 옮겨요.`,
+      `${sid}의 도감·티켓·물건·점수를 모두 ${em} 로그인으로 옮겨요.`,
       '옮긴 뒤에는 예전 로그인(잃어버린 폰 등)으로는 이 기록을 볼 수 없어요.',
       '학생은 새 로그인으로 앱을 다시 열면 기록이 그대로 보여요.',
     ], { ok: '옮기기' });
@@ -1829,7 +1837,7 @@ async function studentDetail(sid, reload) {
   return [info, grantBox, growBox, eggBox, tBox, cBox, eBox, relinkBox, dangerBox];
 }
 
-const EVENT_KIND = { quiz: '퀴즈', catch_stone: '진화의 돌 (잡기)', evolve: '진화', redeem: '부스 지급', admin: '운영자', release: '놓아주기' };
+const EVENT_KIND = { quiz: '퀴즈', catch_stone: '이상한사탕 (잡기)', evolve: '진화', redeem: '부스 지급', admin: '운영자', release: '놓아주기' };
 function eventText(e) {
   const d = e.data || {};
   if (e.kind === 'quiz') return d.correct ? '정답' : '오답';
@@ -2735,13 +2743,12 @@ const GROUPS = {
     ],
   },
   tickets: {
-    tab: '성장·보상', title: '진화의 돌 · 룰렛',
+    tab: '성장·보상', title: '이상한사탕 보상',
+    intro: '진화의 돌은 없어졌어요. 돌을 주던 곳은 이상한사탕을 줘요 (돌 1개 = 사탕 stone_candy_mult 개, 기본 3). 진화는 레벨만 (1차 Lv.15 · 2차 Lv.30). 룰렛은 꺼져 있어요.',
     fields: [
-      P('roulette_enabled', '진화의 돌 룰렛', 'bool'),
-      P('roulette_every_min', '룰렛: 다음 판까지 기다리는 시간', 'int', { unit: '분', min: 1, max: 240 }),
-      P('roulette_daily_max', '룰렛: 하루에 돌리는 횟수', 'int', { unit: '번', min: 0, max: 100 }),
-      P('catch_stone_chance', '선생님 포켓몬 잡을 때 진화의 돌', 'pct'),
-      P('catch_stone_daily_cap', '잡아서 받는 진화의 돌 (하루 최대)', 'int', { unit: '개', min: 0, max: 500 }),
+      P('stone_candy_mult', '보상 한 번에 주는 이상한사탕', 'int', { unit: '개', min: 1, max: 20 }),
+      P('catch_stone_chance', '선생님 포켓몬 잡을 때 이상한사탕', 'pct'),
+      P('catch_stone_daily_cap', '잡아서 받는 이상한사탕 보상 (하루 최대 횟수)', 'int', { unit: '번', min: 0, max: 500 }),
       P('battle_daily_max', '배틀 승리 보상 (하루 최대)', 'int', { unit: '번', min: 0, max: 999, help: '999 = 제한 없음. 같은 친구에게는 하루 한 번만 보상.' }),
     ],
   },
@@ -3135,12 +3142,12 @@ function dupBonusCard(r) {
   save.onclick = () => {
     const n = Number(inp.value);
     if (!(Number.isInteger(n) && n >= 0)) { toast('0 이상의 정수를 넣으세요 (0 = 끔).'); inp.classList.add('bad'); return; }
-    busy(save, async () => { await saveSetting(r.key, n); toast(n ? `같은 쌤 ${n}번째마다 진화의 돌 +1` : '중복 보너스를 껐어요.'); rerender(); });
+    busy(save, async () => { await saveSetting(r.key, n); toast(n ? `같은 쌤 ${n}번째마다 이상한사탕` : '중복 보너스를 껐어요.'); rerender(); });
   };
   return h('div.box.stack',
     h('h2', '중복 보너스 (dup_bonus_every)'),
-    h('p.small-txt', '같은 쌤 포켓몬을 N번째로 또 잡을 때마다 진화의 돌 +1. 0 = 끔.'),
-    h('div.row', '같은 쌤', inp, '번째 중복마다 진화의 돌 +1', h('span', { style: { flex: 1 } }), save),
+    h('p.small-txt', '같은 쌤 포켓몬을 N번째로 또 잡을 때마다 이상한사탕. 0 = 끔.'),
+    h('div.row', '같은 쌤', inp, '번째 중복마다 이상한사탕', h('span', { style: { flex: 1 } }), save),
     h('div.row', resetBtn(r.key, r.value)), changedTxt(r));
 }
 
@@ -3348,8 +3355,8 @@ function branchCard() {
   const body = h('div.br-tree', h('p.small-txt.muted', '불러오는 중…'));
   const save = h('button.btn.go', { disabled: true }, '저장');
   let rows = [];   // { f, b, inp, pct }
-  const howText = (b) => (b.how === 'item' ? '진화의 돌' : `Lv.${b.lv}`);
-  const famCond = (f) => (f.from.item_only ? [h('small.muted', '진화의 돌로만')] : [h('small.muted', `Lv.${f.from.min_lv}에 진화`), h('small.muted', '그 전엔 진화의 돌')]);
+  const howText = (b) => `Lv.${b.lv}`;
+  const famCond = (f) => [h('small.muted', `Lv.${f.from.min_lv}에 진화`)];   // 0065: 레벨만
   const okW = (v) => v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100;
   const dirty = () => { save.disabled = !rows.some((x) => okW(x.inp.value) && Number(x.inp.value) !== Number(x.b.weight)); };
   const recalc = (f) => {
@@ -3396,7 +3403,7 @@ function branchCard() {
   load();
   return h('div.box.stack.setgroup.br-card', h('h2', '진화 갈래'),
     h('p.small-txt', '숫자가 클수록 그 진화형이 잘 나와요. 0 = 안 나옴. 모두 같으면 같은 확률'),
-    h('p.small-txt.muted', '진화 레벨이 되면 (가장 낮은 레벨 조건) 진화의 돌 없이, 그 전에는 진화의 돌로 진화해요. 어느 쪽이든 모든 갈래 중에서 이 숫자대로 뽑아요. 선생님 폼도 같은 숫자를 써요.'),
+    h('p.small-txt.muted', '진화 레벨이 되면 (가장 낮은 레벨 조건) 모든 갈래 중에서 이 숫자대로 뽑아요. 선생님 폼은 진화하지 않아요.'),
     body, h('div.row.end', save));
 }
 
@@ -3479,7 +3486,6 @@ function giftCard(items) {
     const hit = (label) => !q || label.replace(/\s+/g, '').toLowerCase().includes(q);
     const prev = item.value;
     const opts = [];
-    if (hit('진화의 돌')) opts.push(h('option', { value: 'evo_stone' }, '진화의 돌'));
     for (const [label, list] of groups) {
       const l = list.filter((it) => hit(itemLabel(it)) || hit(it.key));
       if (l.length) opts.push(h('optgroup', { label: `${label} (${l.length})` }, l.map((it) => h('option', { value: it.key }, itemLabel(it)))));

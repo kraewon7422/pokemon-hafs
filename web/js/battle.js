@@ -4,7 +4,7 @@ import { drawQR } from './qrfmt.js';
 import { spriteCanvas, paintNow, monSprite } from './sprites.js';
 import { sfx, unlockAudio, bgmPush } from './sfx.js';
 import { h, $, josa, toast, typeText, sleep, reducedMotion, pix, fold } from './ui.js';
-import { S, abilityOf, isWithdrawn, monById, mons, monSp, speciesOf, vibrate } from './state.js';
+import { S, abilityOf, candyPer, isWithdrawn, monById, mons, monSp, speciesOf, vibrate } from './state.js';
 import { closeOverlay, eggTap, openScanner, overlay, renderTab, say, sheet, sync } from './app.js';
 import { typeChips, typeMult, TYPES } from './dex.js';
 import { curSpecies } from './raid.js';
@@ -78,7 +78,7 @@ export const BT_WHY = {
   practice: '연습 배틀이라 보상은 없어요.',
   same_opp: '같은 친구에게는 하루 한 번만 보상이 있어요.',
   daily_max: '오늘 받을 수 있는 배틀 보상은 다 받았어요.',
-  luck: '이번엔 진화의 돌이 없었어요. (이기면 가끔 받아요)',
+  luck: '이번엔 이상한사탕이 없었어요. (이기면 가끔 받아요)',
 };
 
 // 내 배틀 팀 = 저장한 팀 (아직 박스에 있는 것만, 순서대로, 1~6마리). 저장한 적이 없으면 가장 높은 단계·레벨 3마리 (서버 _team_mons 와 같음)
@@ -185,7 +185,7 @@ export function viewBattle() {
   return [
     h('div.box.stack',
       h('div.banner', h('b', pix('spark'), ' 배틀'), today ? h('span.chip', today.max >= 999 ? `오늘 이긴 배틀 ${today.wins}` : `오늘 보상 ${today.wins}/${today.max}`) : null),
-      h('p.lead', '친구를 이기면 ', h('b.hl', '진화의 돌 1개!'), h('small', ' (하루 3번)')),
+      h('p.lead', '친구를 이기면 가끔 ', h('b.hl', `이상한사탕 ${candyPer()}개!`), h('small', ' (하루 3번)')),
       act && h('button.btn.big.gold', { onclick: () => resumeBattle(act.id) }, pix('spark'),
         act.status === 'invite' ? '보낸 배틀 신청 보기' : pvp ? '하던 실시간 배틀 이어 하기' : '하던 배틀 이어 하기'),
       pvp && h('small.warn-txt', '실시간 배틀이 끝나기 전에는 다른 배틀을 시작할 수 없어요. (그만두려면 배틀 화면에서 기권)'),
@@ -204,7 +204,7 @@ export function viewBattle() {
       h('button.btn.big.primary', { disabled: !team.length || short || !!pvp, onclick: () => startBattle('cpu', null, S.btFmt) }, pix('spark'), h('span.btn-label', `연습 배틀 · ${FMT[S.btFmt].label}`), h('small.btn-sub', '보상 없음')),
       h('button.btn.big', { disabled: !team.length || !!pvp, onclick: openScanner }, pix('camera'), '친구 배틀 QR 찍기'),
       h('button.btn.big', { onclick: showBattleQr }, '내 배틀 QR 보여주기'),
-      fold('친구 배틀은 어떻게 해요?', h('p', '친구가 내 QR을 찍으면 실시간 배틀을 신청하거나, 내 팀을 AI가 조종하는 배틀을 할 수 있어요. 1 대 1인지 2 대 2인지는 QR을 보여주는 사람이 정해요. 친구와는 두 팀 중 적은 마릿수만큼 각자 팀 앞에서부터 나가요. 진화의 돌은 하루 3번까지, 같은 친구는 하루 1번만 받아요.'))),
+      fold('친구 배틀은 어떻게 해요?', h('p', '친구가 내 QR을 찍으면 실시간 배틀을 신청하거나, 내 팀을 AI가 조종하는 배틀을 할 수 있어요. 1 대 1인지 2 대 2인지는 QR을 보여주는 사람이 정해요. 친구와는 두 팀 중 적은 마릿수만큼 각자 팀 앞에서부터 나가요. 이상한사탕 보상은 하루 3번까지, 같은 친구는 하루 1번만 받아요.'))),
     (S.btRecent || []).length > 0 && h('div.box.stack',
       h('b', '최근 배틀한 친구'),
       h('small.muted', 'QR 없이 바로 다시 붙을 수 있어요. 형식은 친구가 정해 둔 대로예요.'),
@@ -347,7 +347,7 @@ export async function friendBattleSheet(code) {
     why && h('small.warn-txt', why),
     h('button.btn.big.primary', { disabled: !!why, onclick: () => startBattle('pvp', code) }, '실시간 배틀 신청 (친구가 수락하면 시작)'),
     h('button.btn.big', { disabled: !!why, onclick: () => startBattle('team', code) }, '친구 팀과 AI 배틀 (바로 시작)'),
-    h('small.muted', '이기면 진화의 돌 1개 (하루 3번 · 같은 친구는 하루 1번)'),
+    h('small.muted', `이기면 가끔 이상한사탕 ${candyPer()}개 (하루 3번 · 같은 친구는 하루 1번)`),
     h('button.btn.big.trade-go', { onclick: () => openTradeByCode(code) }, '포켓몬 교환하기 (1마리씩)'),
     h('button.btn', { onclick: () => closeOverlay() }, '닫기')));
   S.btPeekFmt = pk.format;
@@ -698,7 +698,7 @@ export function openBattle(b0, opts = {}) {
     } else if (b.winner == null) await say2('무승부!');
     else if (won) {
       await say2(`${josa(foeName(), '과', '와')}의 승부에서 이겼다!`);
-      if (rw.ticket) await say2(`★ 진화의 돌 1개를 받았다! (오늘 ${rw.today}/${S.btToday?.max || 3})`);
+      if (rw.ticket) await say2(`★ 이상한사탕 ${candyPer()}개를 받았다! (오늘 ${rw.today}/${S.btToday?.max || 3})`);
       else if (BT_WHY[rw.why]) await say2(BT_WHY[rw.why]);
     } else if ((side(me())?.mons || []).some((m) => m.hp > 0)) {
       await say2(b.mode === 'pvp' ? '기권했다… (진 것으로 판정)' : '무사히 도망쳤다! (진 것으로 판정)');
