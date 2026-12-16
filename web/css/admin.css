@@ -79,6 +79,9 @@ nav.tabs { display: flex; gap: 4px; padding: 0 20px; overflow-x: auto; backgroun
 nav.tabs button { flex: none; border: 0; border-bottom: 3px solid transparent; background: none; padding: 12px 14px; min-height: 46px; cursor: pointer; font-weight: 600; color: var(--sub); }
 nav.tabs button:hover { color: var(--text); }
 nav.tabs button[aria-selected='true'] { color: var(--brand); border-bottom-color: var(--brand); }
+/* 0065: 꺼진 기능의 탭 (레이드) — 회색, 못 누름 */
+nav.tabs button.off, nav.tabs button:disabled { color: #b8bcc8; cursor: not-allowed; text-decoration: line-through; }
+.box.off-box { background: #f1f2f5; color: #7a8090; }
 
 main#main { padding: 20px; max-width: 1400px; margin: 0 auto; }
 main#main > * + * { margin-top: 16px; }

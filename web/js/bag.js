@@ -49,7 +49,7 @@ async function learnset() {
 }
 
 // 가방 상태 + 새로 주운 물건 알림 (item_log 의 마지막 번호를 기억)
-const WHY = { place: '장소 QR', quiz: '퀴즈 정답', catch: '포켓몬 잡기', battle: '배틀 승리', raid: '레이드', admin: '운영진 선물' };
+const WHY = { place: '장소 QR', quiz: '퀴즈 정답', catch: '포켓몬 잡기', battle: '배틀 승리', raid: '레이드', admin: '운영진 선물', stone: '보상' };
 let loading = null;
 export async function loadBag({ notify = true } = {}) {
   loading ||= (async () => {
@@ -112,7 +112,6 @@ function pocketList(cur, sel, pick, redraw) {
     return [h('div.stack',
       charm ? h('div.bag-item.charm-row', h('span.key-ico', { html: CHARM_SVG }),
         h('span', h('b', '빛나는 부적'), h('br'), h('small', '도감을 모두 채운 증거. 반짝이는 포켓몬을 더 잘 만나요'))) : null,
-      h('div.bag-item', h('span.key-ico', itemIcon('evo', 32)), h('span', h('b', '진화의 돌'), h('br'), h('small', '진화 레벨 전에 진화시킬 때 써요')), h('b.qty', `×${p.evo_tickets ?? 0}`)),
       h('div.bag-item', h('span.key-ico', pix('ticket', 'l')), h('span', h('b', '부스 티켓'), h('br'), h('small', '부스에서 포켓몬으로 바꿔요')), h('b.qty', `×${(S.snap?.tickets || []).filter((t) => t.status === 'pending').length}`)),
       h('button.btn.big.primary', { onclick: () => { closeOverlay(); openBag(); } }, '티켓 QR 보여주기 (부스용)'))];
   }

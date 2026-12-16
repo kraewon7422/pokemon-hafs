@@ -5,7 +5,7 @@ import { h, pix, sleep, reducedMotion } from './ui.js';
 import { S, app, formKind, isWithdrawn, lineOf } from './state.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { portraitURL, spriteCanvas } from './sprites.js';
-import { go } from './app.js';
+import { raidOn, go } from './app.js';
 
 const KEY = 'tut2';
 export const tutorialSeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return true; } };
@@ -245,9 +245,11 @@ class Tour {
     if (!await this.spot('nav.tabs button[data-tab="map"]', ['QR이 어디 있는지 ', h('b', '지도'), '에 힌트가 있어요'], nn(7))) return this.end();
     S.mapMode = 'qr'; go('map', { push: false });
     // 8. 레이드 · 배틀
-    if (!await this.spot('nav.tabs button[data-tab="raid"]', ['대형 화면에 보스가 뜨면 ', h('b', '레이드'), '! 다 같이 마구 탭'], nn(8))) return this.end();
-    go('raid', { push: false });
-    if (!await this.spot('nav.tabs button[data-tab="battle"]', ['친구와 ', h('b', '배틀'), '해서 이기면 진화의 돌!'], nn(8))) return this.end();
+    if (raidOn()) {   // 0065: 레이드가 꺼져 있으면 건너뜀
+      if (!await this.spot('nav.tabs button[data-tab="raid"]', ['대형 화면에 보스가 뜨면 ', h('b', '레이드'), '! 다 같이 마구 탭'], nn(8))) return this.end();
+      go('raid', { push: false });
+    }
+    if (!await this.spot('nav.tabs button[data-tab="battle"]', ['친구와 ', h('b', '배틀'), '! 이기면 가끔 ', h('b', '이상한사탕')], nn(8))) return this.end();
     go('battle', { push: false });
     // 9. 설정
     if (!await this.spot('header button[aria-label="설정"]', ['이 안내는 ', h('b', '설정'), '에서 다시 볼 수 있어요'], nn(9))) return this.end();

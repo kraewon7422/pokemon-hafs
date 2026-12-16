@@ -952,7 +952,9 @@ function build() {
         const items = [
           ...spaces,
           ...ZONE_HINTS.map((z) => ({ kind: 'zone', z, name: z.name, sub: '', mark: '', icon: z.zone === 'ultra' ? wormIcon : null })),
-          { kind: 'dragon', name: dragonOn ? '용의 굴' : '호수의 소문', sub: dragonOn ? '' : `다녀온 곳 ${DRAGON_ISLE.need.filter(([a]) => (st?.visited || []).includes(a)).length}/4`, mark: dragonOn ? '!' : '' },
+          // 0065: '!' 는 용의 굴이 열렸는데 아직 안 가 본 동안만 (다녀오면 ✔)
+          { kind: 'dragon', name: dragonOn ? '용의 굴' : '호수의 소문', sub: dragonOn ? '' : `다녀온 곳 ${DRAGON_ISLE.need.filter(([a]) => (st?.visited || []).includes(a)).length}/4`,
+            mark: !dragonOn ? '' : (st?.visited || []).includes('dragon') ? '✔' : '!' },
           { kind: 'quit', name: '그만두기', sub: '', mark: '' },
         ];
         const i = await choose(first ? '어떤 포켓몬에 대한 이야기를 듣고 싶니?' : '또 궁금한 게 있니?', items);

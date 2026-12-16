@@ -6,7 +6,7 @@ import { rpc, errorText } from './sb.js';
 import { spriteCanvas } from './sprites.js';
 import { sfx } from './sfx.js';
 import { h, josa, toast, pix, sleep, reducedMotion } from './ui.js';
-import { S, speciesOf, vibrate } from './state.js';
+import { S, candyPer, speciesOf, vibrate } from './state.js';
 import { overlay, sheet, closeOverlay, sync, renderTab } from './app.js';
 import { moveOf } from './battle.js';
 
@@ -214,7 +214,7 @@ async function hatch(x, redraw) {
     const { itemOf } = await import('./bag.js');
     lines.push(`${josa(itemOf(res.held)?.name || '물건', '을', '를')} ${res.held_to === 'held' ? '지니고' : '가방에 넣어 두고'} 있었다!`);
   }
-  if (res.bonus_ticket) lines.push('진화의 돌도 1개 받았다!');
+  if (res.bonus_ticket) lines.push('이상한사탕도 받았다!');
   text.textContent = lines.join('\n');
   btns.replaceChildren(
     h('button.btn.primary', { onclick: async () => { closeOverlay(); const { openMon, loadBag } = await import('./bag.js'); await loadBag({ notify: false }).catch(() => {}); openMon(res.mon); } }, '포켓몬 보기'),
@@ -227,16 +227,18 @@ async function hatch(x, redraw) {
 // 95개 → 묶음(종류) 제목 + 걸러 보기 (받기 / 진행 중 / 완료 / 전체) + 모두 받기
 // 물건 이름은 서버 목록(items, 0032 = 실제 포켓몬 물건)에서
 const itemName = (k) => (S.catalog?.items || []).find((x) => x.key === k)?.name || '물건';
-const rewardText = (r) => (r?.egg ? TIER[r.egg] : r?.item ? `${itemName(r.item)} ×${r.n || 1}` : r?.evo ? `진화의 돌 ×${r.evo}` : '');
+const rewardText = (r) => (r?.egg ? TIER[r.egg] : r?.item ? `${itemName(r.item)} ×${r.n || 1}` : r?.evo ? `이상한사탕 ×${r.evo * candyPer()}` : '');
 const rewardIcon = (r) => (r?.egg ? eggImg('egg', r.egg, 0.8) : r?.evo ? pix('ticket', 'l') : pix('gift', 'l'));
 const GROUPS = [['도감', ['dex']], ['장소 · QR', ['places', 'scans', 'days']], ['배틀', ['wins']], ['레이드', ['raids']],
   ['알 · 걸음', ['eggsgot', 'hatch', 'purplehatch', 'steps']], ['포켓몬 키우기', ['shiny', 'evolves', 'stage3', 'rare', 'legend', 'maxlv', 'types', 'learned', 'held']],
   ['룰렛', ['spins']], ['미니게임', ['games', 'mgplays', 'surf', 'dodge', 'land', 'cross']], ['비밀', ['secrets']]];
+// 0065: 룰렛은 없앰 · 레이드가 꺼져 있으면 → 할 수 없는 도전과제는 목록에서 뺌 (이미 받은 것은 남김)
+const achOn = (L) => (Array.isArray(L) ? L.filter((a) => a.claimed || !(a.kind === 'spins' || (a.kind === 'raids' && S.snap?.rules?.raid_enabled === false))) : L);
 const groupOf = (kind) => GROUPS.find(([, ks]) => ks.includes(kind))?.[0] || '기타';
 const ready = (a) => a.done && !a.claimed;
 
 export async function loadAchievements() {
-  S.ach = await rpc('achievements', {}, { retries: 0 });
+  S.ach = achOn(await rpc('achievements', {}, { retries: 0 }));
   return S.ach;
 }
 
@@ -285,7 +287,7 @@ export async function openAchievements() {
     for (const a of (S.ach || []).filter(ready)) {
       try {
         const r = await rpc('claim_achievement', { p_key: a.key }, { retries: 0 });
-        S.ach = r.list || S.ach; got += 1;
+        S.ach = achOn(r.list) || S.ach; got += 1;
         if (r.evo_tickets != null && S.snap?.profile) S.snap.profile.evo_tickets = r.evo_tickets;
       } catch (e) { if (e.message === 'EGG_FULL') { toast('알 주머니가 꽉 찼어요 (9개). 알 보상은 부화시킨 뒤에 받아요.', 4000); continue; } toast(errorText(e.message)); break; }
     }
@@ -302,7 +304,7 @@ async function claim(a, btn, draw) {
   btn.disabled = true;
   try {
     const r = await rpc('claim_achievement', { p_key: a.key }, { retries: 0 });
-    S.ach = r.list || S.ach;
+    S.ach = achOn(r.list) || S.ach;
     sfx.correct();
     toast(`${a.title} 완료! ${rewardText(r.reward)} 받았다!${r.egg ? ' (가방 → 알)' : ''}`, 4000);
     if (r.egg) loadEggs().catch(() => {});
