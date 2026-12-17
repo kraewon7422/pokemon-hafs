@@ -483,8 +483,7 @@ async function showApp() {
   try { await loadCatalog(); } catch (e) { fail(e); }
   // 0065: 레이드가 꺼져 있으면 (settings.raid_enabled = false) 레이드 탭 · 현황판 레이드 버튼을 회색으로 잠금
   try { S.raidOff = (await loadSettings()).raid_enabled?.value === false; } catch { S.raidOff = false; }
-  const rb = $('nav.tabs button[data-tab="raid"]');
-  if (rb && S.raidOff) { rb.disabled = true; rb.classList.add('off'); rb.title = '레이드는 꺼져 있어요'; rb.textContent = '레이드 (꺼짐)'; }
+  paintRaidTab();
   goHash();
   rpc('admin_stats').then((s) => { S.stats = s; setBanner(s.festival_open, s.self_redeem); }, () => {});
 }
@@ -2942,6 +2941,52 @@ function settingsGroup(g, set) {
 
 // ───────────────────────── 축제 운영 ─────────────────────────
 
+// 0065/0066: 레이드 탭 단추 (꺼짐 = 회색 · 못 누름)
+function paintRaidTab() {
+  const rb = $('nav.tabs button[data-tab="raid"]');
+  if (!rb) return;
+  rb.disabled = !!S.raidOff; rb.classList.toggle('off', !!S.raidOff);
+  rb.title = S.raidOff ? '레이드는 꺼져 있어요 (축제 운영 탭에서 켜요)' : '';
+  rb.textContent = S.raidOff ? '레이드 (꺼짐)' : '레이드';
+}
+
+// 0066: 기능 스위치 — QR 받기 · 미니게임 · 레이드. 학생 앱은 다음 동기화 (최대 1분 안) 에 바뀜
+function switchesCard(set) {
+  const on = (k) => (set[k] ? isOn(set[k].value) : true);
+  const row = (key, title, onText, offText, warnOff) => {
+    const cur = on(key);
+    const btn = h('button.btn' + (cur ? '' : '.go'), { disabled: !set[key] }, cur ? '끄기' : '켜기');
+    btn.onclick = async () => {
+      const ok = await confirmBox(cur ? `${title} 끄기` : `${title} 켜기`, [cur ? warnOff : onText, '학생 폰에는 1분 안에 바뀌어요.'], { ok: cur ? '끄기' : '켜기', danger: cur });
+      if (!ok) return;
+      busy(btn, async () => {
+        await saveSetting(key, !cur);
+        if (key === 'raid_enabled') { S.raidOff = cur; paintRaidTab(); }
+        toast(`${title}: ${cur ? '껐어요' : '켰어요'}`);
+        rerender();
+      });
+    };
+    return h('div.switch-row',
+      h('div', h('b', title), h('div.small-txt', { class: cur ? 'ok-txt' : 'warn-txt' }, cur ? '● 켜짐' : '■ 꺼짐'),
+        h('p.small-txt.muted', cur ? onText : offText),
+        set[key] ? h('p.small-txt.muted', `마지막 변경: ${fmtTime(set[key].updated_at)}`) : h('p.warn-txt', `${key} 설정이 없어요 (마이그레이션 0066 필요).`)),
+      btn);
+  };
+  const when = h('input.inp', { value: set.qr_open_text?.value ?? '', maxlength: 30, placeholder: '예: 화요일 아침 8시 30분', 'aria-label': 'QR 여는 때' });
+  const saveWhen = h('button.btn.small', '저장');
+  saveWhen.onclick = () => busy(saveWhen, async () => { await saveSetting('qr_open_text', when.value.trim()); toast('저장했어요.'); });
+  return h('div.box.stack.switches',
+    h('h2', '기능 스위치'),
+    h('p.small-txt', '축제 전 미리 공개 (예: 사파리존 · 배틀만) 와 본 축제를 여기서 바꿔요. 끄면 학생 앱에서 그 기능이 "곧 열려요" 로 바뀌고, 튜토리얼도 켜진 기능만 보여 줘요. 나중에 켜면 학생이 앱을 열 때 "새로 열렸어요!" 안내가 한 번 나와요.'),
+    row('qr_open', 'QR 받기 (장소 · 대형 화면 QR)', '학생이 장소 QR을 찍으면 티켓이 생겨요.', '지금은 QR을 찍어도 티켓이 안 생겨요. 학생 앱 QR 단추 = "곧 열려요" + 사파리존 안내.',
+      '끄면 QR을 찍어도 티켓이 생기지 않아요. 이미 받은 티켓 · 포켓몬은 그대로예요.'),
+    h('div.row', h('label.stack', 'QR이 닫혀 있을 때 학생에게 보일 여는 때', when), saveWhen),
+    row('minigame_enabled', '미니게임', '홈의 미니게임 단추가 열려요 (포켓몬 수 조건은 미니게임 탭).', '홈의 미니게임 단추가 잠겨 있고 기록도 안 받아요.',
+      '끄면 미니게임 단추가 잠기고 기록을 받지 않아요. 지난 기록 · 랭킹은 그대로예요.'),
+    row('raid_enabled', '레이드', '하단 바에 레이드 탭 (6칸), TV 시간대 레이드, 운영자 레이드 탭이 켜져요.', '하단 바 5칸, 레이드 탭 · TV 레이드 · 레이드 기능 모두 꺼짐. 레이드 전설은 QR에서 0.5%.',
+      '끄면 진행 중인 레이드도 더 참가 · 공격할 수 없어요.'));
+}
+
 async function tabOps() {
   const set = await loadSettings();
   const fo = set.festival_open;
@@ -2993,6 +3038,7 @@ async function tabOps() {
     h('p.small-txt.muted', sr ? `마지막 변경: ${fmtTime(sr.updated_at)}` : 'self_redeem 설정이 없어요 (마이그레이션 0003 필요).'));
 
   return [h('div.cols', kill, selfCard),
+    switchesCard(set),
     await unlockCard(set),
     h('div.cols',
       h('div', textSettingCard(set.notice, 'notice', '공지 (notice)', '모든 폰 상단에 1분 안에 표시돼요. 예: "13:00 본관 앞 전설 출현!" 비우면 공지가 사라져요.', 2),
@@ -3469,7 +3515,18 @@ function giftCard(items) {
     const sp = pickedSp ? S.species.find((x) => x.id === pickedSp) : spByDex(dex.value);
     giftPic.replaceChildren(...(sp ? [spriteCanvas(sp.id, 64, shinyGift.checked ? 'shiny' : 'normal')] : []));
   };
-  dex.oninput = () => { pickedSp = null; const sp = spByDex(dex.value); dexName.textContent = sp ? `${sp.name} (일반)` : dex.value ? '없는 번호' : ''; showGiftPic(); };
+  // 0066: 그 번호에 선생님 버전이 있으면 단추로 (예: 6 리자몽 → "김○○ 쌤의 리자몽"). 꺼진 선생님 폼은 빼고
+  const teacherRow = h('div.row.small-txt.gift-teacher');
+  const drawTeacherRow = () => {
+    const n = Number(dex.value);
+    const list = n ? S.species.filter((x) => x.dex === n && formKindOf(S.lineById?.get(x.line_id)) === 'teacher' && S.lineById.get(x.line_id)?.active !== false) : [];
+    teacherRow.replaceChildren(...(list.length ? ['선생님 버전:', ...list.map((x) => {
+      const nm = `${teacherLabel(S.lineById.get(x.line_id))}의 ${x.name}`;
+      return h('button.btn.small', { type: 'button', 'aria-pressed': String(pickedSp === x.id), onclick: () => {
+        pickedSp = x.id; dexName.textContent = `${nm} (선생님 폼)`; showGiftPic(); drawTeacherRow(); } }, nm);
+    })] : []));
+  };
+  dex.oninput = () => { pickedSp = null; const sp = spByDex(dex.value); dexName.textContent = sp ? `${sp.name} (일반)` : dex.value ? '없는 번호' : ''; showGiftPic(); drawTeacherRow(); };
   // 0044 이벤트 포켓몬 (소포로만 받음: 지우개굴닌자 · 지우의 피카츄 …) → 눌러서 고르기
   const evSp = S.species.filter((x) => x.stage === 1 && x.dex && formKindOf(S.lineById?.get(x.line_id)) === 'event');
   const evRow = evSp.length ? h('div.row.small-txt', '이벤트 포켓몬:', evSp.map((x) => h('button.btn.small', { type: 'button', onclick: () => { dex.value = x.dex; dex.oninput(); pickedSp = x.id; dexName.textContent = `${x.name} (이벤트 폼)`; showGiftPic(); } },
@@ -3499,7 +3556,7 @@ function giftCard(items) {
   const starts = h('input.inp', { type: 'datetime-local', 'aria-label': '시작 시각' });
   const ends = h('input.inp', { type: 'datetime-local', 'aria-label': '끝 시각' });
   const max = h('input.inp.w-num', { type: 'number', min: 0, placeholder: '0', 'aria-label': '최대 받는 사람 수' });
-  const monRow = h('div.stack', h('div.row', h('label', '도감 번호 ', dex), dexName, giftPic), evRow,
+  const monRow = h('div.stack', h('div.row', h('label', '도감 번호 ', dex), dexName, giftPic), teacherRow, evRow,
     h('label.chk.chk-top', shinyGift, h('span', h('b', '✦ 반짝이는 (이로치) 포켓몬'), ' — 받는 포켓몬이 반드시 반짝이는 색이에요')));
   const itemRow = h('div.stack', h('label.stack', '물건 찾기', itemFind), h('label', '물건 ', item));
   itemRow.style.display = 'none';
@@ -3516,7 +3573,7 @@ function giftCard(items) {
       });
     } catch (e) { toast(errorText(e.message), 5000); return; }
     toast('소포를 만들었어요. 코드를 학생들에게 알려 주세요!');
-    code.value = ''; title.value = ''; shinyGift.checked = false; showGiftPic();
+    code.value = ''; title.value = ''; shinyGift.checked = false; showGiftPic(); drawTeacherRow();
     load();
   });
   async function load() {

@@ -2,7 +2,7 @@
 // 서버에는 아무것도 보내지 않는다: 연습 QR 은 가짜 화면, 연습 잡기는 잡기 장면만 (결과는 버림).
 // 처음 한 번 (기기마다 'tut2'), 설정 → '게임 방법 다시 보기' 로 언제든 다시.
 import { h, pix, sleep, reducedMotion } from './ui.js';
-import { S, app, formKind, isWithdrawn, lineOf } from './state.js';
+import { S, app, formKind, isWithdrawn, lineOf, qrWhenAt } from './state.js';
 import { sfx, unlockAudio } from './sfx.js';
 import { portraitURL, spriteCanvas } from './sprites.js';
 import { raidOn, go } from './app.js';
@@ -10,6 +10,40 @@ import { raidOn, go } from './app.js';
 const KEY = 'tut2';
 export const tutorialSeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem(KEY, '1'); localStorage.setItem('onboarded', '1'); } catch { /* 저장 못 함 */ } };
+
+// 0066: 기능 스위치 (운영자 축제 운영 탭) — 튜토리얼은 켜진 것만, 나중에 켜진 것은 "새로 열렸어요!"
+const FKEY = 'tutFeat';
+const rulesNow = () => S.snap?.rules || {};
+export const features = () => ({ qr: rulesNow().qr_open !== false, mini: rulesNow().minigame_enabled !== false, raid: raidOn() });
+const whenAt = () => qrWhenAt() || '곧';
+const readFeatures = () => { try { return JSON.parse(localStorage.getItem(FKEY) || 'null'); } catch { return null; } };
+const markFeatures = (F) => {
+  const had = readFeatures() || {};
+  const next = Object.fromEntries(Object.keys(F).map((k) => [k, !!(F[k] || had[k])]));
+  try { localStorage.setItem(FKEY, JSON.stringify(next)); } catch { /* 저장 못 함 */ }
+};
+// 튜토리얼을 이미 본 학생: 그 뒤 새로 켜진 기능 목록 (처음이면 지금 켜진 것을 본 것으로 적고 빈 목록)
+export function newFeatures() {
+  if (!S.snap?.rules) return [];
+  const F = features(); const had = readFeatures();
+  if (!had) { markFeatures(F); return []; }
+  return Object.keys(F).filter((k) => F[k] && !had[k]);
+}
+export async function maybeNews() {
+  if (running || !tutorialSeen()) return;
+  const list = newFeatures();
+  if (!list.length) return;
+  running = true;
+  try {
+    for (let k = 0; k < 600; k++) {
+      if (document.querySelector('nav.tabs') && !S.overlay && !document.querySelector('.cz-layer')) break;
+      await sleep(500);
+    }
+    if (S.overlay || !document.querySelector('nav.tabs')) return;
+    const t = new Tour({ canSkip: true });
+    try { await t.news(list); } finally { t.destroy(); markFeatures(features()); if (S.tab !== 'home') go('home', { push: false }); }
+  } finally { running = false; }
+}
 
 let running = false;
 export const tutorialRunning = () => running;
@@ -36,7 +70,7 @@ export async function startTutorial() {
   if (running) return;
   running = true;
   try {
-    // 화면이 다 그려지고, 다른 창 (반 정하기 · 알림 · 잡기) 이 닫힐 때까지 기다림 (최대 1분)
+    // 화면이 다 그려지고, 다른 창 (반 정하기 · 알림 · 잡기) 이 닫힐 때까지 기다림 (최대 5분)
     for (let i = 0; i < 600; i++) {   // 최대 5분 (다른 창이 닫히면 바로)
       if (document.querySelector('nav.tabs') && !S.overlay && !document.querySelector('.cz-layer')) break;
       await sleep(500);
@@ -105,7 +139,10 @@ class Tour {
     const r = outerRect(el);
     const pad = 6;
     const vw = window.innerWidth; const vh = window.innerHeight;
-    Object.assign(this.hole.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    // 화면 밖으로 나가지 않게 (맨 오른쪽 탭 · 맨 아래 탭)
+    const hl = Math.max(2, r.left - pad); const ht = Math.max(2, r.top - pad);
+    const hr = Math.min(window.innerWidth - 2, r.right + pad); const hb = Math.min(window.innerHeight - 2, r.bottom + pad);
+    Object.assign(this.hole.style, { left: `${hl}px`, top: `${ht}px`, width: `${hr - hl}px`, height: `${hb - ht}px` });
     const bw = Math.min(340, vw - 24);
     const bh = this.bubble.offsetHeight || 90;
     const cx = r.left + r.width / 2;
@@ -187,41 +224,51 @@ class Tour {
 
   async play() {
     unlockAudio();
+    const F = features();   // 0066: 지금 켜진 기능만 안내 (QR · 미니게임 · 레이드)
     const teachers = shuffle(teacherSpecies());
     const three = teachers.slice(0, 3);
     const base = teachers.find((s) => (s.stage || 1) === 1 && portraitURL(s.id)) || teachers[0];
-    const N = 9;
-    const nn = (i) => `${i} / ${N}`;
+    // 단계 수: 소개 · QR · (연습 QR · 주머니 | 사파리존) · 잡기 · 도감 · (지도) · 도전과제 · (미니게임) · 배틀(+레이드) · 설정
+    const N = 1 + 1 + (F.qr ? 2 : 1) + (base ? 1 : 0) + 1 + (F.qr ? 1 : 0) + 1 + (F.mini ? 1 : 0) + 1 + 1;
+    let i = 0;
+    const nx = () => `${++i} / ${N}`;
+    const cur = () => `${i} / ${N}`;
     go('home', { push: false });
 
-    // 1. 선생님들이 포켓몬이 됐다!
-    const faces = h('div.tut-faces', three.map((sp, i) => h('span', { style: { '--d': `${i * 160}ms` } }, pic(sp, 96))));
-    if (await this.card([faces, h('h2.tut-title', '선생님들이 포켓몬이 됐다!'), h('p.tut-sub', 'QR을 찾아서 선생님 포켓몬을 모아요')],
-      [['어떻게 해요? ▶', 1, 'primary']], nn(1)) == null) return this.end();
+    // 소개: 선생님들이 포켓몬이 됐다!
+    const faces = h('div.tut-faces', three.map((sp, k) => h('span', { style: { '--d': `${k * 160}ms` } }, pic(sp, 96))));
+    if (await this.card([faces, h('h2.tut-title', '선생님들이 포켓몬이 됐다!'),
+      h('p.tut-sub', F.qr ? 'QR을 찾아서 선생님 포켓몬을 모아요' : '먼저 사파리존에서 포켓몬을 잡아 봐요')],
+    [['어떻게 해요? ▶', 1, 'primary']], nx()) == null) return this.end(F);
 
-    // 2. QR 버튼
-    if (!await this.spot('nav.tabs .scan-tab', ['학교 곳곳의 QR을 ', h('b', '이 버튼'), '으로 찍어요'], nn(2))) return this.end();
-    // 3. 연습 QR
-    if (!await this.mockScan(nn(3))) return this.end();
-
-    // 4. 티켓 주머니 (연습 티켓을 잠깐 보여 줌)
-    if (S.tab !== 'home' || !document.querySelector('section[aria-label="티켓 주머니"]')) go('home', { push: false });   // 이미 홈이면 다시 그리지 않음 (끊김 방지)
-    await sleep(150);
-    const pouch = document.querySelector('section[aria-label="티켓 주머니"]');
-    if (pouch) {
-      const fake = h('span.chip.tut-fake', pix('ticket'), '연습 티켓');
-      const row = pouch.querySelector('.bag-row');
-      if (row) row.prepend(fake); else pouch.querySelector('.banner')?.after(h('div.bag-row.tut-fake', fake));
+    // QR 버튼
+    if (!await this.spot('nav.tabs .scan-tab', F.qr ? ['학교 곳곳의 QR을 ', h('b', '이 버튼'), '으로 찍어요']
+      : ['QR은 ', h('b', whenAt()), ' 열려요! 그때 ', h('b', '이 버튼'), '으로 찍어요'], nx())) return this.end(F);
+    if (F.qr) {
+      // 연습 QR → 티켓 주머니
+      if (!await this.mockScan(nx())) return this.end(F);
+      if (S.tab !== 'home' || !document.querySelector('section[aria-label="티켓 주머니"]')) go('home', { push: false });   // 이미 홈이면 다시 그리지 않음 (끊김 방지)
+      await sleep(150);
+      const pouch = document.querySelector('section[aria-label="티켓 주머니"]');
+      if (pouch) {
+        const fake = h('span.chip.tut-fake', pix('ticket'), '연습 티켓');
+        const row = pouch.querySelector('.bag-row');
+        if (row) row.prepend(fake); else pouch.querySelector('.banner')?.after(h('div.bag-row.tut-fake', fake));
+      }
+      if (!await this.spot('section[aria-label="티켓 주머니"]', ['티켓이 들어왔어요! ', h('b', '메인 부스'), '에서 포켓몬으로 바꿔요'], nx(), { scroll: true })) return this.end(F);
+      document.querySelectorAll('.tut-fake').forEach((e) => e.remove());
+    } else {
+      // QR 이 닫혀 있으면: 지도 → 사파리존
+      if (!await this.spot('nav.tabs button[data-tab="map"]', ['지금은 ', h('b', '지도 → 사파리존'), '에서 포켓몬을 잡아요'], nx())) return this.end(F);
+      S.mapMode = 'safari'; go('map', { push: false });
     }
-    if (!await this.spot('section[aria-label="티켓 주머니"]', ['티켓이 들어왔어요! ', h('b', '메인 부스'), '에서 포켓몬으로 바꿔요'], nn(4), { scroll: true })) return this.end();
-    document.querySelectorAll('.tut-fake').forEach((e) => e.remove());
 
-    // 5. 연습 잡기 (진짜 잡기 장면, 결과는 버림)
+    // 연습 잡기 (진짜 잡기 장면, 결과는 버림)
     if (base) {
       const go5 = await this.card([h('div.tut-faces.one', h('span', pic(base, 112))),
-        h('h2.tut-title', '부스에서 받으면 바로 잡기!'), h('p.tut-sub', '몬스터볼을 위로 휙 던져요. 연습이라 기록은 남지 않아요')],
-      [['연습 잡기 ▶', 'go', 'primary'], ['넘어가기', 'pass']], nn(5));
-      if (go5 == null) return this.end();
+        h('h2.tut-title', F.qr ? '부스에서 받으면 바로 잡기!' : '포켓몬을 만나면 잡기!'), h('p.tut-sub', '몬스터볼을 위로 휙 던져요. 연습이라 기록은 남지 않아요')],
+      [['연습 잡기 ▶', 'go', 'primary'], ['넘어가기', 'pass']], nx());
+      if (go5 == null) return this.end(F);
       if (go5 === 'go') {
         this.root.hidden = true; this.inCatch = true;
         let caught = false;
@@ -232,33 +279,66 @@ class Tour {
         } catch { /* 잡기 장면을 못 띄움: 그냥 넘어감 */ }
         this.root.hidden = false; this.inCatch = false;
         if (caught && await this.card([h('div.tut-faces.one.won', h('span', pic(base, 160))), h('h2.tut-title', '잡았다!'),
-          h('p.tut-sub', '진짜로 잡으면 도감에 이렇게 선생님 얼굴이 나와요')],
-        [['좋아요 ▶', 1, 'primary']], nn(5)) == null) return this.end();
+          h('p.tut-sub', F.qr ? '진짜로 잡으면 도감에 이렇게 선생님 얼굴이 나와요' : '선생님 포켓몬은 QR이 열리면 만날 수 있어요')],
+        [['좋아요 ▶', 1, 'primary']], cur()) == null) return this.end(F);
       }
     }
 
-    // 6. 도감
-    if (!await this.spot('nav.tabs button[data-tab="dex"]', ['잡은 포켓몬은 ', h('b', '도감'), '에 모여요'], nn(6))) return this.end();
+    // 도감
+    if (!await this.spot('nav.tabs button[data-tab="dex"]', ['잡은 포켓몬은 ', h('b', '도감'), '에 모여요'], nx())) return this.end(F);
     go('dex', { push: false });
-    if (!await this.spot('.teacher-only', ['선생님 포켓몬만 모아 볼 수도 있어요. ', h('b', '13마리'), '면 사파리존이 열려요!'], nn(6), { scroll: true })) return this.end();
-    // 7. 지도
-    if (!await this.spot('nav.tabs button[data-tab="map"]', ['QR이 어디 있는지 ', h('b', '지도'), '에 힌트가 있어요'], nn(7))) return this.end();
-    S.mapMode = 'qr'; go('map', { push: false });
-    // 8. 레이드 · 배틀
-    if (raidOn()) {   // 0065: 레이드가 꺼져 있으면 건너뜀
-      if (!await this.spot('nav.tabs button[data-tab="raid"]', ['대형 화면에 보스가 뜨면 ', h('b', '레이드'), '! 다 같이 마구 탭'], nn(8))) return this.end();
+    if (F.qr && !await this.spot('.teacher-only', ['선생님 포켓몬만 모아 볼 수도 있어요. ', h('b', '13마리'), '면 사파리존이 열려요!'], cur(), { scroll: true })) return this.end(F);
+    // 지도 (QR 힌트)
+    if (F.qr) {
+      if (!await this.spot('nav.tabs button[data-tab="map"]', ['QR이 어디 있는지 ', h('b', '지도'), '에 힌트가 있어요'], nx())) return this.end(F);
+      S.mapMode = 'qr'; go('map', { push: false });
+    }
+    // 도전과제 (0066)
+    go('home', { push: false });
+    if (!await this.spot('.ach-btn', [h('b', '도전과제'), '를 깨면 이상한사탕 · 알 같은 보상!'], nx(), { scroll: true })) return this.end(F);
+    // 미니게임
+    if (F.mini && !await this.spot('.mg-btn', [h('b', '미니게임'), '으로 랭킹에 도전! (포켓몬을 모으면 열려요)'], nx(), { scroll: true })) return this.end(F);
+    // 레이드 · 배틀
+    const nb = nx();
+    if (F.raid) {   // 0065: 레이드가 꺼져 있으면 건너뜀
+      if (!await this.spot('nav.tabs button[data-tab="raid"]', ['대형 화면에 보스가 뜨면 ', h('b', '레이드'), '! 다 같이 마구 탭'], nb)) return this.end(F);
       go('raid', { push: false });
     }
-    if (!await this.spot('nav.tabs button[data-tab="battle"]', ['친구와 ', h('b', '배틀'), '! 이기면 가끔 ', h('b', '이상한사탕')], nn(8))) return this.end();
+    if (!await this.spot('nav.tabs button[data-tab="battle"]', F.qr ? ['친구와 ', h('b', '배틀'), '! 이기면 가끔 ', h('b', '이상한사탕')]
+      : ['사파리존에서 잡은 포켓몬으로 친구와 ', h('b', '배틀'), '!'], nb)) return this.end(F);
     go('battle', { push: false });
-    // 9. 설정
-    if (!await this.spot('header button[aria-label="설정"]', ['이 안내는 ', h('b', '설정'), '에서 다시 볼 수 있어요'], nn(9))) return this.end();
+    // 설정
+    if (!await this.spot('header button[aria-label="설정"]', ['이 안내는 ', h('b', '설정'), '에서 다시 볼 수 있어요'], nx())) return this.end(F);
     go('home', { push: false });
-    await this.card([h('h2.tut-title', '이제 진짜 QR을 찾으러 출발!'), h('p.tut-sub', '티켓을 모아서 메인 부스로 가져가요')], [['출발!', 1, 'go']], nn(9));
-    return this.end();
+    const fin = await this.card(F.qr ? [h('h2.tut-title', '이제 진짜 QR을 찾으러 출발!'), h('p.tut-sub', '티켓을 모아서 메인 부스로 가져가요')]
+      : [h('h2.tut-title', '사파리존으로 출발!'), h('p.tut-sub', `QR은 ${whenAt()} 열려요. 그때 또 알려 줄게요`)], [['출발!', 1, 'go']], cur());
+    this.end(F);
+    if (fin === 1 && !F.qr) { S.mapMode = 'safari'; go('map', { push: false }); }
+    return undefined;
   }
-  end() {
+
+  // 0066: 처음 튜토리얼 뒤에 새로 켜진 기능만 짧게 ("새로 열렸어요!")
+  async news(list) {
+    const N = list.length + 1;
+    let i = 0;
+    const nx = () => `${++i} / ${N}`;
+    go('home', { push: false });
+    const names = { qr: 'QR 찍기', mini: '미니게임', raid: '레이드' };
+    if (await this.card([h('h2.tut-title', '새로 열렸어요!'), h('p.tut-sub', list.map((k) => names[k]).join(' · '))], [['보여 줘요 ▶', 1, 'primary']], nx()) == null) return;
+    for (const k of list) {
+      if (k === 'qr') {
+        if (!await this.spot('nav.tabs .scan-tab', ['이제 학교 곳곳의 ', h('b', 'QR'), '을 찍어서 선생님 포켓몬을 모아요! 티켓은 ', h('b', '메인 부스'), '로'], nx())) return;
+      } else if (k === 'mini') {
+        if (!await this.spot('.mg-btn', [h('b', '미니게임'), '이 열렸어요! 포켓몬을 모으면 랭킹에 도전할 수 있어요'], nx(), { scroll: true })) return;
+      } else if (k === 'raid') {
+        if (!await this.spot('nav.tabs button[data-tab="raid"]', ['대형 화면에 보스가 뜨면 ', h('b', '레이드'), '! 다 같이 마구 탭'], nx())) return;
+      }
+    }
+  }
+
+  end(F) {
     markSeen();
+    if (F) markFeatures(F);
     if (S.tab !== 'home') go('home', { push: false });
   }
 }

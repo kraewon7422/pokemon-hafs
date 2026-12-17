@@ -7,7 +7,7 @@ import { sfx } from './sfx.js';
 import { h, $, josa, toast, pix } from './ui.js';
 import { inAppBrowser, escapeInApp, isIOS, renderGoogleButton, devLogin, signOut } from './auth.js';
 import { S, app } from './state.js';
-import { startTutorial, tutorialSeen } from './tutorial.js';
+import { maybeNews, startTutorial, tutorialSeen } from './tutorial.js';
 import { ICONS, afterLogin, closeOverlay, go, handlePendingScan, installButton, renderShell, sheet } from './app.js';
 
 // ───────────────────────── first run: consent + how to play ─────────────────────────
@@ -50,6 +50,7 @@ export const maskName = (raw = '') => {
 // v76: 따라 하는 튜토리얼 (tutorial.js). 예전 글 카드 안내는 showOnboardingV1 로 남겨 둠 (쓰지 않음)
 export function maybeOnboard() {
   if (!tutorialSeen()) startTutorial();
+  else maybeNews();   // 0066: 그 뒤에 새로 켜진 기능 (QR · 미니게임 · 레이드) 만 짧게
 }
 export function showOnboarding() { startTutorial(); }
 

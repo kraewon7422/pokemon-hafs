@@ -396,3 +396,10 @@ button.chip.btnchip[aria-pressed="true"] { background: var(--brand-dark); border
   .br-row { grid-template-columns: 40px minmax(0, 1fr) 58px 46px; }
   .br-w { width: 58px; }
 }
+/* 0066: 기능 스위치 */
+.switches .switch-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgb(0 0 0 / .08); }
+.switches .switch-row > div { min-width: 0; flex: 1; word-break: keep-all; overflow-wrap: break-word; }
+.switches .switch-row > .btn { flex: none; min-width: 72px; }
+.switches .row label.stack { flex: 1; min-width: 0; }
+.gift-teacher { flex-wrap: wrap; gap: 6px; }
+.gift-teacher .btn[aria-pressed='true'] { background: var(--brand); color: #fff; border-color: var(--brand); }

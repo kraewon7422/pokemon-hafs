@@ -6,7 +6,7 @@ import { rpc, errorText } from '../sb.js';
 import { spriteCanvas } from '../sprites.js';
 import { sfx, unlockAudio } from '../sfx.js';
 import { h, toast, pix } from '../ui.js';
-import { S, collection, dexOf, partnerMon, spIdOf, mons } from '../state.js';
+import { S, collection, dexOf, partnerMon, spIdOf, mons, rules } from '../state.js';
 import { overlay, closeOverlay, renderTab } from '../app.js';
 import { kv } from '../db.js';
 
@@ -73,13 +73,16 @@ export const unlockAt = () => Number(cfg?.unlock ?? 10);
 export function minigameButton() {
   refreshMgConfig();
   const n = collection().length; const need = unlockAt();
-  const locked = n < need;
+  // 0066: 운영자가 미니게임 전체를 꺼 두면 (minigame_enabled = false) 잠금 + "곧 열려요"
+  const off = rules().minigame_enabled === false;
+  const locked = off || n < need;
   return h(`button.btn.big.mg-btn${locked ? '.locked' : ''}`, {
-    onclick: () => (locked ? (sfx.error(), toast(`포켓몬을 ${need}마리 모으면 열려요! (지금 ${n}마리)`, 3000)) : openMinigames()),
-    'aria-label': locked ? `미니게임 (잠김 — 포켓몬 ${need}마리부터)` : '미니게임',
+    onclick: () => (off ? (sfx.error(), toast('미니게임은 곧 열려요! 조금만 기다려 주세요.', 3000))
+      : locked ? (sfx.error(), toast(`포켓몬을 ${need}마리 모으면 열려요! (지금 ${n}마리)`, 3000)) : openMinigames()),
+    'aria-label': off ? '미니게임 (지금은 닫혀 있어요)' : locked ? `미니게임 (잠김 — 포켓몬 ${need}마리부터)` : '미니게임',
   },
   pix('spark', 'l'), h('span.btn-label', '미니게임'),
-  locked ? h('span.mg-lock', { 'aria-hidden': 'true' }, h('i.mg-lock-ico'), h('small', `${n}/${need}`)) : null);
+  locked ? h('span.mg-lock', { 'aria-hidden': 'true' }, h('i.mg-lock-ico'), h('small', off ? '곧!' : `${n}/${need}`)) : null);
 }
 
 export async function openMinigames() {

@@ -177,3 +177,13 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 - 레이드 전설 (파이어 · 썬더 · 프리져 · 제르네아스 · 이벨타르): 장소 QR 한 번에 0.5% (`qr_legend_chance`), 안 가진 것만, Lv.30.
 - 전설 퀘스트: 디아루가 = 배틀 10승, 후파 = 50마리 잡기 (레이드 조건 대신).
 - 확인: 화면 시험 `C:/dev/tools/pw-webkit/_lv_ui.mjs <port> <임시학번> <비번>` (홈 · 랭킹 · 도감 진화 · 잡기 결과 · 배틀 · 사육사, 390/360/1440).
+
+## 0066 기능 스위치 · 미리 공개 → 본 축제
+- 운영자 [축제 운영] → **기능 스위치**: QR 받기 (`qr_open`) · 미니게임 (`minigame_enabled`) · 레이드 (`raid_enabled`). 학생 폰에는 다음 동기화 (1분 안) 에 반영.
+  - QR 닫힘: 서버 `_admit` 가 `qr_closed` (티켓 안 생김). 학생 앱 QR 단추 = "QR은 곧 열려요!" + 사파리존 가기. 여는 때 글은 같은 카드의 `qr_open_text`.
+  - 미니게임 끔: `submit_minigame_score` 가 `MINIGAME_OFF`, 홈 단추 잠김.
+- 튜토리얼은 켜진 기능만 안내 (도전과제 단계 포함). 튜토리얼을 본 뒤에 켜진 기능은 다음에 앱을 열 때 "새로 열렸어요!" 로 한 번 (기기마다 `localStorage.tutFeat`).
+- 이상한 소포: 도감 번호를 넣으면 그 번호의 **선생님 버전** 단추가 나옴 (예: 6 → ○○ 쌤의 리자몽). 반짝이 체크 가능. 선생님 폼 최종 진화는 Lv.35 로 옴.
+- 미리 공개 (예: 금요일) 아침 순서: QR 받기 끄기 → 미니게임 끄기 → 레이드 끄기 → 사파리존 모두에게 열기 (`unlock_all`) → 셀프 지급 끄기 → 소포 (끝 시각) 만들기.
+- 본 축제 아침 순서: (미리 공개에 사파리존을 쓴 학생 유지하려면) `update profiles set unlocked_at = now() where role='student' and unlocked_at is null and user_id in (select distinct user_id from collection)` → `unlock_all` 끄기 → QR 받기 켜기 → 미니게임 켜기 → 마감 시각.
+- 확인: `C:/dev/tools/pw-webkit/_sw_ui.mjs <port> <임시학번> <비번파일> fri|tue <폭>` (튜토리얼 · QR 단추 · 미니게임 단추), `_sw_adm.mjs` (스위치 카드 · 소포 선생님 단추).

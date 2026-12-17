@@ -83,6 +83,8 @@ export const bag = () => [
 export const normalBag = () => bag().filter((t) => !t.special);   // only these count towards bag_max
 export const evolvable = () => mons().filter((c) => !isTeacherForm(c.line_id) && c.stage < maxStage(c.line_id) && !isWithdrawn(c.line_id) && evosFrom(spIdOf(c)).length > 0);   // 0065: 선생님 포켓몬은 진화 없음
 // 0065: 진화의 돌 보상 → 이상한사탕 (서버 stone_candy_mult 배)
+// 0066: QR 여는 때 글 + '에' ("화요일 아침 8시 30분" → "화요일 아침 8시 30분에", 이미 '에' 로 끝나면 그대로). 비어 있으면 ''
+export const qrWhenAt = () => { const w = String(rules().qr_open_text || '').trim(); return w ? (/에$/.test(w) ? w : `${w}에`) : ''; };
 export const candyPer = () => { const n = Number(rules().candy_mult ?? 3); return Number.isFinite(n) && n > 0 ? n : 3; };
 // 본 적 있는 종 (0037 서버 snap.seen = 가진 · 놓아준 포켓몬의 종 + 앞 단계들). 예전 서버면 계열의 가장 높은 단계까지
 export function seenIds() {
