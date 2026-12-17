@@ -9,7 +9,7 @@ import { spriteCanvas, paint, monSprite, aliasSprites, ensureSprites } from './s
 import { sfx, unlockAudio, isSfxOn, setSfxOn, isBgmOn, setBgmOn, bgmScene } from './sfx.js';
 import { h, $, josa, toast, typeText, timeAgo, sleep, reducedMotion, pixelFontScale, ICON, pix, fold } from './ui.js';
 import { inAppBrowser, isIOS, signOut } from './auth.js';
-import { S, app, applyFormNames, spIdOfLine, bag, boxFull, boxMax, collection, dexOf, spIdOf, dexStats, evolvable, isSecret, isWithdrawn, lineOf, mons, monSp, normalBag, owned, partnerMon, rules, sortDex, speciesOf, stage2, titlesOf, unlockInfo, vibrate } from './state.js';
+import { S, app, applyFormNames, spIdOfLine, bag, boxFull, boxMax, collection, dexOf, spIdOf, dexStats, evolvable, isSecret, isWithdrawn, lineOf, mons, monSp, normalBag, owned, partnerMon, qrWhenAt, rules, sortDex, speciesOf, stage2, titlesOf, unlockInfo, vibrate } from './state.js';
 import { fmtTime, openDetail, unlockBar, UNLOCK_PERKS, viewDex, viewMap } from './dex.js';
 import { isRaidQr, joinRaid, viewRaid } from './raid.js';
 import { friendBattleSheet, inviteSheet, isBattleQr, openBattle, viewBattle } from './battle.js';
@@ -210,13 +210,14 @@ export function refreshCatalogIfOld() {
 
 // ───────────────────────── sync ─────────────────────────
 
-export const FINAL = new Set(['ok', 'invalid_token', 'already_pending', 'daily_cap', 'bag_full', 'nonce_conflict', 'bad_format', 'locked']);
+export const FINAL = new Set(['ok', 'invalid_token', 'already_pending', 'daily_cap', 'bag_full', 'nonce_conflict', 'bad_format', 'locked', 'qr_closed']);
 export const ACK_MSG = {
   invalid_token: '확인해 보니 인정되지 않는 QR이었어요 (교체된 QR이거나, 전설 QR을 너무 늦게 보냈어요).',
   already_pending: '이미 티켓 주머니에 그 장소 티켓이 있어요.',
   daily_cap: '오늘은 그 장소를 다 찍었어요.',
   bag_full: '티켓 주머니가 꽉 차서 티켓 하나를 담지 못했어요.',
   locked: '수동 코드를 너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요.',
+  qr_closed: 'QR은 아직 닫혀 있어요. 열리면 다시 찍어 주세요!',   // 0066
 };
 
 export function sync(opts = {}) {
@@ -247,6 +248,8 @@ export function sync(opts = {}) {
       }
       const prevLines = new Set(collection().map((c) => c.line_id));
       S.snap = { ...res.state, ver: res.ver, synced_at: new Date().toISOString() };
+      syncNav();   // 0066
+      if (!S.overlay) import('./tutorial.js').then((m) => m.maybeNews()).catch(() => {});   // 0066: 쓰는 중에 기능이 새로 켜지면
       refreshCatalogIfOld();
       await kv.set('snap', S.snap);
       loadBag().catch(() => {});                   // 장소 QR·잡기·배틀에서 주운 물건 알림 (0020)
@@ -300,6 +303,23 @@ export const raidOn = () => rules().raid_enabled !== false;
 export const tabsNow = () => (raidOn() ? ALL_TABS : [['home', '홈'], ['map', '지도'], ['scan', 'QR'], ['battle', '배틀'], ['dex', '도감']]);
 export const TABS = ALL_TABS;
 
+// 하단 바 (레이드 켜짐 = 6칸 · 꺼짐 = 5칸). 0066: 운영자가 레이드를 켜고 끄면 다시 그림 (syncNav)
+function navBar() {
+  const nav = h(`nav.tabs${raidOn() ? '' : '.five'}`, { 'aria-label': '메뉴' }, tabsNow().map(([id, label]) => id === 'scan'
+    ? h('button.scan-tab', { 'aria-label': 'QR 찍기', onclick: openScanner }, h('span.capsule', { html: CAPSULE }), label)
+    : h('button', { 'data-tab': id, onclick: () => { sfx.blip(); go(id); } },
+      h('span', { html: `<svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">${ICONS[id]}</svg>` }), label)));
+  nav.dataset.raid = raidOn() ? '1' : '0';
+  return nav;
+}
+function syncNav() {
+  const old = $('nav.tabs');
+  if (!old || old.dataset.raid === (raidOn() ? '1' : '0')) return;
+  old.replaceWith(navBar());
+  if (S.tab === 'raid' && !raidOn()) go('home', { push: false });
+  else go(S.tab, { push: false });
+}
+
 export function renderShell() {
   app().replaceChildren(
     h('header.topbar', h('h1', { onclick: logoTap }, CONFIG.GAME_TITLE),
@@ -308,10 +328,7 @@ export function renderShell() {
         h('span#gift-slot', giftButton()),
         h('button.gear', { 'aria-label': '설정', onclick: openSettings, html: ICON.gear }))),
     h('main#main', { tabindex: -1 }),
-    h(`nav.tabs${raidOn() ? '' : '.five'}`, { 'aria-label': '메뉴' }, tabsNow().map(([id, label]) => id === 'scan'
-      ? h('button.scan-tab', { 'aria-label': 'QR 찍기', onclick: openScanner }, h('span.capsule', { html: CAPSULE }), label)
-      : h('button', { 'data-tab': id, onclick: () => { sfx.blip(); go(id); } },
-        h('span', { html: `<svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">${ICONS[id]}</svg>` }), label))),
+    navBar(),
   );
   history.replaceState({ tab: S.tab }, '');
   renderStatus();
@@ -399,6 +416,7 @@ export function nextAction() {
   const p = S.snap.profile;
   if (items.length) return [pix('ticket', 'l'), `티켓 ${items.length}장! 메인 부스로 가요`, 'primary', openBag];
   void p;   // 0065: 진화의 돌 안내는 없앰 (레벨이 되면 도감에 '진화' 표시)
+  if (!qrOn()) return [pix('map', 'l'), '사파리존에서 포켓몬을 잡아 봐요', 'go', () => { S.mapMode = 'safari'; go('map'); }];   // 0066: QR 닫힘
   return [pix('camera', 'l'), 'QR을 찾아서 찍어 보세요', 'go', openScanner];
 }
 
@@ -497,7 +515,7 @@ export function viewHome() {
       h('button.btn.big.ach-btn', { onclick: openAchievements }, pix('gold', 'l'), h('span.btn-label', '도전과제')),
       h('button.btn.big.rank-btn', { onclick: () => { sfx.blip(); go('rank'); } }, pix('silver', 'l'), h('span.btn-label', '랭킹'))),
 
-    hint && h('details.box.hint.fold-hint', h('summary', pix(hint.egg ? 'gift' : 'bulb'), h('b', hint.egg ? '오늘의 수수께끼' : '오늘의 QR 힌트'), h('small', '눌러서 보기')), h('p', hint.hint)),
+    hint && qrOn() && h('details.box.hint.fold-hint', h('summary', pix(hint.egg ? 'gift' : 'bulb'), h('b', hint.egg ? '오늘의 수수께끼' : '오늘의 QR 힌트'), h('small', '눌러서 보기')), h('p', hint.hint)),
   ];
 }
 
@@ -537,7 +555,9 @@ async function maybeUnlockFanfare() {
     try { sfx.fanfare(); } catch { /* */ }
     vibrate([80, 60, 80, 60, 200]);
     const head = u.by === 'all' ? '운영진이 모두에게 문을 열었어요!' : `학교 포켓몬을 ${u.got}마리 모았어요!`;
-    await typeText(text, [head, '사파리존이 열렸다!', ...UNLOCK_PERKS.slice(1).map(([t, d]) => `· ${t}: ${d}`)].join('\n'));
+    // 0066: QR 이 닫혀 있으면 'QR 을 찍으면 야생 포켓몬' 대신 지금 할 수 있는 것
+    const perks = qrOn() ? UNLOCK_PERKS.slice(1).map(([t, d]) => `· ${t}: ${d}`) : ['· 지도 탭 → 사파리존에서 걸어 다니며 포켓몬을 잡아요'];
+    await typeText(text, [head, '사파리존이 열렸다!', ...perks].join('\n'));
     const choice = await new Promise((res) => {
       btns.replaceChildren(
         h('button.btn.big.primary', { onclick: () => res('go') }, '사파리존 가 보기'),
@@ -934,7 +954,23 @@ export function classSheet(first = false) {
 
 export let scanner = null;
 
+// 0066: QR 이 닫혀 있을 때 (금요일 미리 공개 등) — 카메라 대신 "곧 열려요" + 사파리존 · 배틀 안내
+export const qrOn = () => rules().qr_open !== false;
+function qrClosedSheet() {
+  sfx.blip();
+  const when = qrWhenAt();
+  sheet([
+    h('div.qr-closed',
+      h('span.qr-closed-ball', { 'aria-hidden': 'true' }),
+      h('h2', 'QR은 곧 열려요!'),
+      h('p.lead', when ? [h('b', when), ' 학교 곳곳의 QR이 열려요.'] : '학교 곳곳의 QR이 곧 열려요.'),
+      h('p', '지금은 ', h('b', '사파리존'), '에서 포켓몬을 잡고, 그 포켓몬으로 친구와 ', h('b', '배틀'), '해 봐요!')),
+    h('button.btn.big.primary', { onclick: () => { closeOverlay(); S.mapMode = 'safari'; go('map'); } }, '사파리존 가기'),
+    h('button.btn.big', { onclick: () => closeOverlay() }, '닫기')]);
+}
+
 export function openScanner() {
+  if (!qrOn()) return qrClosedSheet();
   unlockAudio();
   sfx.blip();
   const video = h('video', { playsinline: true, muted: true, 'aria-hidden': 'true' });

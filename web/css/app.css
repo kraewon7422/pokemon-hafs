@@ -1507,3 +1507,12 @@ details.fold-hint p { margin: 8px 0 0; word-break: keep-all; overflow-wrap: brea
 .catch-chips .catch-sub { flex-basis: 100%; font-size: var(--fs-s); color: #586078; word-break: keep-all; overflow-wrap: break-word; }
 /* 0065: 진화까지 남은 레벨 */
 .evo-panel .evo-bar { margin: 6px 0 8px; }
+/* 0066: QR 이 닫혀 있을 때 */
+.qr-closed { text-align: center; display: grid; justify-items: center; gap: 6px; padding: 6px 4px 10px; word-break: keep-all; overflow-wrap: break-word; }
+.qr-closed h2 { margin: 4px 0 0; }
+.qr-closed p { margin: 0; text-wrap: pretty; }
+.qr-closed-ball { width: 56px; height: 56px; border-radius: 50%; border: 4px solid var(--ink);
+  background: linear-gradient(#e83838 0 46%, var(--ink) 46% 54%, #fff 54%); position: relative; }
+.qr-closed-ball::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 16px; height: 16px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: #fff; border: 4px solid var(--ink); }
+.sheet .qr-closed ~ .btn { width: 100%; margin-top: 8px; }

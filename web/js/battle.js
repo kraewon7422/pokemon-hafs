@@ -5,7 +5,7 @@ import { spriteCanvas, paintNow, monSprite } from './sprites.js';
 import { sfx, unlockAudio, bgmPush } from './sfx.js';
 import { h, $, josa, toast, typeText, sleep, reducedMotion, pix, fold } from './ui.js';
 import { S, abilityOf, candyPer, isWithdrawn, monById, mons, monSp, speciesOf, vibrate } from './state.js';
-import { closeOverlay, eggTap, openScanner, overlay, renderTab, say, sheet, sync } from './app.js';
+import { closeOverlay, eggTap, openScanner, overlay, qrOn, renderTab, say, sheet, sync } from './app.js';
 import { typeChips, typeMult, TYPES } from './dex.js';
 import { curSpecies } from './raid.js';
 import { itemIcon, itemOf, loadBag } from './bag.js';
@@ -139,7 +139,7 @@ export function teamStrip(team, size = 56, { slots = false, onAdd = null } = {})
     name.style.setProperty('--len', String(Math.max(...[owner, base].filter(Boolean).map((x) => [...x].length))));
     return h('div.bt-mon', h('div.bt-tpic', { style: { height: `${size}px` } }, monSprite(sp.id, size, m)), name, h('small.bt-mlv', `Lv.${m.level}`), h('span.types', typeChips(sp)));
   }).filter(Boolean);
-  if (!cells.length && !slots) return h('p', '아직 포켓몬이 없어요. QR을 찍어 포켓몬을 먼저 모아요!');
+  if (!cells.length && !slots) return h('p', qrOn() ? '아직 포켓몬이 없어요. QR을 찍어 포켓몬을 먼저 모아요!' : '아직 포켓몬이 없어요. 지도 → 사파리존에서 포켓몬을 먼저 잡아요!');
   if (slots) {
     for (let i = cells.length; i < TEAM_MAX; i++) {
       const kids = [h('div.bt-tpic', { style: { height: `${size}px` } }, h('span.bt-plus', '+')), h('b.bt-name', '빈 칸'), h('small.bt-mlv', ''), h('span.types')];
