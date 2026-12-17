@@ -37,6 +37,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   font-smooth: never;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;   /* 0067: 아이폰을 가로로 돌려도 글자가 저절로 커지지 않게 */
   word-break: keep-all;          /* never split Korean words in the middle */
   overflow-wrap: anywhere;
   touch-action: manipulation;
