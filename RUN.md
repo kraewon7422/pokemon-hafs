@@ -187,3 +187,9 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 - 미리 공개 (예: 금요일) 아침 순서: QR 받기 끄기 → 미니게임 끄기 → 레이드 끄기 → 사파리존 모두에게 열기 (`unlock_all`) → 셀프 지급 끄기 → 소포 (끝 시각) 만들기.
 - 본 축제 아침 순서: (미리 공개에 사파리존을 쓴 학생 유지하려면) `update profiles set unlocked_at = now() where role='student' and unlocked_at is null and user_id in (select distinct user_id from collection)` → `unlock_all` 끄기 → QR 받기 켜기 → 미니게임 켜기 → 마감 시각.
 - 확인: `C:/dev/tools/pw-webkit/_sw_ui.mjs <port> <임시학번> <비번파일> fri|tue <폭>` (튜토리얼 · QR 단추 · 미니게임 단추), `_sw_adm.mjs` (스위치 카드 · 소포 선생님 단추).
+
+## 0067 다듬기
+- QR 인쇄: [코드 없이 인쇄] 단추 (오른쪽 위) — 켜면 카드 · PNG 에서 수동 코드를 뺌 (이 기기에 기억). 다시 누르면 코드 포함.
+- 잡기 배경: 발전소 · 용암 · 용의 굴 = `python tools/draw_catch_zone_bg_v3.py` (동굴도 덧그림). v2 (`draw_catch_zone_bg.py`) 를 다시 돌렸다면 그 뒤에 v3 도 돌려야 함.
+- 공 그림: catch.js `ballArt` 하나로 (HUD 아이콘 · 놓인 공 · 날아가는 공 · 흔들리는 공 모두 같은 둥근 도트 원).
+- 확인: `C:/dev/tools/pw-webkit/_bg67.mjs <port>` (구역 배경 360 · 390 · 1440 + 공 던지기 프레임), `_adm67.mjs` (스위치 카드 · 코드 없이 인쇄).

@@ -52,7 +52,7 @@ const BG_URL = (t) => new URL(`../img/catch/${t}.png`, import.meta.url).href;
 // 배경 그림 맨 위 / 맨 아래 색 (화면이 그림보다 길 때 위아래를 채움)
 const EDGE = { day: ['#19adf5', '#84c669'], sunset: ['#3a2868', '#9ca452'], night: ['#16102c', '#3f5c65'],
   shore: ['#5e92eb', '#f5d6af'], desert: ['#63b3e1', '#f5d6af'], cave: ['#28414b', '#366a84'],
-  snow: ['#a9c3e0', '#eef4fa'], lava: ['#2a1a1c', '#3a2a2a'], plant: ['#1c2630', '#4a5a68'], dragon: ['#140f24', '#2a2448'] };
+  snow: ['#a9c3e0', '#eef4fa'], lava: ['#160c12', '#3a2a2a'], plant: ['#10161e', '#3e4a58'], dragon: ['#0e0a1a', '#2a2448'] };   // 0067: 발전소 · 용암 · 용의 굴 = v3 그림 (tools/draw_catch_zone_bg_v3.py)
 // 구역 배경 (사파리존 만남의 enc.zone): 해변·연못 = 바닷가, 사막 = 모래, 동굴 = 동굴, 눈밭 · 용암 · 발전소 · 용의 굴 (img/catch/{shore,desert,cave,snow,lava,plant,dragon}.png — tools/draw_catch_zone_bg.py,
 // 스크립트로 그린 도트 v2). 울트라 스페이스 = 밤 배경 + 보랏빛. 그 밖 (풀숲·깊은 곳·레이드·전설·QR) = 시간대 배경 (낮·노을·밤)
 const ZONE_BG = { beach: 'shore', pond: 'shore', shore: 'shore', desert: 'desert', cave: 'cave', snow: 'snow', lava: 'lava', plant: 'plant', dragon: 'dragon' };
@@ -190,27 +190,8 @@ const BALL_COL = {
 };
 // 사파리볼 얼룩 (위 반쪽, 공 안의 좌표) — 손으로 찍은 무늬
 const CAMO = new Set(['5,1', '6,1', '9,1', '3,3', '4,3', '4,2', '8,2', '9,2', '10,2', '10,3', '11,3', '11,4', '6,4', '7,4', '7,3', '7,5', '8,5', '2,5', '3,5', '12,5', '12,4', '9,5', '5,5']);
-function ballFrame(open, style = 'red') {
-  const P = BALL_COL[style] || BALL_COL.red; const hafs = style === 'hafs'; const saf = style === 'safari';
-  const inside = (x, y) => x >= 0 && y >= 0 && x < 15 && y < 15 && (x - 7) ** 2 + (y - 7) ** 2 <= 51;
-  return (px) => {
-    if (open) for (let y = 1; y <= 3; y++) for (let x = 3; x <= 11; x++) px(x, BALL_OY + 7 - y, y === 3 && (x < 5 || x > 9) ? null : '#fff4a8');
-    for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) {
-      if (!inside(x, y)) continue;
-      const dx = x - 7, dy = y - 7, d2 = dx * dx + dy * dy;
-      const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
-      let c;
-      if (edge) c = '#182030';
-      else if (d2 <= 10) c = d2 <= 1 ? '#ffffff' : d2 <= 4 ? '#e4e8f0' : '#182030';   // 단추
-      else if (hafs && Math.abs(dy) <= 1) c = dy === 0 ? '#ffd23f' : '#c89018';           // HAFS 금색 띠 (가운데 위아래 대칭)
-      else if (dy === 0) c = '#182030';                                                 // 띠
-      else if (dy < 0) c = dx >= -4 && dx <= -2 && dy >= -5 && dy <= -3 ? P.hi : dy === -1 || (hafs && dy === -2) ? P.dark : saf && CAMO.has(`${x},${y}`) ? P.spot : P.top;
-      else if (saf) c = dy >= 4 || dx >= 5 ? P.lowD : P.low;
-      else c = dy >= 4 || dx >= 5 ? '#c4ccd8' : '#ffffff';
-      px(x, y + BALL_OY - (open && dy < 0 ? 4 : 0), c);
-    }
-  };
-}
+// 0067: 닫힌 · 열린 공 (15 도트) 도 날아가는 공과 같은 그림 (ballArt 15 · 0°) — 예전엔 따로 그려서 테두리가 마름모처럼 보였음
+function ballFrame(open, style = 'red') { return ballArt(15, 0, open, style); }
 // 공 그림 하나 (닫힘) → 작은 캔버스 (앱 화면의 아이콘용, 예: 사파리존 남은 볼). k = CSS 배율
 export function ballCanvas(style = 'red', k = 2) {
   const c = document.createElement('canvas'); c.width = 15; c.height = 15; c.className = 'ball-ico';
@@ -227,9 +208,14 @@ const BALL_A = 48, BALL_D0 = 5, BALL_D1 = 22;
 const ballLift = (d) => Math.max(2, Math.round(d * 4 / 15));   // 열린 뚜껑이 올라가는 칸
 const HEX = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 // 지름 d · 각도 ang (도, 시계 방향) · 열림 → px(x, y, 색): y 는 뚜껑 자리 (ballLift) 를 위에 둔 칸
+// 0067 단추 = 공 가운데에서 잰 도트 거리² (돌려도 같은 모양). 홀수 공은 가운데가 도트, 짝수 공은 가운데가 도트 사이라 따로:
+//   하얀 판  ≤17: 홀수 3×3 · 짝수 2-4-4-2  /  ≥18: 홀수 3-5-5-5-3 · 짝수 4-6-6-6-6-4
+//   검은 테두리 = 하얀 판 바깥 한 칸 (모서리는 빠짐 → 둥글게)
+const BTN_I = (d) => (d <= 17 ? (d % 2 ? 3 : 3.5) : (d % 2 ? 6.5 : 10));
+const BTN_O = (d) => (d <= 17 ? (d % 2 ? 6.5 : 10) : (d % 2 ? 13.5 : 20));
 export function ballArt(d, ang, open, style = 'red') {
   const P = BALL_COL[style] || BALL_COL.red; const hafs = style === 'hafs'; const saf = style === 'safari';
-  const c = (d - 1) / 2, r2 = (d / 2 - 0.36) ** 2, k = 15 / d, L = ballLift(d);
+  const c = (d - 1) / 2, r2 = (d / 2 - 0.2) ** 2, k = 15 / d, L = ballLift(d);   // 0067: 반지름을 조금 키워 위 · 아래 · 옆이 평평한 둥근 도트 원 (예전 −0.36 = 마름모처럼 보임)
   const co = Math.cos(ang * Math.PI / 180), si = Math.sin(ang * Math.PI / 180);
   const inside = (x, y) => x >= 0 && y >= 0 && x < d && y < d && (x - c) ** 2 + (y - c) ** 2 <= r2;
   return (px) => {
@@ -247,8 +233,7 @@ export function ballArt(d, ang, open, style = 'red') {
       const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
       let col;
       if (edge) col = '#182030';
-      else if (d < 13 ? u * u + v * v <= 2.01 : b2 <= 10) col = d < 13 ? (u * u + v * v <= 0.26 ? '#ffffff' : '#182030')   // 단추 (작은 공 = 화면 도트 3×3: 하얀 점 + 테두리)
-        : b2 <= 1.01 ? '#ffffff' : b2 <= 4.01 ? '#e4e8f0' : '#182030';
+      else if (u * u + v * v <= (d < 13 ? 2.01 : BTN_O(d))) col = (u * u + v * v <= (d < 13 ? 0.26 : BTN_I(d))) ? '#ffffff' : '#182030';   // 0067: 단추 = 화면 도트 기준 둥근 원 (돌려도 같은 모양) · 작은 공 = 3×3
       else if (hafs && v >= -1.5 && v < 1.5) col = v >= -0.5 && v < 0.5 ? '#ffd23f' : '#c89018';      // HAFS 금색 띠
       else if (v >= -0.5 && v < 0.5) col = '#182030';                                                 // 띠 (늘 한 도트 굵기)
       else if (v < 0) col = U >= -4.5 && U < -1.5 && V >= -5.5 && V < -2.5 ? P.hi

@@ -397,9 +397,17 @@ button.chip.btnchip[aria-pressed="true"] { background: var(--brand-dark); border
   .br-w { width: 58px; }
 }
 /* 0066: 기능 스위치 */
-.switches .switch-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgb(0 0 0 / .08); }
-.switches .switch-row > div { min-width: 0; flex: 1; word-break: keep-all; overflow-wrap: break-word; }
-.switches .switch-row > .btn { flex: none; min-width: 72px; }
+.switches { border: 3px solid #2a5bd7; }
+.switches h2 { color: #2a5bd7; }
+.switches .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 12px 14px; border-radius: 10px; border-left: 8px solid; }
+.switches .switch-row.is-on { background: #eaf7ee; border-left-color: #1e9a50; }
+.switches .switch-row.is-off { background: #fdecec; border-left-color: #c62828; }
+.switches .switch-row > div { min-width: 0; flex: 1 1 240px; word-break: keep-all; overflow-wrap: break-word; }
+.switches .sw-title { font-size: 18px; }
+.switches .sw-state { font-size: 22px; font-weight: 700; margin: 2px 0 4px; }
+.switches .switch-row > .btn { flex: none; min-height: 52px; font-size: 16px; min-width: 170px; }
 .switches .row label.stack { flex: 1; min-width: 0; }
 .gift-teacher { flex-wrap: wrap; gap: 6px; }
 .gift-teacher .btn[aria-pressed='true'] { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+.btn.code-toggle[aria-pressed='true'] { background: #2a5bd7; color: #fff; border-color: #2a5bd7; }

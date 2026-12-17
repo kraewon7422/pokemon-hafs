@@ -976,6 +976,8 @@ function mapBox(q, pos, onPick) {
 // site root for place-QR URLs (folder of this page, no trailing slash)
 const siteBase = () => new URL('.', location.href).href.replace(/\/$/, '');
 
+// 0067: 인쇄 카드에 수동 코드를 넣을지 (기기에 기억). 끄면 카드 · PNG 모두 코드 없이
+const printCode = () => localStorage.getItem('printNoCode') !== '1';
 async function tabPrint() {
   await loadQrData();
   const site = siteBase();
@@ -993,13 +995,15 @@ async function tabPrint() {
       h('div.qc-title', CONFIG.GAME_TITLE),
       cv,
       h('div.qc-name', q.name),
-      h('div.qc-code', '수동 코드: ', h('b', sec.manual_code)),
+      printCode() && h('div.qc-code', '수동 코드: ', h('b', sec.manual_code)),
       h('div.qc-id', q.id),
       h('button.btn.small.no-print', { onclick: () => savePng(q, sec, url) }, 'PNG 저장'));
   });
 
   const bar = h('div.box.stack.no-print',
     h('div.row', h('h2', `인쇄용 QR 카드 (${cards.length}장)`), h('span', { style: { flex: 1 } }),
+      h('button.btn.code-toggle', { 'aria-pressed': String(!printCode()), title: '카드 아래 수동 코드를 빼고 인쇄해요',
+        onclick: () => { localStorage.setItem('printNoCode', printCode() ? '1' : '0'); rerender(); } }, printCode() ? '코드 없이 인쇄' : '✓ 코드 없이 (켜짐)'),
       h('button.btn.go', { onclick: () => window.print(), disabled: !cards.length }, '🖨 인쇄')),
     h('p.small-txt', '활성 상태인 고정 QR만 나와요. A4 한 장에 2장씩 인쇄돼요 (QR 약 9cm). 코팅해서 2장씩 붙이세요.'),
     h('p.small-txt', 'QR 주소: ', h('span.mono', site + '/s#…')),
@@ -1012,7 +1016,8 @@ async function tabPrint() {
 function savePng(q, sec, url) {
   const qr = drawQR(document.createElement('canvas'), url, { cell: 20, margin: 4 });
   const pad = 40, W = qr.width + pad * 2;
-  const H = qr.height + 330;
+  const code = printCode();
+  const H = qr.height + (code ? 330 : 250);
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -1024,8 +1029,8 @@ function savePng(q, sec, url) {
   g.drawImage(qr, pad, 100);
   const y0 = 100 + qr.height;
   g.font = font(56, true); g.fillText(q.name, W / 2, y0 + 70, W - pad * 2);
-  g.font = font(48); g.fillText(`수동 코드: ${sec.manual_code}`, W / 2, y0 + 150);
-  g.font = font(28); g.fillStyle = '#555'; g.fillText(q.id, W / 2, y0 + 205);
+  if (code) { g.font = font(48); g.fillText(`수동 코드: ${sec.manual_code}`, W / 2, y0 + 150); }
+  g.font = font(28); g.fillStyle = '#555'; g.fillText(q.id, W / 2, y0 + (code ? 205 : 130));
   c.toBlob((blob) => {
     if (!blob) { toast('PNG를 만들지 못했어요.'); return; }
     const a = h('a', { href: URL.createObjectURL(blob), download: `QR_${q.id}_${q.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.png` });
@@ -2955,7 +2960,7 @@ function switchesCard(set) {
   const on = (k) => (set[k] ? isOn(set[k].value) : true);
   const row = (key, title, onText, offText, warnOff) => {
     const cur = on(key);
-    const btn = h('button.btn' + (cur ? '' : '.go'), { disabled: !set[key] }, cur ? '끄기' : '켜기');
+    const btn = h('button.btn' + (cur ? '.primary' : '.go'), { disabled: !set[key] }, cur ? `${title.split(' (')[0]} 끄기` : `${title.split(' (')[0]} 켜기`);
     btn.onclick = async () => {
       const ok = await confirmBox(cur ? `${title} 끄기` : `${title} 켜기`, [cur ? warnOff : onText, '학생 폰에는 1분 안에 바뀌어요.'], { ok: cur ? '끄기' : '켜기', danger: cur });
       if (!ok) return;
@@ -2966,8 +2971,8 @@ function switchesCard(set) {
         rerender();
       });
     };
-    return h('div.switch-row',
-      h('div', h('b', title), h('div.small-txt', { class: cur ? 'ok-txt' : 'warn-txt' }, cur ? '● 켜짐' : '■ 꺼짐'),
+    return h(cur ? 'div.switch-row.is-on' : 'div.switch-row.is-off',
+      h('div', h('b.sw-title', title), h(cur ? 'div.sw-state.ok-txt' : 'div.sw-state.warn-txt', cur ? '● 켜짐 (ON)' : '■ 꺼짐 (OFF)'),
         h('p.small-txt.muted', cur ? onText : offText),
         set[key] ? h('p.small-txt.muted', `마지막 변경: ${fmtTime(set[key].updated_at)}`) : h('p.warn-txt', `${key} 설정이 없어요 (마이그레이션 0066 필요).`)),
       btn);
@@ -2976,7 +2981,7 @@ function switchesCard(set) {
   const saveWhen = h('button.btn.small', '저장');
   saveWhen.onclick = () => busy(saveWhen, async () => { await saveSetting('qr_open_text', when.value.trim()); toast('저장했어요.'); });
   return h('div.box.stack.switches',
-    h('h2', '기능 스위치'),
+    h('h2', '기능 스위치 (미리 공개 ↔ 본 축제)'),
     h('p.small-txt', '축제 전 미리 공개 (예: 사파리존 · 배틀만) 와 본 축제를 여기서 바꿔요. 끄면 학생 앱에서 그 기능이 "곧 열려요" 로 바뀌고, 튜토리얼도 켜진 기능만 보여 줘요. 나중에 켜면 학생이 앱을 열 때 "새로 열렸어요!" 안내가 한 번 나와요.'),
     row('qr_open', 'QR 받기 (장소 · 대형 화면 QR)', '학생이 장소 QR을 찍으면 티켓이 생겨요.', '지금은 QR을 찍어도 티켓이 안 생겨요. 학생 앱 QR 단추 = "곧 열려요" + 사파리존 안내.',
       '끄면 QR을 찍어도 티켓이 생기지 않아요. 이미 받은 티켓 · 포켓몬은 그대로예요.'),
