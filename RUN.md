@@ -190,6 +190,6 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 
 ## 0067 다듬기
 - QR 인쇄: [코드 없이 인쇄] 단추 (오른쪽 위) — 켜면 카드 · PNG 에서 수동 코드를 뺌 (이 기기에 기억). 다시 누르면 코드 포함.
-- 잡기 배경: 발전소 · 용암 · 용의 굴 = `python tools/draw_catch_zone_bg_v3.py` (동굴도 덧그림). v2 (`draw_catch_zone_bg.py`) 를 다시 돌렸다면 그 뒤에 v3 도 돌려야 함.
+- 잡기 배경: 순서대로 `python tools/draw_catch_zone_bg.py` (v2) → `python tools/draw_catch_zone_bg_v3.py` (동굴 덧그림) → `python tools/draw_catch_zone_bg_v4.py` (용의 굴 석상 · 용암 · 발전소 · 눈밭; 밤은 원래 그림 그대로 — 밤을 다시 만들려면 `python tools/draw_catch_bg.py`). 앞 단계를 다시 돌렸다면 뒤 단계도 다시.
 - 공 그림: catch.js `ballArt` 하나로 (HUD 아이콘 · 놓인 공 · 날아가는 공 · 흔들리는 공 모두 같은 둥근 도트 원).
 - 확인: `C:/dev/tools/pw-webkit/_bg67.mjs <port>` (구역 배경 360 · 390 · 1440 + 공 던지기 프레임), `_adm67.mjs` (스위치 카드 · 코드 없이 인쇄).

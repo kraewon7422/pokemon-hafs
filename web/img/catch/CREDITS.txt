@@ -7,3 +7,5 @@ All CC0. Credit is not required but given with thanks. Sky gradients, sun, stars
 Zone backgrounds (shore.png = beach/pond, desert.png, cave.png, snow.png, lava.png, plant.png = power plant, dragon.png = dragon den) are drawn entirely by tools/draw_catch_zone_bg.py (v2, 2026-11-06): original pixel art made in code, no third-party images.
 
 v3 (2026-12-17): plant.png, lava.png and dragon.png were redrawn by tools/draw_catch_zone_bg_v3.py (also original pixel art made in code, no third-party images). The other zone backgrounds are still v2.
+
+v4 (2026-12-17, tools/draw_catch_zone_bg_v4.py — run after v2 and v3): dragon.png (stone statue: a dragon head pixel drawing by the project owner, placed dot for dot at 4x and recoloured to stone), lava.png (stratovolcano from a height map with gullies, lava that follows the gullies and branches, cracked basalt floor with curving lava rivers), plant.png (moon/stars windows, Tesla coils, copper pipes, warning lights, branching lightning), snow.png (ridged mountains with snow caps and rock). night.png is the original from tools/draw_catch_bg.py (unchanged by v4). Everything else is original pixel art drawn in code.
