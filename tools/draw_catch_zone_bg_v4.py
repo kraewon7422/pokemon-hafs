@@ -1,8 +1,11 @@
-"""잡기 화면 구역 배경 v4 (2026-12-18) — v3 를 더 다듬음.
-- 용의 굴 (dragon): 벽에 붙은 납작한 가면 → 옆을 보는 큰 용 머리 (외곽선 · 4~5단 명암 · 비늘 · 휘어진 뿔 · 가시 · 빛나는 세로 동공 눈 · 이빨).
-- 용암 지대 (lava): 하늘 그라데이션 + 겹 구름 · 면 나뉜 화산 (빛 · 그림자 · 금 · 분화구 테두리) · 모양 있는 바위.
+"""잡기 화면 구역 배경 v4 (2026-12-17) — v3 를 더 다듬음.
+- 용의 굴 (dragon): 프로젝트 주인이 직접 그린 용 머리 도트 (STATUE, 40×38) 를 점 하나하나 그대로 4배로 옮기고 돌 색으로 바꾼 석상.
+  (예전 코드 용 머리 dragon_head() 는 참고용으로 남겨 두고 안 씀)
+- 용암 지대 (lava, v4b): 높이 지도 (원뿔 + V 자 골짜기) 로 칠한 화산 · 골짜기를 따라 흐르고 갈라지는 용암 · 들쭉날쭉한 분화구 입술 ·
+  각진 바위 (접지 그림자) · 갈라진 현무암 바닥 + 구불구불한 용암 강. 하늘 · 구름 · 연기는 lava_v4a() 그대로.
 - 발전소 (plant): 구리 코일 · 흰 심이 있는 번개 · 창 (달빛) · 따뜻한 색 (주황 등 · 빨간 경고등).
-- 밤 (night) 바닥 풀결 · 반딧불, 눈밭 (snow) 산 능선 · 그림자.
+- 눈밭 (snow): 산 능선 · 그림자 · 눈 모자.
+- 밤 (night) 은 안 바꿈 (원래 tools/draw_catch_bg.py 그림). night() 는 남아 있지만 main() 에서 안 씀.
 외부 그림 없음 (참고 그림은 '모양 · 명암 방식' 만 보고 새로 그림). 지평선 HOR · 포켓몬 자리 SPOT 은 v2 와 같음.
 맨 윗줄 · 맨 아랫줄 색 = catch.js EDGE 와 같아야 함 (v3 와 같은 값 → catch.js 는 그대로).
 사용법: python tools/draw_catch_zone_bg_v4.py   (v2 · v3 를 다시 돌렸다면 그 뒤에 v4 도)
@@ -215,6 +218,70 @@ def dragon_head(im, rnd):
         d.polygon([(x - 2, y), (x + 3, y), (x + 1, y - L)], fill=hexc('d8d0f0') + (255,), outline=INK + (255,))
 
 
+# 용 석상: 사용자가 직접 그린 용 (40×38 도트) 을 점 하나하나 그대로 옮기고 색만 돌 색으로 바꿈 (2026-12-18 요청).
+# 글자 → 색: o 외곽선 · p 그늘 (원래 보라) · r 몸 (원래 빨강) · l 뿔 그늘 · w 뿔 · 이빨 · 눈 (원래 흰색) · b · c 목 앞 (원래 주황 2단).
+STATUE = """
+..............oooooo....................
+.......oooooooolllloo...................
+.......owwwwwwwoollllo..................
+........owwwwwwwoollllo.................
+.........oowwwwwwwollllo................
+..........ooowwwwwwollllo...............
+..........oooowwwwwwoolllo..............
+.........opppoooooooooollloo............
+........opppppoorrrrrrroopppo...........
+.......oppprrporrrrrrrrrropppo..........
+......opprrrrorrrrrrrrrrrropppo.........
+.....opprrrrrorrrrrrrrrrrrropppo........
+....oppprrrrporrrrrrrrrrrrrrppppo.......
+...oppprrrrrorrrrrrroooorrrrppppo.......
+...oppprrrrporrrrrrroowworrrpppoo.......
+..oppporrrorrrrrrrrrpowwwprrpppoo.......
+..oppoorrrorrrrrrrrrrpowwprrrrppo.......
+..opoporroorrrrrrprrrrpoorrrrrrppo......
+.ooopporoporrrrrprrrrrrrrrrrrrrrrpo.....
+.oppppooproorrrrprrrrooorrrrrrrrrppo....
+.opppporrrporrrrpprrrooworrrrrppppppo...
+.opppprrrrroorrrpprrroowworrrprrrrppoooo
+oopppprrrrrpoorrporrrpoowworrrpoorpprrro
+opppporrrorroooppporrrpowwworrpoorrroopo
+opppoorroporooooppoorrrowowworropprpoppo
+oppoporoprpooccbooooorrowoowwoppppppppo.
+opoppooprrrocccbbboooorrowoowwooooooooo.
+.opppoprrrroccbbbbo..oorrowoowwwwllo....
+.oppporrrrroocbbooo...oorrowloowwllo....
+.ooppprorrrocoooboo....oorrollllppo.....
+..opppoorrrocbbbbbo.....oorrrrpppo......
+..oppopporrocbbbbbo......oorrrppo.......
+..oporrrporocccbbooo......oppppo........
+...oorrrrpooooooobbbo.....ooooo.........
+.....oorrrpocccbbbbbo...................
+.......oorpooccbbbboo...................
+........oooooccccboo....................
+..........oooooooo......................
+"""
+STONE = {'o': hexc('17121f'), 'p': hexc('4a4260'), 'r': hexc('7a7389'), 'l': hexc('9a93ad'), 'w': hexc('c4bdcc'), 'b': hexc('645a68'), 'c': hexc('8e8490')}   # 방 보랏빛을 조금 받은 돌 (그늘 = 더 보라, 밝은 곳 = 회백)
+
+
+def statue(im, x0, y0, k=4):
+    """석상을 k 배 크기로 (도트 하나 = k×k 칸 그대로). 먼저 벽에 드리운 그림자."""
+    rows = [r for r in STATUE.strip('\n').split('\n')]
+    px = im.load()
+    for j, row in enumerate(rows):                            # 그림자 (오른쪽 아래로 5px, 벽만 어둡게)
+        for i, ch in enumerate(row):
+            if ch == '.': continue
+            for dy in range(k):
+                for dx in range(k):
+                    x, y = x0 + i * k + dx + 5, y0 + j * k + dy + 4
+                    if 0 <= x < W and 0 <= y < HOR - 22: px[x, y] = shade(px[x, y][:3], 0.55) + (255,)
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch == '.': continue
+            for dy in range(k):
+                for dx in range(k): px[x0 + i * k + dx, y0 + j * k + dy] = STONE[ch] + (255,)
+    return len(rows[0]) * k, len(rows) * k
+
+
 def dragon():
     rnd = random.Random(51)
     im = Image.new('RGBA', (W, H)); px = im.load(); d = ImageDraw.Draw(im)
@@ -232,7 +299,7 @@ def dragon():
     # 용 뒤에서 비치는 보랏빛 (어둠 속에서 떠오르게)
     glow(im, 150, 120, 130, 100, hexc('6a3ac0'), 0.32)
     glow(im, 120, 130, 70, 50, hexc('9a60f0'), 0.2)
-    dragon_head(im, rnd)
+    sw_, sh_ = statue(im, (W - 160) // 2, HOR - 22 - 152)     # 4배 = 160×152, 맨 위 계단 위에 섬
     # ── 양쪽 기둥 + 화로 (보랏빛 불꽃), 용 앞에 ──
     PIL_ = [hexc('0a0716'), hexc('2a2248'), hexc('40366a'), hexc('5c5092'), hexc('8478be')]
     for cx in (20, 250):
@@ -287,7 +354,7 @@ def sky_grad(im, y0, y1, stops):
             px[x, y] = (stops[i + 1] if t > (BAYER[y & 3][x & 3] + 0.5) / 16 else stops[i]) + (255,)
 
 
-def lava():
+def lava_v4a():
     rnd = random.Random(41)
     im = Image.new('RGBA', (W, H)); px = im.load(); d = ImageDraw.Draw(im)
     sky_grad(im, 0, HOR, [hexc('160c12'), hexc('221018'), hexc('34141c'), hexc('4e1a1e'), hexc('702622'), hexc('9a3a26'), hexc('c45a2c'), hexc('e07a34')])
@@ -328,7 +395,7 @@ def lava():
             ox = srnd.uniform(-1, 1) * r * 0.9 + 7 * math.sin(k / 1.7); oy = srnd.uniform(-0.5, 0.4) * r
             m |= ell(VC + ox, y + oy, r * srnd.uniform(0.55, 0.85), r * srnd.uniform(0.45, 0.65))
         volume(im, m, SM, light=(0.3, 1.0), depth=0.45, tilt=-0.35 + k * 0.04)
-    glow(im, VC, VT - 4, 70, 44, hexc('ff8a30'), 0.45)
+    glow(im, VC, VT - 4, 46, 26, hexc('ff8a30'), 0.28)
     volume(im, cone, VOL, light=(-1.0, -0.25), depth=0.9, tilt=0.25, outline=hexc('120808'))
     # 골짜기 (분화구에서 아래로 갈라지는 줄: 오른쪽 = 그늘, 왼쪽 = 빛) → 면이 나뉜 산
     gl = []
@@ -391,6 +458,341 @@ def lava():
     im.paste(floor.crop((0, HOR + 1, W, H)), (0, HOR + 1))
     edges(im, 'lava')
     return im
+
+
+# ── 용암 지대 v4b (2026-12-18): 조사한 원칙대로 다시 ──
+# · 실루엣: 위는 가파르고 아래로 퍼지는 오목한 성층 화산 + 한쪽이 무너진 분화구 + 오른쪽 어깨 능선
+# · 명암: 높이 지도 (원뿔 + 방사형 골짜기 + 지층) → 빛 (왼쪽 위 + 용암 불빛) → 색상 이동 단계 (그늘 = 보라빛 고동, 밝은 면 = 황토)
+# · 덩어리: 디더링 대신 큰 덩어리 + 외톨이 점 지우기
+# · 용암: 분화구에서 '골짜기를 따라' 내려가게 (높이 지도에서 낮은 쪽으로) → 저절로 굽고 갈라짐. 노란 심 → 주황 → 빨강 → 검은 껍질, 옆 바위에 불빛
+VPAL = [hexc('1a0c14'), hexc('2a1320'), hexc('3e1d28'), hexc('57292c'), hexc('743a30'), hexc('97543a'), hexc('bd7442')]
+LAVA_C = [hexc('fff6c0'), hexc('ffd24a'), hexc('ff9a2a'), hexc('e8541e'), hexc('a02a18'), hexc('4a1a14')]
+
+
+def tidy(im, mask, passes=1):
+    """외톨이 점 지우기: 상하좌우 4칸이 모두 같은 다른 색이면 그 색으로."""
+    px = im.load()
+    for _ in range(passes):
+        ys, xs = np.nonzero(mask)
+        ch = []
+        for y, x in zip(ys.tolist(), xs.tolist()):
+            if 0 < x < W - 1 and 0 < y < H - 1:
+                n = [px[x - 1, y], px[x + 1, y], px[x, y - 1], px[x, y + 1]]
+                if n[0] == n[1] == n[2] == n[3] and n[0] != px[x, y]: ch.append((x, y, n[0]))
+        for x, y, c in ch: px[x, y] = c
+
+
+def crater_rim(im, cx, cy, rnd):
+    """분화구: 들쭉날쭉한 테두리 (뒤 입술 높고 어둡게 · 앞 입술 밝고 용암이 넘친 홈 3곳) + 안쪽 용암 (뜬 껍질 조각 · 뜨거운 금)."""
+    px = im.load()
+    glow(im, cx + 3, cy - 4, 30, 14, hexc('ff8a30'), 0.3)
+    RX, RY = 18, 5.2
+    r = random.Random(77)
+    ang = np.linspace(0, 2 * math.pi, 40, endpoint=False)
+    rad = [1 + 0.16 * math.sin(a * 3 + 1) + 0.1 * math.sin(a * 7 + 2) + r.uniform(-0.08, 0.08) for a in ang]
+    outer = [(cx + math.cos(a) * RX * k, cy + math.sin(a) * RY * k) for a, k in zip(ang, rad)]
+    inner = [(cx + math.cos(a) * RX * k * 0.72, cy + 0.6 + math.sin(a) * RY * k * 0.62) for a, k in zip(ang, rad)]
+    om = poly(outer, smooth=False); imk = poly(inner, smooth=False)
+    notches = [cx + u * 16 for u in (-0.42, 0.02, 0.48)]          # 용암 줄기가 시작하는 자리 = 앞 입술 홈
+    ys, xs = np.nonzero(om & ~imk)
+    for y, x in zip(ys.tolist(), xs.tolist()):
+        front = y >= cy + 0.5
+        if front and any(abs(x - n) < 2.2 for n in notches):
+            px[x, y] = LAVA_C[1 if abs(x - min(notches, key=lambda n: abs(x - n))) < 1.2 else 2] + (255,); continue
+        if front:                                                # 앞 입술: 용암 불빛을 위에서 받아 밝음
+            k = (y - cy) / RY
+            px[x, y] = (VPAL[6] if k < 0.35 else VPAL[5] if k < 0.7 else VPAL[4]) + (255,)
+        else:                                                    # 뒤 입술: 안쪽 벽 = 불빛에 붉게
+            px[x, y] = (hexc('c4562a') if y > cy - RY * 0.55 else VPAL[4]) + (255,)
+    # 테두리 바깥 외곽선 (뒤쪽만 = 하늘과 구분)
+    er = cv2.erode(om.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    for y, x in zip(*np.nonzero(om & ~er)):
+        if y < cy: px[int(x), int(y)] = VPAL[0] + (255,)
+    # 뒤 입술 위 들쭉날쭉한 바위 이빨 (분화구 실루엣이 매끈한 타원으로 안 보이게)
+    for (dx, h, w) in ((-17, 3, 3), (-13, 6, 4), (-8, 4, 3), (-3, 7, 4), (2, 3, 3), (7, 5, 4), (12, 2, 3), (16, 4, 3)):
+        x0 = cx + dx; yb = int(cy - RY * 0.75 + abs(dx) / 18 * 3)
+        tooth = [(x0 - w / 2, yb + 1), (x0 + rnd.uniform(-1, 1), yb - h), (x0 + w / 2, yb + 1)]
+        tm = poly(tooth, smooth=False)
+        for y, x in zip(*np.nonzero(tm)):
+            px[int(x), int(y)] = (VPAL[2] if x < x0 else VPAL[1]) + (255,)
+        er2 = cv2.erode(tm.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        for y, x in zip(*np.nonzero(tm & ~er2)):
+            if y < yb: px[int(x), int(y)] = VPAL[0] + (255,)
+    # 안쪽 용암: 가운데 하얗게 뜨겁고 가장자리 주황 · 둥둥 뜬 검은 껍질 조각 · 뜨거운 금
+    for y, x in zip(*np.nonzero(imk)):
+        q = math.hypot((x - cx) / (RX * 0.72), (y - cy - 0.6) / (RY * 0.62))
+        c = LAVA_C[0] if q < 0.3 else LAVA_C[1] if q < 0.6 else LAVA_C[2] if q < 0.85 else LAVA_C[3]
+        px[int(x), int(y)] = c + (255,)
+    for (dx, dy, w) in ((-8, 0, 3), (5, 1, 2), (9, -1, 2), (-3, 2, 2)):
+        for k in range(w):
+            x, y = cx + dx + k, cy + dy
+            if imk[y, x]: px[x, y] = LAVA_C[4 if k == 0 else 5] + (255,)
+
+
+def lava():
+    rnd = random.Random(41)
+    base = lava_v4a()                                          # 하늘 · 구름 · 연기 · 먼 산 은 그대로 가져옴 (화산 뒤 배경)
+    im = base.copy(); px = im.load(); d = ImageDraw.Draw(im)
+    VC, VT = 146, 80
+    # 하늘 · 먼 산만 남기려고 예전 화산 자리를 먼저 덮음: 예전 화산 (VT 96) 보다 새 화산이 크므로 새 실루엣으로 그대로 덮임
+    def halfw(y, x_side):
+        t = max(0.0, (y - VT) / (HOR - VT))
+        w = 16 + 120 * t ** 1.7 + 26 * t                      # 오목한 비탈 (위 가파르고 아래 퍼짐)
+        if x_side > 0: w += 14 * math.exp(-((t - 0.42) / 0.16) ** 2)   # 오른쪽 어깨
+        return w
+    cone = np.zeros((H, W), bool)
+    edge_noise = [2.0 * math.sin(y / 3.3) + 1.4 * math.sin(y / 1.7 + 1) for y in range(H)]
+    for y in range(VT, H):
+        for side in (-1, 1):
+            w = halfw(y, side) + edge_noise[y] * (0.4 + 0.6 * min(1, (y - VT) / 40))
+            xs_ = range(VC, int(VC + w) + 1) if side > 0 else range(int(VC - w), VC + 1)
+            for x in xs_:
+                if 0 <= x < W: cone[y, x] = True
+    # 분화구 테두리: 왼쪽 높고 오른쪽 무너짐 (V 자 홈)
+    for x in range(VC - 20, VC + 21):
+        u = (x - VC) / 20
+        top = VT - 5 * max(0, 1 - abs(u + 0.45) * 2.2) - 2 * max(0, 1 - abs(u - 0.5) * 3) + (4 if 0.05 < u < 0.35 else 0)
+        for y in range(int(top), VT + 2):
+            if 0 <= y < H: cone[y, x] = True
+    # 높이 지도: 원뿔 단면 + 방사형 골짜기 (위에서 아래로 갈수록 깊고 넓게, 살짝 휨) + 지층
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    t = np.clip((yy - VT) / (HOR - VT), 0, 1)
+    hw = 16 + 120 * t ** 1.7 + 26 * t
+    u = (xx - VC) / np.maximum(hw, 1)
+    ang = np.arctan2(xx - VC, (yy - VT + 18))                 # 꼭대기에서 퍼지는 각도
+    wob = 0.10 * np.sin(yy / 19.0) + 0.05 * np.sin(yy / 7.0 + 1.3)          # 골짜기가 곧지 않게 살짝 휨
+    gul = -1.0 * np.abs(np.sin(ang * 5.5 + 0.4 + wob * 6)) - 0.45 * np.abs(np.sin(ang * 13.0 + 1.1 + wob * 9))   # V 자 골 (날카로운 바닥 · 둥근 등성이)
+    hmap = np.sqrt(np.clip(1 - u * u, 0, 1)) * 26 + gul * (1.5 + 5.5 * t)
+    gy, gx = np.gradient(cv2.GaussianBlur(hmap, (0, 0), 0.9))
+    L = np.array([-0.75, -0.45, 0.55]); L = L / np.linalg.norm(L)
+    nl = np.sqrt(gx * gx + gy * gy + 1)
+    lum = (-gx * L[0] - gy * L[1] + L[2]) / nl
+    lum = np.clip((lum - 0.15) / 0.8, 0, 1) - 0.18 * t        # 아래로 갈수록 조금 어둡게 (안개 · 그림자)
+    lvl = np.clip(np.round(lum * (len(VPAL) - 2)), 0, len(VPAL) - 2).astype(int)
+    ys, xs = np.nonzero(cone)
+    for y, x in zip(ys.tolist(), xs.tolist()): px[x, y] = VPAL[lvl[y, x]] + (255,)
+    tidy(im, cone, 2)
+    # 지층 (짧은 가로 금 · 덩어리, 밝은 면에서만 한 단 어둡게) + 바위 결 반짝임
+    for _ in range(260):
+        x, y = rnd.randrange(VC - 150, VC + 150), rnd.randrange(VT + 12, HOR - 2)
+        if 0 <= x < W - 6 and cone[y, x] and lvl[y, x] >= 3:
+            n = rnd.randint(2, 6)
+            for k in range(n):
+                if cone[y, x + k]: px[x + k, y] = VPAL[max(0, lvl[y, x + k] - 1)] + (255,)
+            if rnd.random() < 0.5 and cone[y - 1, x + 1]: px[x + 1, y - 1] = VPAL[min(len(VPAL) - 1, lvl[y, x] + 1)] + (255,)
+    # 외곽선 (아래 3분의 1 은 지평선 안개로 흐리게 — 외곽선 없음)
+    er = cv2.erode(cone.astype(np.uint8), np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], np.uint8)) > 0
+    for y, x in zip(*np.nonzero(cone & ~er)):
+        if y < HOR - 40: px[int(x), int(y)] = VPAL[0] + (255,)
+    # 분화구 안 (불빛) + 테두리 빛
+    glow(im, VC + 4, VT - 2, 40, 22, hexc('ff8a30'), 0.4)
+    crater_rim(im, VC + 1, VT, rnd)
+    # ── 용암 줄기: 골짜기를 따라 아래로 (높이 지도에서 낮은 쪽 + 관성) ──
+    flows = []
+    for (u0, wmax, seed) in ((-0.42, 3.2, 1), (0.48, 3.6, 2), (0.02, 2.2, 3), (-0.85, 1.6, 4), (0.86, 1.8, 5)):
+        r = random.Random(seed); uu = u0; vu = 0.0; path = []
+        for y in range(VT + 3, HOR + 1):
+            w_ = 16 + 120 * ((y - VT) / (HOR - VT)) ** 1.7 + 26 * (y - VT) / (HOR - VT)
+            x = VC + uu * w_; xi = int(round(x))
+            if not (2 <= xi < W - 2) or abs(uu) > 0.97: break
+            g = (gul[y, xi + 1] - gul[y, xi - 1]) / 2            # 골짜기 쪽 (낮은 쪽) 으로 끌림
+            vu = vu * 0.82 - g * 2.2 / w_ + r.uniform(-0.6, 0.6) / w_
+            uu += vu
+            path.append((VC + uu * w_, y))
+        flows.append((path, wmax, seed))
+    def draw_flow(path, wmax, seed):
+        r = random.Random(seed * 7); n = len(path)
+        for i, (x, y) in enumerate(path):
+            f = i / max(1, n - 1)
+            w = 1.1 + wmax * (0.4 + 0.6 * f) * (1 + 0.2 * math.sin(i / 5.0 + seed))
+            xp = path[i - 1][0] if i else x                      # 윗줄과 끊기지 않게: 옆으로 꺾인 만큼 이어서 칠함
+            lo, hi = min(x, xp), max(x, xp)
+            for xx_ in range(int(lo - w - 3), int(hi + w + 4)):
+                if not (0 <= xx_ < W) or y >= HOR or not cone[y, xx_]: continue
+                dx_ = 0 if lo <= xx_ <= hi else min(abs(xx_ - lo), abs(xx_ - hi))
+                q = dx_ / max(0.6, w)
+                if q <= 1.0:
+                    k = 0 if q < 0.22 and f < 0.75 else 1 if q < 0.45 else 2 if q < 0.7 else 3 if q < 0.9 else 4
+                    if f > 0.35 and q < 0.9 and (i * 3 + xx_ * 5) % 19 == 0: k = 5          # 굳은 껍질 조각
+                    if f > 0.7 and k < 2: k = 2                                          # 아래쪽은 식어서 덜 노랗게
+                    px[xx_, y] = LAVA_C[k] + (255,)
+                elif q <= 1.0 + 3.2 / max(0.6, w):                                      # 옆 바위에 비친 불빛 (2~3px)
+                    c = px[xx_, y][:3]
+                    if c in VPAL: px[xx_, y] = mix(c, hexc('d8602a'), 0.45 if q < 1 + 1.6 / max(0.6, w) else 0.22) + (255,)
+        # 줄기 아래 끝에 고인 용암 웅덩이 빛
+        if path: glow(im, path[-1][0], min(HOR - 2, path[-1][1]), 16, 6, hexc('ff8a30'), 0.35)
+    for f_ in flows: draw_flow(*f_)
+    # 갈래: 큰 줄기 두 개에서 중간에 한 번씩 갈라짐
+    for (pi, at, dx, seed) in ((0, 0.45, -1, 11), (1, 0.5, 1, 12)):
+        path = flows[pi][0]
+        if len(path) < 20: continue
+        i0 = int(len(path) * at); x, y0 = path[i0]; r = random.Random(seed); bp = []
+        vx = dx * 0.9
+        for y in range(int(y0), HOR + 1):
+            vx = vx * 0.9 + dx * 0.08 + r.uniform(-0.15, 0.15); x += vx
+            if not (0 <= int(x) < W) or not cone[min(H - 1, y), int(x)]: break
+            bp.append((x, y))
+        draw_flow(bp, 2.6, seed)
+    # 분출 알갱이 (위로)
+    for k in range(70):
+        a_ = rnd.uniform(-0.8, 0.8); rr = rnd.uniform(3, 40)
+        x = int(VC + 2 + math.sin(a_) * rr * 0.9); y = int(VT - 4 - math.cos(a_) * rr * 1.1 + (rr / 40) ** 2 * 8)
+        if 0 <= x < W - 1 and 0 <= y < H:
+            c = LAVA_C[0] if rr < 10 else LAVA_C[1] if rr < 22 else LAVA_C[2] if rr < 32 else LAVA_C[3]
+            px[x, y] = c + (255,)
+            if rr < 18: px[x + 1, y] = c + (255,)
+    # 지평선 안개 (화산 발치를 뒤 하늘 색으로 살짝 — 깊이감)
+    lava_floor(im, rnd)
+    # ── 화산 발치 돌무더기 띠: 지평선 일자 경계를 들쭉날쭉하게 (산 쪽은 두껍게) · 용암 줄기는 띠를 뚫고 바닥까지 ──
+    rf = random.Random(19)
+    prof = [0.0] * W
+    for (cx_, a_, w_) in [(rf.uniform(0, W), rf.uniform(2, 5), rf.uniform(6, 20)) for _ in range(26)]:
+        for x in range(W): prof[x] += a_ * math.exp(-((x - cx_) / w_) ** 2)
+    lava_cols = {x for x in range(W) if px[x, HOR][:3] in LAVA_C}
+    hw0 = halfw(HOR, 1)
+    for x in range(W):
+        cen = max(0.0, 1 - abs(x - VC) / (hw0 + 30))                  # 화산 가운데일수록 치마가 길게 퍼짐
+        depth = int(2 + 16 * cen ** 1.3 + prof[x] * (0.8 + cen))
+        depth = min(depth, 26)
+        src = px[x, HOR][:3]
+        for y in range(HOR + 1, HOR + 1 + depth):
+            if y >= H - 1 or in_spot(x, y, 2): continue
+            k = (y - HOR) / max(1, depth)
+            if x in lava_cols or (x - 1 in lava_cols and x + 1 in lava_cols):
+                px[x, y] = LAVA_C[2 if k < 0.6 else 3] + (255,); continue
+            if BAYER[y & 3][x & 3] < (k - 0.6) * 40: continue                   # 맨 아래만 바닥과 성기게 섞임
+            lv = lvl[min(H - 1, y), x] - int(k * 2.2)                           # 화산 명암 지도를 그대로 아래로 이어 감 (점점 어둡게)
+            c = VPAL[max(1, min(len(VPAL) - 2, lv))]
+            px[x, y] = c + (255,)
+        yb = HOR + 1 + depth                                                     # 치마 끝 아래 그림자 한 줄
+        if yb < H - 1 and not in_spot(x, yb, 2) and px[x, yb][:3] not in LAVA_C: px[x, yb] = shade(px[x, yb][:3], 0.72) + (255,)
+    # 발치 안개: 지평선을 가운데로 위아래 모두 서서히 (일자 띠 없이)
+    for y in range(HOR - 26, HOR + 22):
+        k = 1 - abs(y - HOR) / (26 if y <= HOR else 22)
+        for x in range(W):
+            if px[x, y][:3] in VPAL and BAYER[y & 3][x & 3] < k * 8: px[x, y] = mix(px[x, y][:3], hexc('8a3a2a'), 0.32) + (255,)
+    # 흩어진 돌멩이 (띠 아래 몇 개)
+    for _ in range(40):
+        x, y = rf.randrange(2, W - 3), HOR + rf.randrange(6, 22)
+        if not in_spot(x, y, 3) and px[x, y][:3] not in LAVA_C:
+            px[x, y] = VPAL[3] + (255,); px[x + 1, y] = VPAL[2] + (255,); px[x, y + 1] = hexc('140a0c') + (255,); px[x + 1, y + 1] = hexc('140a0c') + (255,)
+    # ── 앞 바위: 바닥을 그린 뒤 얹고, 아래쪽은 땅에 묻힌 채 접지 그림자 ──
+    ROCKP = [hexc('0e0809'), hexc('1c1214'), hexc('2c1e1e'), hexc('44302c'), hexc('6a4434'), hexc('a0603a')]
+    for (cx, cy, rx, ry, seed) in ((12, 232, 24, 14, 1), (46, 238, 18, 9, 2), (236, 230, 28, 15, 3), (266, 236, 14, 10, 4), (196, 240, 13, 6, 5), (92, 240, 9, 5, 6)):
+        base = cy + int(ry * 0.55)                              # 바위 밑동 (땅에 묻히는 줄)
+        for y in range(base - 2, base + 5):                      # 접지 그림자: 밑동 아래 납작한 타원, 바닥만 어둡게
+            for x in range(cx - rx - 4, cx + rx + 5):
+                if 0 <= x < W and HOR < y < H - 1:
+                    q = ((x - cx) / (rx + 4)) ** 2 + ((y - base - 1) / 3.2) ** 2
+                    if q < 1: px[x, y] = shade(px[x, y][:3], 0.55 if q < 0.6 else 0.75) + (255,)
+        # 각진 바위: 꼭짓점 몇 개짜리 다각형 (둥근 빵 모양 X) · 빛은 왼쪽 위 · 용암 불빛은 윗면 가장자리에만
+        rr = random.Random(seed + 900); n = 7
+        pts_ = []
+        for k in range(n + 1):
+            t_ = k / n; xk = cx - rx + 2 * rx * t_
+            top_ = math.sin(math.pi * t_) ** 0.6 * (ry * 2.0) * rr.uniform(0.75, 1.1)
+            pts_.append((xk + rr.uniform(-2, 2), base - top_))
+        pts_ += [(cx + rx, base), (cx - rx, base)]
+        m = poly(pts_, smooth=False); m[base + 1:, :] = False
+        volume(im, m, ROCKP, light=(-0.6, -0.8), depth=0.35, outline=hexc('0a0506'), tilt=0.6)
+        for x in range(W):                                      # 윗면 가장자리 = 뒤쪽 용암 불빛 (1px)
+            col = np.nonzero(m[:, x])[0]
+            if len(col): y0 = col.min(); px[x, y0 + 1] = mix(px[x, y0 + 1][:3], hexc('e0703a'), 0.6) + (255,)
+        # 면 나누는 금 (꼭짓점에서 아래로 짧게) → 깎인 돌 느낌
+        for (xk, yk) in pts_[2:n - 1:2]:
+            for k in range(int(ry * 0.9)):
+                x, y = int(xk + k * 0.3), int(yk + 2 + k)
+                if 0 <= x < W and m[y, x]: px[x, y] = ROCKP[1] + (255,)
+        for x in range(W):                                      # 밑동 줄: 외곽선 대신 땅과 맞닿은 어두운 줄
+            if m[base, x]: px[x, base] = hexc('140a0c') + (255,)
+    edges(im, 'lava')
+    spot(im, hexc('241618'), hexc('4a3230'), hexc('5a3c36'), hexc('140c0e'))
+    return im
+
+
+def lava_floor(im, rnd):
+    """땅: 갈라진 현무암 (비튼 보로노이 틈 · 일부만 · 틈 깊이 · 얼룩 색) + 구불구불한 용암 강 (매끈한 곡선, 폭은 원근) + 틈 사이 불빛."""
+    px = im.load()
+    G = [hexc('2a1a1c'), hexc('342224'), hexc('3c2828'), hexc('442e2c'), hexc('4e3430')]
+    sky_grad(im, HOR + 1, H, [hexc('4a2a24'), hexc('402626'), hexc('3c2828'), hexc('3a2a2a')])
+    # 갈라진 현무암: 보로노이 칸 경계를 잡음으로 비틀어 (곧은 변 X) · 일부만 남겨 (닫힌 타일 X) · 틈마다 깊이 (어두운 속 + 아래 밝은 턱)
+    def noise(sx, sy, seed):
+        r = np.random.RandomState(seed).rand(sy, sx).astype(np.float32)
+        return cv2.resize(r, (W, H), interpolation=cv2.INTER_CUBIC) * 2 - 1
+    n1, n2, n3, n4 = noise(14, 30, 1), noise(14, 30, 2), noise(7, 14, 3), noise(9, 20, 4)
+    fine = noise(60, 110, 5)
+    pts = []
+    y = HOR + 2.0; step = 4.5
+    while y < H + 20:
+        for x in np.arange(-20, W + 20, step * 2.6): pts.append((x + rnd.uniform(-step, step), y + rnd.uniform(-step * 0.4, step * 0.4)))
+        y += step; step *= 1.15
+    pts = np.array(pts); tree = cKDTree(pts * [1, 2.3])
+    ys, xs = np.mgrid[HOR + 1:H - 1, 0:W]
+    persp = 0.3 + 0.7 * (ys - HOR) / (H - HOR)
+    wx = xs + (n1[ys, xs] * 4 + fine[ys, xs] * 1.2) * persp * 2
+    wy = (ys + (n2[ys, xs] * 2 + fine[ys, xs] * 0.6) * persp) * 2.3
+    dist, idx = tree.query(np.stack([wx.ravel(), wy.ravel()], 1), k=2)
+    gap = (dist[:, 1] - dist[:, 0]).reshape(ys.shape)
+    thick = 1.2 + 2.2 * persp                                   # 가까울수록 굵은 틈
+    keep = n3[ys, xs] > -0.45                                    # 일부 경계는 지워서 칸이 이어짐 (타일처럼 안 보이게)
+    crack = (gap < thick) & keep
+    tone = np.clip(((n4[ys, xs] + fine[ys, xs] * 0.35) * 1.6 + 2).round(), 0, 4).astype(int)
+    hot = n3[ys, xs] + n1[ys, xs] * 0.5 > 0.55                   # 속에서 불빛이 새는 틈
+    Hh, Ww = ys.shape
+    for j in range(Hh):
+        y = HOR + 1 + j
+        for x in range(Ww):
+            if in_spot(x, y, 2): continue
+            if crack[j, x]:
+                core = gap[j, x] < thick[j, x] * 0.45
+                if hot[j, x]: c = hexc('ff8a2a') if core and persp[j, x] > 0.45 else hexc('c4401e')
+                else: c = hexc('120a0c') if core else hexc('1e1214')
+            elif j > 0 and crack[j - 1, x]:
+                c = mix(G[min(4, tone[j, x] + 1)], hexc('8a3a2a'), 0.35 if hot[j - 1, x] else 0.0)   # 틈 바로 아래 = 빛 받는 턱
+            else:
+                c = G[tone[j, x]]
+            px[x, y] = c + (255,)
+    # 먼 땅은 지평선 안개로 살짝 밝게 (깊이감)
+    for y in range(HOR + 1, HOR + 30):
+        k = 1 - (y - HOR) / 30
+        for x in range(W):
+            if BAYER[y & 3][x & 3] < k * 10 and not in_spot(x, y, 2): px[x, y] = mix(px[x, y][:3], hexc('6a3a2c'), 0.35) + (255,)
+    # 구불구불한 용암 강 (곡선 · 폭 원근)
+    def river(ctrl, w0, w1):
+        c = curve(ctrl, 14, closed=False)
+        for (x0, y0), (x1, y1) in zip(c, c[1:]):
+            n = int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 1
+            for k in range(n):
+                tt = k / n; x = x0 + (x1 - x0) * tt; y = y0 + (y1 - y0) * tt
+                p_ = (y - HOR) / (H - HOR); w = w0 + (w1 - w0) * p_; hh = max(1.2, w * 0.42)
+                for yy_ in range(int(y - hh - 3), int(y + hh + 4)):
+                    for xx_ in range(int(x - w - 4), int(x + w + 5)):
+                        if not (0 <= xx_ < W and HOR < yy_ < H - 1) or in_spot(xx_, yy_, 2): continue
+                        e2 = ((xx_ - x) / w) ** 2 + ((yy_ - y) / hh) ** 2
+                        if e2 < 1:
+                            lv = 0 if e2 < 0.12 else 1 if e2 < 0.35 else 2 if e2 < 0.6 else 3 if e2 < 0.85 else 4
+                            cur = px[xx_, yy_][:3]
+                            if cur in LAVA_C and LAVA_C.index(cur) <= lv: continue
+                            px[xx_, yy_] = LAVA_C[lv] + (255,)
+                        elif e2 < 2.0:
+                            cur = px[xx_, yy_][:3]
+                            if cur not in LAVA_C: px[xx_, yy_] = mix(cur, hexc('b8482a'), 0.45 if e2 < 1.4 else 0.2) + (255,)
+    river([(-12, 258), (22, 262), (52, 276), (48, 296), (18, 314), (-14, 330)], 4, 15)
+    river([(284, 246), (244, 256), (214, 272), (226, 296), (256, 318), (248, 360), (226, 400), (240, 440), (284, 470)], 3.5, 17)
+    river([(194, 236), (200, 244), (206, 254), (212, 264), (220, 276)], 3.6, 5.5)      # 화산 오른쪽 줄기 → 오른쪽 큰 강으로 이어짐
+    # 굳은 껍질 조각 (강 위 검은 점 덩어리, 흐름 방향)
+    ys2, xs2 = np.nonzero(np.array([[px[x, y][:3] in LAVA_C[:3] for x in range(W)] for y in range(H)]))
+    crng = random.Random(5)
+    for k in crng.sample(range(len(ys2)), max(1, len(ys2) // 70)):
+        x, y = int(xs2[k]), int(ys2[k])
+        if y > HOR + 10 and x + 3 < W:
+            for dx in range(1 + (y - HOR) // 50):
+                if x + dx < W and px[x + dx, y][:3] in LAVA_C: px[x + dx, y] = LAVA_C[4 if dx == 0 else 5] + (255,)
+    ROCK = [hexc('140c0e'), hexc('2c1e20'), hexc('46302e'), hexc('6a4a40'), hexc('a05a3a')]
+    v2.rock(im, 222, 330, 13, 9, ROCK, 42); v2.rock(im, 34, 440, 15, 10, ROCK, 43); v2.rock(im, 84, 300, 6, 4, ROCK, 44); v2.rock(im, 238, 456, 9, 6, ROCK, 45)
+    for _ in range(60):
+        x, y = rnd.randrange(W), rnd.randrange(HOR + 4, H - 4)
+        if not in_spot(x, y, 2): px[x, y] = (hexc('ffd060') if rnd.random() < 0.4 else hexc('ff7a30')) + (255,)
 
 
 # ═════════════════════════ 발전소 ═════════════════════════
@@ -734,7 +1136,7 @@ def snow():
 def main():
     out = os.path.join(ROOT, 'web', 'img', 'catch')
     made = {}
-    for key, fn in (('dragon', dragon), ('lava', lava), ('plant', plant), ('night', night), ('snow', snow)):
+    for key, fn in (('dragon', dragon), ('lava', lava), ('plant', plant), ('snow', snow)):   # 밤 (night) 은 원래 그림 그대로 (2026-12-18 요청) — night() 는 남겨 두지만 안 씀
         im = fn(); im.convert('RGB').save(os.path.join(out, key + '.png')); made[key] = im
         print(key, 'top', im.getpixel((0, 0))[:3], 'bottom', im.getpixel((0, H - 1))[:3])
     sheet = Image.new('RGB', (len(made) * (W + 6), H), 'white')

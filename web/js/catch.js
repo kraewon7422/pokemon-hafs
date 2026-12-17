@@ -52,7 +52,7 @@ const BG_URL = (t) => new URL(`../img/catch/${t}.png`, import.meta.url).href;
 // 배경 그림 맨 위 / 맨 아래 색 (화면이 그림보다 길 때 위아래를 채움)
 const EDGE = { day: ['#19adf5', '#84c669'], sunset: ['#3a2868', '#9ca452'], night: ['#16102c', '#3f5c65'],
   shore: ['#5e92eb', '#f5d6af'], desert: ['#63b3e1', '#f5d6af'], cave: ['#28414b', '#366a84'],
-  snow: ['#a9c3e0', '#eef4fa'], lava: ['#160c12', '#3a2a2a'], plant: ['#10161e', '#3e4a58'], dragon: ['#0e0a1a', '#2a2448'] };   // 0067: 발전소 · 용암 · 용의 굴 · 눈밭 · 밤 = v4 그림 (tools/draw_catch_zone_bg_v4.py, 위아래 줄 색은 그대로)
+  snow: ['#a9c3e0', '#eef4fa'], lava: ['#160c12', '#3a2a2a'], plant: ['#10161e', '#3e4a58'], dragon: ['#0e0a1a', '#2a2448'] };   // 0067: 발전소 · 용암 · 용의 굴 · 눈밭 = v4 그림 (tools/draw_catch_zone_bg_v4.py, 위아래 줄 색은 그대로)
 // 구역 배경 (사파리존 만남의 enc.zone): 해변·연못 = 바닷가, 사막 = 모래, 동굴 = 동굴, 눈밭 · 용암 · 발전소 · 용의 굴 (img/catch/{shore,desert,cave,snow,lava,plant,dragon}.png — tools/draw_catch_zone_bg.py,
 // 스크립트로 그린 도트 v2). 울트라 스페이스 = 밤 배경 + 보랏빛. 그 밖 (풀숲·깊은 곳·레이드·전설·QR) = 시간대 배경 (낮·노을·밤)
 const ZONE_BG = { beach: 'shore', pond: 'shore', shore: 'shore', desert: 'desert', cave: 'cave', snow: 'snow', lava: 'lava', plant: 'plant', dragon: 'dragon' };
