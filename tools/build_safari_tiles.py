@@ -2543,7 +2543,7 @@ def legend_tiles():
 # 3세대 뉴보라 · 불바다 동굴 · 해변 느낌으로 새로 그림 (원본 타일을 베끼지 않음). 그림판 맨 아래 새 줄 (앞 타일 자리 · 픽셀 그대로). 이름:
 #   plbtnG<0|1> plbtnB<0|1>  바닥 스위치 (덧그림: 0 = 튀어나옴 · 1 = 눌려 빛남) · plgateG plgateB 올라온 문 (막힘) · plgateGd plgateBd 내려간 문 (바닥 판)
 #   lvstone  가라앉지 않는 돌 · lvsink0 가라앉는 돌 (금 간 현무암) · lvsinkW<0|1> 곧 가라앉음 (달아오른 금 · 반쯤 잠김) · lvsinkS 가라앉음 (용암 거품)
-#   bbar  모래톱 (깊은 바다 위 덧그림) · bwet  드러난 바닷길 (젖은 모래) · bwete<0-15>  바닷길 물거품 가장자리 (숫자 = 이웃도 길인 쪽 N1 E2 S4 W8)
+#   bbar  모래톱 (깊은 바다 위 덧그림) · bwet  드러난 바닷길 (젖은 모래) · bwete<0-15>  바닷길 물거품 가장자리 (숫자 = 이웃도 길인 쪽 N1 E2 S4 W8) — 0068 부터 안 씀 (bwetm · bisl · bbarw)
 #   fbedA<0|1> fbedB<0|1>  빽빽한 꽃밭 (빨강 · 노랑 / 분홍 · 하양, 2장 흔들림) · gstairs  꽃의 섬 단 사이 돌계단 · gstairD  풀밭에서 땅속으로 내려가는 돌계단
 def _ell(x, y, cx, cy, rx, ry):
     return ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
@@ -2782,6 +2782,89 @@ def puzzle_tiles():
     out += [('fbedA0', fbed('A', 0)), ('fbedA1', fbed('A', 1)), ('fbedB0', fbed('B', 0)), ('fbedB1', fbed('B', 1)),
             ('gstairs', gstairs()), ('gstairD', gstair_down())]
     return out
+
+
+# ─────────── 0068: 바닷길 · 모래섬 둥근 끝 (예전 bwet · bwete · bbar 는 그대로 남김, 안 씀) ───────────
+#   bwetm<0-15>  드러난 바닷길 젖은 모래 + 물거품 (숫자 = 이웃도 길 · 땅인 쪽 N1 E2 S4 W8, 열린 쪽은 1칸 안으로 · 볼록한 모서리 · 막다른 끝은 둥글게)
+#   bisl<0-15>   깊은 바다에 닿은 마른 모래 (모래섬 · 곶): 같은 둥근 모양 + 물가 젖은 띠 + 물거품 · bbarw  모래톱 (젖은 모래 위 둥근 모래 둔덕, 둘레 거품 없음)
+def _round_d(x, y, mask, r=6):
+    return edge_dist(x, y, mask, r=r) - 1          # 열린 쪽에서 1px 안으로 (0 미만 = 바깥 = 깊은 바다가 보임)
+
+
+def bwetm(mask):
+    t = Tile()
+    for y in range(16):
+        for x in range(16):
+            d = _round_d(x, y, mask)
+            if d < -1:
+                continue
+            if d < 0:                               # 바깥 1px: 흩어지는 거품
+                if (x + y) % 2 == 0:
+                    t.px(x, y, BC['qf'])
+                continue
+            if d < 1:
+                t.px(x, y, BC['qF'])
+            elif d < 2:
+                t.px(x, y, BC['qf'] if (x + 2 * y) % 3 else BC['qF'])
+            elif d < 3:
+                t.px(x, y, BC['bs3'])               # 거품 안쪽 젖은 그늘
+            else:
+                t.px(x, y, BC['bw'])
+    for (x, y) in [(4, 4), (10, 3), (12, 9), (5, 11), (9, 12)]:   # 젖은 모래 반짝임 · 물 빠진 자국
+        if _round_d(x, y, mask) >= 3 and _round_d(x + 1, y, mask) >= 3:
+            t.px(x, y, BC['bs2']); t.px(x + 1, y, BC['bs0'])
+    for x in range(4, 12):
+        y = 7 + (x % 2)
+        if _round_d(x, y, mask) >= 3:
+            t.px(x, y, BC['bs3'])
+    return t
+
+
+def bisl(mask):
+    t = Tile()
+    for y in range(16):
+        for x in range(16):
+            d = _round_d(x, y, mask)
+            if d < -1:
+                continue
+            if d < 0:
+                if (x + y) % 2 == 0:
+                    t.px(x, y, BC['qf'])
+                continue
+            if d < 1:
+                t.px(x, y, BC['qF'])
+            elif d < 2:
+                t.px(x, y, BC['qf'] if (x + 2 * y) % 3 else BC['qF'])
+            elif d < 3.5:
+                t.px(x, y, BC['bw'])                # 물가 젖은 띠
+            elif d < 4.5:
+                t.px(x, y, BC['bs2'] if (x + y) % 2 else BC['bs0'])
+            else:
+                t.px(x, y, BC['bs0'])
+    for (x, y) in [(5, 5), (11, 4), (8, 10), (3, 12)]:
+        if _round_d(x, y, mask) >= 5:
+            t.px(x, y, BC['bs1'])
+    return t
+
+
+def bbarw():
+    t = Tile()
+    for y in range(16):
+        for x in range(16):
+            r = _ell(x, y, 7.5, 8.5, 5.8, 4.2)
+            if r < 1.0:
+                top = y < 8.5
+                t.px(x, y, (BC['bs2'] if not top else BC['bs0']) if r >= 0.72 else (BC['bs1'] if (top and r < 0.4) else BC['bs0']))
+            elif r < 1.3 and y > 9:                 # 둔덕 아래 그늘
+                t.px(x, y, BC['bs3'])
+    for (x, y) in [(9, 7), (10, 7), (9, 8), (10, 8)]:
+        t.px(x, y, BC['sh1'])
+    t.px(9, 7, BC['sh0'])
+    return t
+
+
+def sea_round_tiles():
+    return [(f'bwetm{m}', bwetm(m)) for m in range(16)] + [(f'bisl{m}', bisl(m)) for m in range(16)] + [('bbarw', bbarw())]
 
 
 # ─────────── stairs13: 발전소 계단 입체 (plstairs 는 그대로 두고 새 칸 2장 — U = plstairU · V = plstairD) ───────────
@@ -3102,7 +3185,7 @@ def build():
         sheet.paste(t.im, (x, y))
         idx[name] = [x, y, TS, TS]
     # 0054: 퍼즐 칸 = 그림판 아래 새 줄 (앞 그림 자리 · 픽셀 그대로)
-    extra = puzzle_tiles() + plstair_tiles()      # stairs13: 발전소 계단 2장은 맨 뒤 (같은 줄 빈 칸)
+    extra = puzzle_tiles() + plstair_tiles() + sea_round_tiles()      # stairs13: 발전소 계단 2장은 맨 뒤 (같은 줄 빈 칸)   # 0068: 둥근 바닷길 · 모래섬은 그 뒤
     y3 = sheet.height
     big = Image.new('RGBA', (sheet.width, y3 + ((len(extra) + 15) // 16) * TS), CLEAR)
     big.paste(sheet, (0, 0))
