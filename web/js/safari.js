@@ -207,14 +207,26 @@ function prerender(sheet, f, m) {
         continue;
       }
       if (m.kind === 'beach') {      // 0040 해변: 모래 · 얕은 물 (물거품 테두리) · 깊은 바다 · 산호 · 바닷가 풀숲 · 바위 · 조개 (야자나무는 아래에서 따로)
-        const wet = (k) => k === 'w' || k === '~' || k === 'c';
-        if (c === '~' || c === 'P' || c === 'B') {         // 0054 P = 바닷속 길 (드러나기 전엔 깊은 바다 · 드러나면 덧그림) · B = 모래톱
-          put(`bdeep${f}`, X, Y); put(`bdeepe${maskOf(x, y, (k) => k === '~' || k === 'P' || k === 'B', true)}`, X, Y);
-          if (c === 'B') put('bbar', X, Y);
+        // 0068: B (모래톱) 는 옆에 얕은 물이 있으면 얕은 물 위 (바닷길 시작) · 아니면 깊은 바다 위. 모래톱 · 드러난 길은 퍼즐 덧그림 (drawDyn) 이 둥글게 그림
+        const shB = (xx, yy) => R[yy]?.[xx] === 'B' && [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => R[yy + dy]?.[xx + dx] === 'w');
+        const wet = (k) => k === 'w' || k === '~' || k === 'c' || k === 'B' || k === 'P';
+        const deep = (k) => k === '~' || k === 'P' || k === 'B';
+        const landK = (k) => !(k === '~' || k === 'w' || k === 'c' || k === 'P' || k === 'B');
+        const isle = (xx, yy) => landK(R[yy]?.[xx] ?? '~') && [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => { const k = R[yy + dy]?.[xx + dx]; return k === '~' || k === 'P' || (k === 'B' && !shB(xx + dx, yy + dy)); });
+        // 지도 밖 = 깊은 바다 · 모래섬 칸도 깊은 바다로 셈 (섬이 스스로 물거품을 그림 → 옆 깊은 바다에 옅은 테두리가 안 생김)
+        const deepAt = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H ? true : (deep(R[yy][xx]) && !shB(xx, yy)) || isle(xx, yy));
+        const deepMk = () => (deepAt(x, y - 1) ? 1 : 0) | (deepAt(x + 1, y) ? 2 : 0) | (deepAt(x, y + 1) ? 4 : 0) | (deepAt(x - 1, y) ? 8 : 0);
+        if (c === 'B' && shB(x, y)) { const mk = maskOf(x, y, wet, true); put(`bshal${mk}_${f}`, X, Y); for (const k of corners(x, y, mk, wet, true)) put(`bshalc${k}`, X, Y); continue; }
+        if (deep(c)) {         // 0054 P = 바닷속 길 (드러나기 전엔 깊은 바다 · 드러나면 덧그림) · B = 모래톱
+          put(`bdeep${f}`, X, Y); put(`bdeepe${deepMk()}`, X, Y);
           continue;
         }
         if (c === 'w' || c === 'c') { const mk = maskOf(x, y, wet, true); put(`bshal${mk}_${f}`, X, Y); for (const k of corners(x, y, mk, wet, true)) put(`bshalc${k}`, X, Y); if (c === 'c') put((x * 3 + y) % 2 ? 'bcoralB' : 'bcoralA', X, Y); continue; }
-        put(`bsand${(x * 7 + y * 3) % 5 === 0 ? 1 : 0}`, X, Y);
+        // 0068: 깊은 바다에 닿은 모래 (모래섬 · 곶 · 바닷길 끝 섬) = 깊은 바다 위 둥근 모래 (바닷길 · 모래톱과는 이어짐)
+        if (isle(x, y)) {
+          put(`bdeep${f}`, X, Y); put('bdeepe15', X, Y);
+          put(`bisl${maskOf(x, y, (k) => landK(k) || k === 'B', true)}`, X, Y);   // 드러나기 전 바닷길 쪽은 둥글게 (드러나면 drawDyn 이 이어 그림)
+        } else put(`bsand${(x * 7 + y * 3) % 5 === 0 ? 1 : 0}`, X, Y);
         const o = { ',': 'tall', R: 'brock', S: 'bsign', h: 'bshell', m: `moon${(f + x) & 1}` }[c];   // 0050 m = 꿈의 섬 초승달 꽃
         if (o) put(o, X, Y);
         continue;
@@ -861,7 +873,7 @@ function build() {
     }
   }
   // 퍼즐 칸 덧그림 (매 프레임 · 화면 안만): 스위치 · 문 · 가라앉는 돌 · 드러난 바닷길
-  const dynOf = (m) => (m._dyn ||= m.rows.flatMap((row, y) => [...row].map((c, x) => ((m.kind === 'plant' && '1234'.includes(c)) || (m.kind === 'lava' && sinkC(c)) || (m.seaway && c === 'P') ? [x, y, c] : null)).filter(Boolean)));
+  const dynOf = (m) => (m._dyn ||= m.rows.flatMap((row, y) => [...row].map((c, x) => ((m.kind === 'plant' && '1234'.includes(c)) || (m.kind === 'lava' && sinkC(c)) || (m.seaway && (c === 'P' || c === 'B')) ? [x, y, c] : (m.seaway && !'~PBcw'.includes(c) && [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => m.rows[y + dy]?.[x + dx] === 'P')) ? [x, y, 'I'] : null)).filter(Boolean)));
   function drawDyn(now) {
     const cells = dynOf(M); if (!cells.length) return;
     const x0 = Math.floor(camX / TS) - 1, y0 = Math.floor(camY / TS) - 1, x1 = x0 + Math.ceil(VW / TS) + 2, y1 = y0 + Math.ceil(VH / TS) + 2;
@@ -877,12 +889,23 @@ function build() {
       } else if (M.kind === 'lava') {
         const ph = sinkPhase(c, now);
         tile(ph === 'up' ? 'lvsink0' : ph === 'warn' ? `lvsinkW${Math.floor(now / 140) % 2}` : 'lvsinkS', x, y);
-      } else if (pz && pz.open(pzS, x, y)) {
+      } else if (M.seaway) {
+        // 0068: 드러난 바닷길 · 모래톱 = 둥근 젖은 모래 (막다른 끝 · 꺾이는 곳 둥글게, 모래톱 · 모래섬 · 드러난 길과 이어짐) · 모래톱 위엔 둔덕
+        const inMap = (xx, yy) => xx >= 0 && yy >= 0 && yy < M.rows.length && xx < M.rows[0].length;   // 지도 밖 = 깊은 바다 (고정 그림과 같게)
+        const isP = (xx, yy) => { if (!inMap(xx, yy)) return false; const cc = tileAt(xx, yy); return cc === 'B' || (cc != null && cc !== '~' && cc !== 'P' && cc !== 'c' && cc !== 'w') || (cc === 'P' && !!pz && pz.open(pzS, xx, yy)); };
+        const mkOf = () => (isP(x, y - 1) ? 1 : 0) | (isP(x + 1, y) ? 2 : 0) | (isP(x, y + 1) ? 4 : 0) | (isP(x - 1, y) ? 8 : 0);
+        if (c === 'I') {   // 바닷길에 닿은 모래섬 칸: 옆 길이 드러나면 그쪽으로 이어진 모양으로 다시 그림
+          if ([[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => tileAt(x + dx, y + dy) === 'P' && !!pz && pz.open(pzS, x + dx, y + dy))) tile(`bisl${mkOf()}`, x, y);
+          continue;
+        }
+        if (c === 'B') {   // 모래섬에 닿은 모래톱 = 마른 모래 (섬과 같은 색) · 아니면 젖은 모래 둥근 둔덕
+          const onLand = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => { if (!inMap(x + dx, y + dy)) return false; const cc = tileAt(x + dx, y + dy); return cc != null && !'~PBcw'.includes(cc); });
+          tile(`${onLand ? 'bisl' : 'bwetm'}${mkOf()}`, x, y); tile('bbarw', x, y); continue;
+        }
+        if (!pz || !pz.open(pzS, x, y)) continue;
         const t0 = reveal.get(`${x},${y}`) ?? -1e9, k = Math.min(1, Math.max(0, (now - t0) / 260));
         if (k <= 0) continue;
-        const isP = (xx, yy) => { const cc = tileAt(xx, yy); return cc === 'B' || (cc !== '~' && cc !== 'P' && cc !== 'c' && cc !== 'w') || (cc === 'P' && pz.open(pzS, xx, yy)); };
-        const mk = (isP(x, y - 1) ? 1 : 0) | (isP(x + 1, y) ? 2 : 0) | (isP(x, y + 1) ? 4 : 0) | (isP(x - 1, y) ? 8 : 0);
-        g.globalAlpha = k; tile('bwet', x, y); tile(`bwete${mk}`, x, y); g.globalAlpha = 1;
+        g.globalAlpha = k; tile(`bwetm${mkOf()}`, x, y); g.globalAlpha = 1;
       }
     }
   }

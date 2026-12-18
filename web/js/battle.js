@@ -72,7 +72,7 @@ export const FMT = { single: { min: 1, label: '1 대 1' }, double: { min: 2, lab
 const DOUBLE_SHORT = '2 대 2는 배틀 팀에 포켓몬이 2마리 이상 있어야 해요. [팀 바꾸기]에서 더 골라 주세요.';
 // 배틀 배경 (img/battle/bt2-*.png, tools/draw_battle_bg.py): 날씨 · 필드가 있으면 그 배경, 없으면 배틀 번호로 돌아가며
 export const BT_BG = ['plains', 'forest', 'beach', 'desert', 'snowy', 'cave', 'lake'];
-const BT_ENV_BG = { sun: 'sunny', rain: 'rain', sand: 'desert', hail: 'snowy', electric: 'electric', grassy: 'forest', misty: 'lake', psychic: 'psychic' };
+const BT_ENV_BG = { sun: 'sunny', rain: 'rain', sand: 'desert', hail: 'snowy', electric: 'electric', grassy: 'grassy', misty: 'misty', psychic: 'psychic' };   // 0068: 그래스필드 · 미스트필드 전용 배경
 export const moveOf = (id) => (S.catalog.moves || []).find((m) => m.id === id);
 export const BT_WHY = {
   practice: '연습 배틀이라 보상은 없어요.',
@@ -482,6 +482,13 @@ export function openBattle(b0, opts = {}) {
     const x = SL[u]; const key = `${picId}${shiny ? 's' : ''}`;
     if (picId && x.bob.dataset.sp !== key) { x.bob.dataset.sp = key; x.bob.replaceChildren(spriteCanvas(picId, 128, shiny ? 'shiny' : 'normal')); }
   };
+  // ── 0068: 전기 필드 번개 (배경 도트 크기 159×134 로 그려서 배경과 같은 픽셀) — 하늘에서 치는 번개 + 바닥 스파크 ──
+  let zap = null;
+  const zapSync = () => {
+    const want = !reducedMotion() && (el.field?.classList.contains('bg-electric') || env.ter === 'electric');
+    if (want && !zap) zap = zapLayer(el.field, () => closed);
+    else if (!want && zap) { zap.stop(); zap = null; }
+  };
   // ── 날씨 · 필드 (0039): 위쪽 띠 + 화면 효과 ──
   const env = { wx: b.wx ?? null, ter: b.ter ?? null };
   const drawEnv = () => {
@@ -490,6 +497,7 @@ export function openBattle(b0, opts = {}) {
     const chips = [env.wx, env.ter].filter(Boolean).map((k) => h(`span.env-chip.e-${k}`, envIcon(k), ENV[k]?.name || k));
     el.env.replaceChildren(...chips);
     el.env.hidden = !chips.length;
+    zapSync();
   };
   const envStart = (k) => {
     if (!k || reducedMotion()) return;
@@ -624,6 +632,16 @@ export function openBattle(b0, opts = {}) {
     flush();
     return out;
   };
+  // 0068: 기술이 맞을 때 타입 효과 (img/fx/hit.png, tools/draw_hit_fx.py — 줄 순서 = HIT_TYPES) · 반동처럼 쓴 쪽이 다치면 효과 없음
+  const HIT_TYPES = ['노말', '불꽃', '물', '풀', '전기', '얼음', '격투', '독', '땅', '비행', '에스퍼', '벌레', '바위', '고스트', '드래곤', '악', '강철', '페어리'];
+  let useBy = null, useType = null;
+  const hitFx = (u) => {
+    if (u === useBy || useType == null) return;
+    const r = HIT_TYPES.indexOf(useType); if (r < 0) return;
+    const fx = h('i.bt-hfx', { style: { '--r': r } });
+    SL[u].spr.append(fx);
+    setTimeout(() => fx.remove(), reducedMotion() ? 300 : 520);
+  };
   const dmgTick = (u, dmg, k) => {
     const t = h('b.bt-dmg', { style: { '--k': k % 2 ? -1 : 1 } }, `-${dmg}`);
     SL[u].spr.append(t);
@@ -631,6 +649,7 @@ export function openBattle(b0, opts = {}) {
   };
   const play = async (log, prev) => {
     playing = true; el.menu.replaceChildren();
+    useBy = null; useType = null;   // 0068: 지난 턴 기술 타입이 남지 않게
     const multi = multiHits(log);
     for (const e of log || []) {
       if (closed) return;
@@ -654,17 +673,18 @@ export function openBattle(b0, opts = {}) {
       if (e.tf) await transformFx(e.tf[0], e.tf[1]);
       if ('wx' in e) { env.wx = e.wx; drawEnv(); envStart(e.wx); }
       if ('ter' in e) { env.ter = e.ter; drawEnv(); envStart(e.ter); }
-      if (e.use) bump(SL[e.use[0]].spr, 'atk');
+      if (e.use) { bump(SL[e.use[0]].spr, 'atk'); useBy = e.use[0]; useType = e.use[2] === 'status' ? null : e.use[1]; }
+      else if (Array.isArray(e.fx) && e.fx[1] === 'cnf') { useBy = null; useType = null; }   // 혼란 자해는 기술 효과 없이
       const mh = e.hp && multi.get(e);
       if (mh) {
         const [u, v] = e.hp;
         SL[u].spr.classList.remove('hit');
-        bump(SL[u].spr, 'hit1'); sfx.hit(); vibrate(20); dmgTick(u, e.dmg, mh.k);
+        bump(SL[u].spr, 'hit1'); sfx.hit(); vibrate(20); dmgTick(u, e.dmg, mh.k); hitFx(u);
         setHp(u, v);
         if (!e.m) { await sleep(reducedMotion() ? 200 : 430); continue; }   // 다음 번 맞기까지 쉼 (HP 칸이 한 칸씩 내려가는 게 보이게)
       } else if (e.hp) {
         const [u, v] = e.hp;
-        if (v < view.hp[u]) { bump(SL[u].spr, 'hit'); sfx.hit(); vibrate(25); }
+        if (v < view.hp[u]) { bump(SL[u].spr, 'hit'); sfx.hit(); vibrate(25); if (e.dmg > 0) hitFx(u); }
         setHp(u, v);
       }
       if (e.st && Array.isArray(e.st)) {
@@ -928,6 +948,7 @@ export function openBattle(b0, opts = {}) {
     el.ter, pads, ...SL.map((x) => x.spr), el.wx, el.env,
     h('div.bt-boxes.foe', SL.filter((x) => (x.u >> 1) === fo()).map((x) => x.box)),
     h('div.bt-boxes.me', SL.filter((x) => (x.u >> 1) === me()).map((x) => x.box)));
+  zapSync();
   const ov = overlay(h('div.bt-stage',
     h('div.bt-top', h('b', modeLabel), el.timer),
     el.field,
@@ -996,4 +1017,88 @@ export function openBattle(b0, opts = {}) {
     if (b.status === 'over') { finished = true; el.text.textContent = b.winner === me() ? '이긴 배틀이에요.' : '끝난 배틀이에요.'; el.menu.replaceChildren(h('button.btn.big', { onclick: () => closeOverlay() }, '닫기')); }
   }
   return done;
+}
+
+// ── 0068: 전기 필드 번개 층 ── 배경과 같은 159×134 도트 캔버스 (pixelated 로 키움).
+// 1.4~3.6초마다 하늘에서 땅으로 번개 (가운데 흰 심 · 노란 몸 · 흐린 빛 + 곁가지, 켜짐-꺼짐-켜짐 깜빡인 뒤 사라짐, 하늘이 잠깐 밝아짐)
+// + 바닥 금속판 위로 작은 스파크가 튐. 화면 밖으로 나가거나 배틀이 닫히면 멈춤.
+function zapLayer(field, isClosed) {
+  const W = 159, H = 134, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H; cv.className = 'bt-zap'; cv.setAttribute('aria-hidden', 'true');
+  field.prepend(cv);
+  const g = cv.getContext('2d');
+  const R = (a, b) => a + Math.random() * (b - a);
+  let bolts = [], sparks = [], flash = 0, next = performance.now() + R(500, 1400), nextSpark = 0, raf = 0, stopped = false;
+  // 가운데 변위 (midpoint displacement) 로 들쭉날쭉한 번개 길
+  const path = (x0, y0, x1, y1, rough) => {
+    let pts = [[x0, y0], [x1, y1]];
+    for (let k = 0; k < 5; k++) {
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+        const len = Math.hypot(bx - ax, by - ay);
+        out.push([(ax + bx) / 2 + R(-1, 1) * len * rough, (ay + by) / 2 + R(-0.15, 0.15) * len * rough], [bx, by]);
+      }
+      pts = out;
+    }
+    return pts.map(([x, y]) => [Math.round(x), Math.round(y)]);
+  };
+  const spawnBolt = () => {
+    const x0 = R(10, W - 10), x1 = x0 + R(-30, 30), y1 = R(62, 100);
+    const main = path(x0, -2, x1, y1, 0.42);
+    const branches = [];
+    for (let i = 0; i < 2 + Math.floor(R(0, 3)); i++) {
+      const [bx, by] = main[Math.floor(R(4, main.length - 6))];
+      branches.push(path(bx, by, bx + R(-26, 26), by + R(10, 26), 0.5));
+    }
+    bolts.push({ t0: performance.now(), main, branches, life: 420 });
+    flash = 1;
+    // 번개가 닿은 바닥에서 스파크
+    for (let i = 0; i < 10; i++) sparks.push({ x: x1, y: y1, vx: R(-1.2, 1.2), vy: R(-1.6, -0.2), life: R(220, 480), t0: performance.now() });
+  };
+  const px = (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+  const line = (pts, c, w) => {
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+      const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay), 1);
+      for (let j = 0; j <= n; j++) {
+        const x = Math.round(ax + (bx - ax) * j / n), y = Math.round(ay + (by - ay) * j / n);
+        if (w > 1) { g.fillStyle = c; g.fillRect(x - 1, y - 1, 3, 3); } else px(x, y, c);
+      }
+    }
+  };
+  const frame = (now) => {
+    if (stopped || isClosed() || !cv.isConnected) { stopped = true; cv.remove(); return; }
+    raf = requestAnimationFrame(frame);
+    if (now >= next) { spawnBolt(); next = now + R(1400, 3600); }
+    if (now >= nextSpark) {   // 평소에도 바닥 금속판 위로 작은 스파크
+      nextSpark = now + R(90, 260);
+      const x = R(8, W - 8), y = R(78, H - 6);
+      for (let i = 0; i < 3; i++) sparks.push({ x, y, vx: R(-0.7, 0.7), vy: R(-0.9, 0), life: R(120, 260), t0: now });
+    }
+    g.clearRect(0, 0, W, H);
+    if (flash > 0) { g.fillStyle = `rgba(255, 246, 190, ${0.22 * flash})`; g.fillRect(0, 0, W, 60); flash = Math.max(0, flash - 0.09); }
+    bolts = bolts.filter((b) => now - b.t0 < b.life);
+    for (const b of bolts) {
+      const t = now - b.t0;
+      if ((t > 60 && t < 110) || (t > 300 && t < 330)) continue;   // 깜빡: 켜짐-꺼짐-켜짐
+      const fade = t < 220 ? 1 : 1 - (t - 220) / (b.life - 220);
+      g.globalAlpha = 0.35 * fade; line(b.main, '#ffd43a', 3);
+      for (const br of b.branches) line(br, '#ffd43a', 3);
+      g.globalAlpha = fade; line(b.main, '#ffe45c', 1);
+      for (const br of b.branches) line(br, '#f8c828', 1);
+      g.globalAlpha = Math.min(1, fade * 1.4);
+      for (const [x, y] of b.main) px(x, y, '#ffffff');
+      g.globalAlpha = 1;
+    }
+    sparks = sparks.filter((p) => now - p.t0 < p.life);
+    for (const p of sparks) {
+      const k = (now - p.t0) / p.life, dt = (now - p.t0) / 16;
+      const x = Math.round(p.x + p.vx * dt), y = Math.round(p.y + p.vy * dt + 0.02 * dt * dt);
+      g.globalAlpha = 1 - k; px(x, y, k < 0.4 ? '#fffbe0' : '#ffd43a');
+    }
+    g.globalAlpha = 1;
+  };
+  raf = requestAnimationFrame(frame);
+  return { stop: () => { stopped = true; cancelAnimationFrame(raf); cv.remove(); } };
 }

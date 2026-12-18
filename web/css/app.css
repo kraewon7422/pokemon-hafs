@@ -531,8 +531,12 @@ details.box[open] > summary::after { content: ' ▴'; }
 .bt-field.bg-lake { background-image: url(../img/battle/bt2-lake.png); }
 .bt-field.bg-electric { background-image: url(../img/battle/bt2-electric.png); }
 .bt-field.bg-psychic { background-image: url(../img/battle/bt2-psychic.png); }
+.bt-field.bg-grassy { background-image: url(../img/battle/bt2-grassy.png); }
+.bt-field.bg-misty { background-image: url(../img/battle/bt2-misty.png); }
 
 /* 몬스터: 발이 발판 가운데에 닿게 (translate = 자리, transform = 애니메이션 — 둘이 겹치지 않음) */
+/* 0068: 전기 필드 번개 층 (battle.js zapLayer) — 배경 바로 위, 포켓몬 뒤 */
+.bt-zap { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 .bt-spr { position: absolute; z-index: 1; translate: -50% -86%; line-height: 0; }
 .bt-spr canvas { width: 100% !important; height: auto !important; image-rendering: pixelated; }
 .bt-spr.foe { left: 79.5%; top: 42%; width: 27%; }
@@ -797,6 +801,12 @@ details.box[open] > summary::after { content: ' ▴'; }
 @keyframes bt-sfx-flip { 0% { background-position-x: 0; } 50% { background-position-x: -48px; } }
 @keyframes bt-sfx-rise { from { opacity: 0; transform: translateY(8px); } 15% { opacity: 1; } 80% { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .bt-sfx { animation: none; } }
+/* 0068: 기술이 맞을 때 타입 효과 (img/fx/hit.png 32×32 × 4장, 줄 = 타입) — 포켓몬 가운데에 크게, 4장을 한 번 돌고 사라짐 */
+.bt-hfx { position: absolute; left: 50%; top: 50%; z-index: 4; width: 64px; height: 64px; translate: -50% -50%; pointer-events: none;
+  background: url(../img/fx/hit.png) 0 calc(var(--r) * -64px) / 256px auto no-repeat; image-rendering: pixelated;
+  animation: bt-hfx 0.5s steps(4, jump-none) forwards; }
+@keyframes bt-hfx { from { background-position-x: 0; opacity: 1; } 90% { opacity: 1; } to { background-position-x: -192px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bt-hfx { animation: none; opacity: .9; } }
 .bt-st.st-frz { background: #48a8d8; } .bt-st.st-cnf { background: #c87838; }
 /* 가방 → 몬스터 보기: 그림은 위에 작게, 목록은 넓게 */
 .mon-view .sum-main { grid-template-columns: 1fr; }

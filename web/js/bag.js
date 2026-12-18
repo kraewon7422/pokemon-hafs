@@ -15,7 +15,7 @@ import { tradeMenu } from './trade.js';
 
 // 아이콘 순서 = tools/build_item_icons.py ORDER (web/img/items.png, 32px 칸, 실제 포켓몬 물건 그림)
 const ICONS = [...Array.from({ length: 18 }, (_, i) => `boost${String(i + 1).padStart(2, '0')}`),
-  'glasses', 'lucky', 'choco', 'cushion', 'clock', 'mask', 'hotpack', 'bandage', 'ointment', 'iv', 'mint', 'energy', 'firstaid', 'candy', 'evo',
+  'glasses', 'lucky', 'choco', 'cushion', 'clock', 'mask', 'hotpack', 'bandage', 'ointment', 'iv', 'mint', 'energy', 'firstaid', 'maxrevive', 'candy', 'evo',   // 0068: maxrevive (기력의덩어리)
   ...TYPES.map((t) => `tm:${t}`)];
 export const itemOf = (key) => (S.catalog.items || []).find((x) => x.key === key);
 const boxOf = (id) => (S.bag?.box || []).find((x) => x.id === id);

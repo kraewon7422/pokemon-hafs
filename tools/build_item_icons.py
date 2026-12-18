@@ -15,7 +15,7 @@ TYPE_EN = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'p
 BOOST = ['silk-scarf', 'charcoal', 'mystic-water', 'miracle-seed', 'magnet', 'never-melt-ice', 'black-belt', 'poison-barb', 'soft-sand', 'sharp-beak',
          'twisted-spoon', 'silver-powder', 'hard-stone', 'spell-tag', 'dragon-fang', 'black-glasses', 'metal-coat', 'fairy-feather']
 OTHER = ['wide-lens', 'scope-lens', 'sitrus-berry', 'leftovers', 'quick-claw', 'pecha-berry', 'aspear-berry', 'potion', 'super-potion',
-         'full-restore', 'full-heal', 'elixir', 'revive', 'rare-candy', 'shiny-stone']
+         'full-restore', 'full-heal', 'elixir', 'revive', 'max-revive', 'rare-candy', 'shiny-stone']   # 0068: max-revive = 기력의덩어리
 ORDER = BOOST + OTHER + [f'tm-{t}' for t in TYPE_EN]
 CELL = 32
 
