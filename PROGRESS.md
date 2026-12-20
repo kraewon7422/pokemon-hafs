@@ -85,6 +85,8 @@
 | 0008 | 열린 로그인: 아무 구글 계정 + 등록 화면(`register_profile`), 학번 코드 자동 생성(`create_code_account`), 개발용 계정(`dev_create_account`), 이름 `강*원` |
 | 0070 | 합스 시티 2차: `city_npcs.lv` (관장 Lv44×4 → Lv60×6) · 항구 시장 `city_shop` · `city_buys` + `city_shop` / `city_buy` / `_city_coins` (합스 코인 = 번 것 − 쓴 것). 항구 마을을 원본 격자대로 다시 지음 (`tools/city_draw3.py`) |
 | 0071 | 합스 시티 3차: 트레이너 팀 2~4마리 (`city_npcs` 값만 바꿈) + 모래사장 · 사파리존 트레이너 11명 (`yadon` = 야돈 6마리). 새 함수 없음 |
+| 0072 | 대폭발 = 쓴 포켓몬 기절 (`moves.effect.self_ko` · `_bt_crash` + `_bt_move` · `_bt_ai` 에 한 줄씩 끼움) · `city_battle_start` 내 포켓몬 원래 레벨 (`fair` 끔) · 동굴/용의 굴 트레이너 `tcave` · `tden` |
+| 0073 | 대폭발 보완: 상대 특성 (불가사의부적 등) 에 막혀도 쓴 포켓몬 기절 (`_bt_move` 에 한 줄) |
 | 0068 | 합스 시티: `city_npcs` (팀 · 보상) · `city_wins` · `city_battles` · `city_lore` · `city_rollcall` + `city_battle_start` / `city_battle_claim` / `city_gift` / `city_state` / `city_rollcall` / `city_lore_tell` / `admin_city_lore`. 기존 배틀 함수는 안 건드림 |
 | `seed_pokemon.sql` | 진짜 포켓몬 자료 (종 · 기술 · 특성 · 도구 · 상성) — `tools/gen_pokemon.py` 가 만듦 |
 | `seed.sql` | 예전 데모 데이터 (임시 몬스터 시절의 선생님 · 샘플 퀴즈 · QR 24곳 + 전설 2곳) — 실전에는 안 씀 |

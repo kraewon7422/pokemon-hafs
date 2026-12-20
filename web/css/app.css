@@ -537,6 +537,14 @@ details.box[open] > summary::after { content: ' ▴'; }
 /* 0071: 트레이너 · 관장 승부 배경 (tools/build_battle_fields.py — 477×402 = 배경 칸과 같은 비율). 체육관 8곳은 타입별, 야외는 흙 운동장 */
 .bt-field.fld { background-size: 100% 100%; }
 .bt-field.bg-fld-outdoor { background-image: url(../img/battle/fld-outdoor.png); }
+.bt-field.bg-fld-meadow { background-image: url(../img/battle/fld-meadow.png); }
+.bt-field.bg-fld-night { background-image: url(../img/battle/fld-night.png); }
+.bt-field.bg-fld-desert { background-image: url(../img/battle/fld-desert.png); }
+.bt-field.bg-fld-snow { background-image: url(../img/battle/fld-snow.png); }
+.bt-field.bg-fld-lava { background-image: url(../img/battle/fld-lava.png); }
+.bt-field.bg-fld-beach { background-image: url(../img/battle/fld-beach.png); }
+.bt-field.bg-fld-cave { background-image: url(../img/battle/fld-cave.png); }
+.bt-field.bg-fld-den { background-image: url(../img/battle/fld-den.png); }
 .bt-field.bg-fld-water { background-image: url(../img/battle/fld-water.png); }
 .bt-field.bg-fld-fighting { background-image: url(../img/battle/fld-fighting.png); }
 .bt-field.bg-fld-ghost { background-image: url(../img/battle/fld-ghost.png); }

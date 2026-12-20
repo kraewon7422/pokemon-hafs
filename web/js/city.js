@@ -238,6 +238,14 @@ Object.assign(NPCS, {
     { id: 'tlava', at: [16, 20], spr: 10, role: 'trainer', title: '불꽃 곡예사', name: '태양',
       before: ['뜨거운 무대에 온 걸 환영해! 쇼 타임!'], win: ['앗 뜨거, 오늘 주인공은 너였네!'], after: ['용암 가까이는 가지 마. 신발 밑창이 녹아!'] },
   ],
+  maze1: [
+    { id: 'tcave', at: [9, 24], spr: 1, role: 'trainer', title: '등산가', name: '바위',
+      before: ['동굴에서 사람을 만나다니 반갑구먼! 인사 대신 한 판 어때?'], win: ['허허, 바위처럼 단단한 실력이야.'], after: ['이 동굴은 길이 헷갈리니 벽을 따라 걷게나.'] },
+  ],
+  dragon: [
+    { id: 'tden', at: [10, 5], spr: 17, role: 'trainer', title: '용 조련사', name: '가온',
+      before: ['용의 굴에 들어온 이상, 용의 시험을 받아야지!'], win: ['용들도 너를 인정한 모양이군.'], after: ['굴 깊은 곳에는 아주 오래된 용이 잠들어 있다고 해.'] },
+  ],
   skyHill: [
     { id: 'tsky', at: [16, 7], spr: 16, role: 'trainer', title: '새 조련사', name: '하늘',
       before: ['여기까지 올라오다니! 하늘의 승부를 받아 줘!'], win: ['내 새들보다 높이 나는구나…'], after: ['맑은 날엔 여기서 합스 시티 등대까지 보여.'] },
@@ -255,12 +263,13 @@ for (const [gid, G] of Object.entries(GYMS)) {
     { id: `${gid}v`, pt: 'trainer3', spr: G.tspr[2], role: 'trainer', title: '체육관 트레이너', name: TN[2], before: ['관장님께 가려면 나부터 넘어야 해!'], win: ['졌다… 관장님은 바로 저 안쪽이야.'], after: [`${G.leader} 관장님은 스쿨 시절부터 유명했대. 마음 단단히 먹어!`] },
     { id: `${gid}g`, pt: 'guide', spr: 1, role: 'say', lines: () => (wins.has(gid)
       ? [`관장 ${G.leader}님을 이겼구나! 정말 대단해.`]
-      : [`여기는 ${G.type} 체육관! 관장 ${G.leader}님은 가장 안쪽에 계셔.`, `${G.type} 타입에 강한 포켓몬을 데려오면 한결 쉬울 거야.`, `배틀에서 네 포켓몬은 모두 Lv.50으로 맞춰져. 관장님 포켓몬은 Lv.${G.lv}에 ${G.n}마리니까 준비 단단히 해!`]) },
+      : [`여기는 ${G.type} 체육관! 관장 ${G.leader}님은 가장 안쪽에 계셔.`, `${G.type} 타입에 강한 포켓몬을 데려오면 한결 쉬울 거야.`, `관장님 포켓몬은 Lv.${G.lv}에 ${G.n}마리야. 네 포켓몬은 지금 레벨 그대로 싸우니까 준비 단단히 해!`]) },
   ];
 }
 for (const [id, list] of Object.entries(NPCS)) {
   const m = MAPS[id]; if (!m) continue;
   const at = (d) => d.at || m.pts?.[d.pt];
+  for (const d of list) d.map = id;                                    // 0072: 어느 지도에 서 있는지 (배틀 배경 고르기)
   m.npcs = [...(m.npcs || []).filter((n) => !n.city), ...list.filter(at).map((d) => ({ id: d.id, x: at(d)[0], y: at(d)[1], dir: 'down', city: d, spr: d.spr }))];
 }
 
@@ -347,7 +356,10 @@ export async function cityTalk(n, api) {
 // 직책 + 이름 ("체육관 관장 해나") · 배틀 배경 (체육관 = 타입별 그림, 야외 = 흙 운동장)
 const fullName = (d) => `${d.title || '포켓몬 트레이너'} ${d.name}`;
 const FIELD_OF = { 물: 'water', 격투: 'fighting', 고스트: 'ghost', 불꽃: 'fire', 풀: 'grass', 전기: 'electric', 페어리: 'fairy', 드래곤: 'dragon' };
-const fieldOf = (id) => { const g = GYMS[id.slice(0, 4)]; return g ? FIELD_OF[g.type] : 'outdoor'; };
+// 0072 야외 트레이너: 서 있는 곳의 배경 (초원은 실제 밤 시간에 밤의 초원)
+const FIELD_AT = { beach: 'beach', beach2: 'beach', cityHarbor: 'beach', desert: 'desert', snow: 'snow', lava: 'lava', maze1: 'cave', dragon: 'den' };
+const fieldOf = (d) => { const g = GYMS[d.id.slice(0, 4)]; if (g) return FIELD_OF[g.type];
+  const { h } = kstNow(); return FIELD_AT[d.map] || (h >= 19.4 || h < 6.2 ? 'night' : 'meadow'); };
 async function battle(d, api, n) {
   if (!cs && S.online) await refreshCity();                           // 도시에 들르기 전 (사파리존 트레이너) 에도 이긴 기록을 알고 있게
   bgmPreload('battle');                                                // 대화하는 동안 배틀 곡을 미리 풀어 둠 (화면이 바뀌자마자 나오게)
@@ -368,7 +380,7 @@ async function battle(d, api, n) {
   try {
     try { b = await rpc('city_battle_start', { p_npc: d.id, p_mons: team }, { retries: 0 }); }
     catch (e) { sfx.error(); music.pop(); return api.talk([errorText(e.message)]); }
-    await openBattle(b, { foeName: fullName(d), bg: fieldOf(d.id), out });   // 배틀 화면 — 닫으면 돌아옴
+    await openBattle(b, { foeName: fullName(d), bg: fieldOf(d), out });   // 배틀 화면 — 닫으면 돌아옴
   } finally { music.pop(); }
   if (out.wiped) {                                                     // 남은 포켓몬이 없음 → 눈앞이 캄캄 → 포켓몬센터 앞
     return api.whiteout(['눈앞이 캄캄해졌다...']);                     // 진 판은 받을 보상이 없음 (서버는 다음 배틀을 시작할 때 정리)

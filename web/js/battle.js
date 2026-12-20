@@ -533,23 +533,26 @@ export function openBattle(b0, opts = {}) {
   };
   // ── 정보 (HP 상자 · 포켓몬을 누르면): 이름 · 타입 · 특성 (설명) · 상태 · 능력 변화 ──
   const STG_NM = { atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드', acc: '명중률', eva: '회피율' };
+  let infoShut = 0;                          // 0072: 정보 창은 화면 어디를 눌러도 닫힘 (닫은 그 터치로 다시 열리지 않게 시각을 적어 둠)
   const showInfo = (u) => {
-    if (!b.sides?.length) return;
+    if (!b.sides?.length || performance.now() - infoShut < 350) return;
     const s = u >> 1; const m = monAt(s, side(s)?.act?.[u & 1]);
     if (!m || !m.name) return;
     sfx.blip();
     el.field.querySelector('.bt-info')?.remove();
     const a = abilityOf(m.ab);
     const stg = Object.entries(m.stg || {}).filter(([, v]) => v).map(([k, v]) => `${STG_NM[k] || k} ${v > 0 ? '+' : ''}${v}`);
-    const card = h('div.bt-info', { role: 'dialog', onclick: () => card.remove() },
+    const card = h('div.bt-info', { role: 'dialog' },
       h('div.bt-info-top', h('b', spName(m.sp, m.name)), h('span.types', typeChips(m.type || '노말'))),
       m.tf ? h('small', `변신 중: ${spName(m.tsp)}의 모습`) : null,
       h('div.bt-info-ab', h('small', '특성'), h('b', a ? a.name : (s === me() ? '없음' : '???'))),
       h('p', a ? a.description : (s === me() ? '' : '아직 특성이 나타나지 않았다.')),
       stg.length ? h('small', `능력 변화: ${stg.join(' · ')}`) : null,
       stText(m) ? h('small', `상태: ${stText(m)}`) : null,
-      h('small.muted', '눌러서 닫기'));
+      h('small.muted', '화면을 누르면 닫혀요'));
     el.field.append(card);
+    const shut = () => { document.removeEventListener('pointerdown', shut, true); if (card.isConnected) { card.remove(); infoShut = performance.now(); } };
+    setTimeout(() => { if (card.isConnected) document.addEventListener('pointerdown', shut, true); }, 0);   // 연 그 터치가 끝난 뒤부터
   };
   const drawStatic = () => {
     if (!b.sides?.length) return;
@@ -949,7 +952,7 @@ export function openBattle(b0, opts = {}) {
     el.timer.classList.toggle('hot', s <= 10);
   };
 
-  const modeLabel = lg ? `${lg.roam ? '방랑 전설' : '전설'} 배틀 · 이기면 잡기` : opts.foeName ? `${opts.foeName} · 내 포켓몬 Lv.50`
+  const modeLabel = lg ? `${lg.roam ? '방랑 전설' : '전설'} 배틀 · 이기면 잡기` : opts.foeName ? opts.foeName                                   // 0072: 트레이너 · 관장 승부도 내 포켓몬 원래 레벨 그대로
     : `${{ cpu: '연습 배틀', team: '친구 팀 (AI)', pvp: '실시간 배틀' }[b.mode]} · ${FMT[b.format]?.label || '1 대 1'}`;
   const pads = h('div.bt-layer');
   el.field = h(`div.bt-field.bg-${opts.bg ? `fld-${opts.bg}.fld` : BT_ENV_BG[b.field?.env] || BT_BG[b.id % BT_BG.length]}${dbl ? '.dbl' : ''}`,

@@ -1,3 +1,4 @@
+# build_battle_fields v2 (2026-12-21) — v2: 야외 8장 (fields-c · fields-d) 추가 / v1: 체육관 8장 + 흙 운동장
 # build_battle_fields v1 (2026-12-20) — 사용자가 준 배틀 필드 그림 (art/battle-src/) 을 배틀 화면 배경으로 자름.
 #   field-outdoor.webp = 야외 흙 운동장 1장, gyms-a.webp · gyms-b.webp = 체육관 4장씩 (2×2 격자).
 #   배틀 화면 배경 칸은 159:134 비율 → 그 비율로 자르고 477×402 (3배) 로 줄여 web/img/battle/fld-<이름>.png 로 저장.
@@ -11,7 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'art', 'battle-src')
 OUT = os.path.join(ROOT, 'web', 'img', 'battle')
 W, H = 477, 402
-GRID = {'gyms-a': ['fire', 'water', 'electric', 'grass'], 'gyms-b': ['fighting', 'ghost', 'fairy', 'dragon']}   # 왼위 · 오른위 · 왼아래 · 오른아래
+GRID = {'gyms-a': ['fire', 'water', 'electric', 'grass'], 'gyms-b': ['fighting', 'ghost', 'fairy', 'dragon'],
+        'fields-c': ['meadow', 'night', 'desert', 'snow'], 'fields-d': ['lava', 'beach', 'cave', 'den']}       # 0072 야외: 초원 · 밤의 초원 · 사막 · 설원 / 화산 · 해변 · 동굴 · 용의 굴   # 왼위 · 오른위 · 왼아래 · 오른아래
 
 
 def cut(im, box):
@@ -32,7 +34,7 @@ def main():
         print(n, os.path.getsize(os.path.join(OUT, f'fld-{n}.png')))
     if '--preview' in sys.argv:
         os.makedirs(os.path.join(ROOT, '.work', 'r71'), exist_ok=True)
-        sheet = Image.new('RGB', (W * 3 + 20, H * 3 + 20), (30, 30, 30))
+        sheet = Image.new('RGB', (W * 4 + 30, H * 5 + 40), (30, 30, 30))
         for k, (n, im) in enumerate(made.items()):
             t = im.convert('RGB')
             for (fx, fy) in ((0.21, 0.89), (0.795, 0.42)):
@@ -40,7 +42,7 @@ def main():
                 for dx in range(-4, 5):
                     for dy in range(-4, 5):
                         t.putpixel((cx + dx, cy + dy), (255, 0, 0))
-            sheet.paste(t, ((k % 3) * (W + 10), (k // 3) * (H + 10)))
+            sheet.paste(t, ((k % 4) * (W + 10), (k // 4) * (H + 10)))
         sheet.save(os.path.join(ROOT, '.work', 'r71', 'fields.png'))
 
 
