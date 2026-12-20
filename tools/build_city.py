@@ -90,6 +90,82 @@ def _school_norock(im):
 SP['school'] = _school_norock(SP['school'])
 SP['schoolgate'] = SP['school'].crop((72, 146, 168, 160))
 
+
+# ── 학교 원본 그림 (art/city-src/n22.png) 에서 그대로 잘라 오는 것: 침엽수 기둥 · 바위 ──────────────────
+_N22 = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art', 'city-src', 'n22.png')).convert('RGB')
+_N22_GRASS = {(115, 195, 165), (165, 211, 198), (66, 178, 132)}
+
+
+def _pine_parts():
+    """원본 왼쪽 가장자리의 침엽수 (16px 폭): 꼭대기 (41~58행) · 반복되는 단 (59~74행) · 밑동 + 그림자 (91~119행)."""
+    def cut(y0, y1):
+        im = _N22.crop((0, y0, 16, y1 + 1)).convert('RGBA'); px = im.load()
+        for y in range(im.height):
+            for x in range(16):
+                if px[x, y][:3] in _N22_GRASS:
+                    px[x, y] = (0, 0, 0, 0)
+        return im
+    return cut(41, 58), cut(59, 74), cut(91, 119)
+
+
+_PINE = _pine_parts()
+
+
+def pine(k):
+    """세로로 k칸 이어진 나무 기둥 한 줄 (높이 16k+15: 꼭대기가 맨 위 칸 위로 15px 올라옴) — 원본과 같은 쌓임."""
+    cap, mid, base = _PINE
+    k = max(2, k)
+    im = Image.new('RGBA', (16, 16 * k + 15))
+    im.alpha_composite(cap, (0, 0))
+    for i in range(k - 2):
+        im.alpha_composite(mid, (0, 18 + 16 * i))
+    im.alpha_composite(base, (0, 18 + 16 * (k - 2)))
+    return im
+
+
+def _searock(left, small=False):
+    """원본 위쪽 모서리의 바위를 그대로 (큰 것 32×33 · 작은 것은 그 가운데 16×17): 모서리를 깎고 짙은 테 + 물 그림자만 더함.
+    left=왼쪽 모서리 것, 아니면 오른쪽 것."""
+    if small:
+        W, H = 16, 17
+        x0 = 9 if left else 215                              # 어두운 면 + 밝은 윗면이 반씩 걸치는 자리
+        src = _N22.crop((x0, 6, x0 + W, 6 + H)).convert('RGBA')
+        cutL, cutB = [6, 4, 3, 2, 1, 1, 0], [5, 3, 2, 1, 0]
+    else:
+        W, H = 32, 33
+        src = _N22.crop((0, 0, 32, 33) if left else (208, 0, 240, 33)).convert('RGBA')
+        cutL = [12, 9, 7, 6, 5, 4, 3, 2, 2, 1, 1, 0]         # 위쪽 모서리를 얼마나 깎는지 (행별) — 둥근 바위 윤곽
+        cutB = [10, 7, 5, 4, 3, 2, 1, 1, 0]                  # 아래쪽 (밑에서부터 거꾸로)
+    inside = [[False] * W for _ in range(H)]
+    for y in range(H):
+        c = cutL[y] if y < len(cutL) else (cutB[H - 1 - y] if H - 1 - y < len(cutB) else 0)
+        for x in range(c, W - c):
+            inside[y][x] = True
+    out = Image.new('RGBA', (W + 2, H + 4)); po = out.load(); ps = src.load()
+    edge = (66, 56, 49, 255)
+    for y in range(H):
+        for x in range(W):
+            if inside[y][x]:
+                po[x + 1, y + 1] = ps[x, y]
+    for y in range(-1, H + 1):                              # 1px 테
+        for x in range(-1, W + 1):
+            if 0 <= y < H and 0 <= x < W and inside[y][x]:
+                continue
+            if any(0 <= y + dy < H and 0 <= x + dx < W and inside[y + dy][x + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                po[x + 1, y + 1] = edge
+    for x in range(W + 2):                                  # 물에 비친 그림자 2px
+        for y in range(H + 1, 0, -1):
+            if po[x, y][3]:
+                for d in (1, 2):
+                    if not po[x, y + d][3]:
+                        po[x, y + d] = (32, 72, 168, 150)
+                break
+    return out
+
+
+SP['searockL'], SP['searockR'] = _searock(True), _searock(False)
+SP['searockSL'], SP['searockSR'] = _searock(True, True), _searock(False, True)
+
 class Map:
     def __init__(self, id_, name, w, h, fill='.'):
         self.id, self.name, self.w, self.h = id_, name, w, h
@@ -212,17 +288,20 @@ class Map:
                         im.alpha_composite(TILES['fenceH'], (X, Y))
         # 나무 (위 줄부터) · 덮개 층
         over = Image.new('RGBA', (W, H))
-        tree = SP['bigtree']               # 원본 숲 나무 (32×40): 한 칸 걸러 한 그루씩 어긋나게 → 원본처럼 겹쳐 심은 숲
-        isT = lambda xx, yy: self.at(xx, yy) == 'T'
-        for y in range(self.h):
-            for x in range(self.w):
+        # 숲: 원본의 침엽수 기둥 (pine) — 세로로 이어진 나무 칸마다 한 줄씩. 맨 아래 칸 위쪽은 사람 위로 그려짐
+        for x in range(self.w):
+            y = 0
+            while y < self.h:
                 if g[y][x] != 'T':
-                    continue
-                if (x + y) % 2 and (isT(x - 1, y) or isT(x + 1, y)):
-                    continue                    # 옆 나무의 잎에 가려지는 칸
-                tx, ty = x * TS + (TS - tree.width) // 2, (y + 1) * TS - tree.height + 3
+                    y += 1; continue
+                y0 = y
+                while y < self.h and g[y][x] == 'T':
+                    y += 1
+                k = y - y0
+                tree = pine(k)
+                tx, ty = x * TS, y * TS - tree.height + 4          # 밑동 그림자가 맨 아래 칸 안에 들어오게
                 self._paste(im, tree, tx, ty)
-                self._paste(over, tree.crop((0, 0, tree.width, tree.height - TS - 3)), tx, ty)   # 윗부분은 사람 위로
+                self._paste(over, tree.crop((0, 0, 16, tree.height - TS)), tx, ty)
         for (sprite, px, py, top) in sorted(self.objs, key=lambda o: o[2] + SP[o[0]].height):
             s = SP[sprite]
             if top == -2:                    # 덮개 층에만 (아래로 지나가는 문 지붕)
@@ -417,8 +496,20 @@ def harbor():
     # 돛단배 (물 위 · 그림만)
     for (bx, by) in ((36, 8), (26, 16), (30, 16), (36, 35)):       # 사방이 물인 자리만 (tools 로 확인)
         m.deco('sail', bx * TS + 2, by * TS + 1)
-    for (rx, ry) in ((37, 2), (36, 6), (38, 12), (36, 17), (34, 18), (38, 22), (37, 57), (38, 58), (1, 12), (1, 17)):
-        m.put(rx, ry, 'r'); m.objs.append(('searock', rx * TS - 8, ry * TS - 10, -1))
+    # 바다 바위 (학교 원본의 바위 그대로). 큰 것 (2×2칸) 은 둘레 한 칸까지 물인 넓은 곳에만, 좁은 물길에는 작은 것을 물길 가운데에
+    for i, (rx, ry) in enumerate(((37, 1), (36, 5), (35, 16), (37, 56))):
+        for dx in (-1, 0, 1, 2):
+            for dy in (-1, 0, 1, 2):
+                assert m.at(rx + dx, ry + dy) in ('~', 'r', None), (rx, ry, dx, dy, m.at(rx + dx, ry + dy))
+        for dx in (0, 1):
+            for dy in (0, 1):
+                m.put(rx + dx, ry + dy, 'r')
+        m.objs.append(('searockL' if i % 2 else 'searockR', rx * TS - 1, ry * TS - 3, -1))
+    # 작은 바위: (왼쪽 칸, 줄, 칸 안에서 오른쪽으로 민 px) — 둑 (물 쪽으로 8px) 에 닿지 않게 동쪽 물길은 오른쪽, 서쪽 물길은 왼쪽으로 붙임
+    for i, (rx, ry, off) in enumerate(((38, 22, 12), (38, 28, 12), (38, 41, 12), (38, 52, 12), (0, 12, 2), (0, 17, 2), (33, 10, 7), (33, 18, 7))):
+        assert m.at(rx, ry) in '~r' and m.at(rx + 1, ry) in '~r', (rx, ry)
+        m.put(rx, ry, 'r'); m.put(rx + 1, ry, 'r')
+        m.objs.append(('searockSL' if i % 2 else 'searockSR', rx * TS + off, ry * TS - 3, -1))
     # 등대 조각상 광장
     F(20, 47, 22, 49, 'p'); F(20, 50, 36, 54, 'p'); F(27, 48, 36, 49, 'p'); F(31, 55, 34, 56, 'p')
     F(30, 51, 33, 53, '.')
