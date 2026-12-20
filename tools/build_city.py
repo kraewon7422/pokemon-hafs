@@ -638,7 +638,8 @@ def harbor():
         m.npc(f'lunch{i}', x, y)
     m.npc('shop1', 5, 42); m.npc('shop2', 11, 46); m.npc('shop3', 5, 50); m.npc('booth', 5, 46); m.npc('granny', 9, 36)
     m.npc('fisher', 25, 46); m.npc('sailor', 36, 40); m.npc('kid', 19, 17)
-    m.npc('trainer1', 8, 23); m.npc('trainer2', 29, 51); m.npc('giver1', 13, 21)
+    # 0071: 트레이너는 도시 길 위에 두지 않음 — 아래 모래사장에만 (시가지 · 학교 앞 거리에는 없음)
+    m.npc('trainer1', 11, 57); m.npc('trainer2', 26, 56); m.npc('tbeach3', 35, 58); m.npc('giver1', 13, 21)
     # 닿을 수 없는 빈 칸은 막아 둠 (그림은 그대로): 돔 뒤 · 울타리 바깥 물가 · 창고 옆 풀 · 창고에서만 나갈 수 있는 잔교
     F(8, 7, 12, 7, 'X'); F(2, 17, 2, 19, 'X'); m.put(23, 32, 'X'); F(32, 32, 38, 33, 'X')
     F(2, 42, 2, 43, 'X'); m.put(2, 46, 'X')          # 천막 밑 바구니 뒤
@@ -705,7 +706,7 @@ def downtown():
     sign(21, 42, 'park')
     # 사람
     npc('lore', 15, 25); npc('oldman', 22, 19); npc('girl', 12, 22)
-    npc('trainer3', 22, 29); npc('trainer4', 8, 40); npc('giver2', 27, 45)
+    npc('giver2', 27, 45)
     npc('clerk', 10, 15); npc('walker', 30, 16)
     m.warps = {'17,0': 'north', '18,0': 'north', '19,0': 'north', f'17,{51 + O}': 'south', f'18,{51 + O}': 'south', f'19,{51 + O}': 'south'}
     return m
@@ -761,7 +762,7 @@ def school():
     F(8, 50, 11, 51, '.'); F(27, 50, 30, 51, '.')
     m.sign(SX + 10, SY + 10, 'school'); m.sign(SX + 4, SY + 10, 'letter')
     m.npc('grad', 23, 53); m.npc('freshman', 16, 53); m.npc('guard', SX + 9, SY + 8)
-    m.npc('trainer5', 12, 11); m.npc('trainer6', 25, 23); m.npc('trainer7', 13, 35); m.npc('giver3', 24, 11)
+    m.npc('giver3', 24, 11)
     m.npc('jogger', 4, 45); m.npc('artist', 35, 47)
     m.warps = {'17,0': 'north', '18,0': 'north', '19,0': 'north'}
     return m
@@ -814,10 +815,14 @@ def main():
     out = os.path.join(ROOT, 'web', 'img', 'city')
     if not only:
         maps.update(build_gyms.build(out))
-        sheet = Image.new('RGBA', (19 * 16, 24))          # 사람 19명 (직접 찍은 도트) — 16×24 칸, 발을 아래에 맞춤
+        import city_npcs2                                  # 0071: 같은 양식으로 새로 찍은 5명 (19 사감쌤 · 20 할머니 · 21 낚시꾼 · 22 수영 선수 · 23 도복)
+        extra = [f() for f in city_npcs2.NEW]
+        sheet = Image.new('RGBA', ((19 + len(extra)) * 16, 24))   # 사람 19명 (직접 찍은 도트) + 새 5명 — 16×24 칸, 발을 아래에 맞춤
         for i in range(19):
             n = SP[f'npc{i}']
             sheet.alpha_composite(n, (i * 16 + (16 - n.width) // 2, 24 - n.height))
+        for i, n in enumerate(extra):
+            sheet.alpha_composite(n, ((19 + i) * 16, 0))
         sheet.save(os.path.join(out, 'npcs.png'), optimize=True)
     with open(os.path.join(ROOT, 'web', 'js', 'safari-city.js'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('// tools/build_city.py 가 만듦 — 손으로 고치지 말 것. 합스 시티 지도 (칸 · 문 · 표지판 · 자리 이름). 대사 · 사람 = safari-city-data.js\n')

@@ -25,7 +25,7 @@
 // 지도는 그림이 오면 처음 들어갈 때 한 번 큰 캔버스 2장(물·꽃 움직임)에 미리 그려 두고, 매 프레임 카메라 부분만 옮겨 그림. 화면은 기기 픽셀 정수 배.
 // 화면은 한 번 만들고 계속 씀 (sync 가 지도 탭을 다시 그려도 걷던 자리·애니메이션이 이어지게).
 import { rpc, errorText } from './sb.js';
-import { sfx, bgmPush, bgmPreload, encounterCue } from './sfx.js';
+import { sfx, bgmPush, bgmPreload, encounterCue, playSample } from './sfx.js';
 import { h, josa } from './ui.js';
 import { S } from './state.js';
 import { catchEncounter, sync } from './app.js';
@@ -807,15 +807,30 @@ function build() {
     }
   }
   // 사파리볼을 다 씀 → 3세대처럼 두 줄 → 화면이 까매지고 사파리존 입구로
-  async function ballsOut() {
+  // 0071 눈앞이 캄캄해짐: 글 → 화면이 어두워짐 → 회복음 → 가까운 포켓몬센터 문 앞에서 깨어남 (포켓몬은 모두 건강해진 상태)
+  //   시가지 · 학교 앞 거리 · 그쪽 체육관 = 시가지 센터, 그 밖 (사파리존 · 항구 마을) = 항구 마을 센터
+  async function whiteout(lines) {
     busy = true; seq = true; paintInfo();
-    const name = String(S.snap?.profile?.name || '').trim() || '트레이너';
-    await talk([`${josa(name, '은', '는')} 사용할 수 있는 볼이 더 이상 없다!`, `${name}의 눈이 캄캄해졌다...`]);
+    try {
+    await talk(lines);
     await fadeTo(1, 700);
-    enterMap(START.map, START.x, START.y, START.dir, false);
-    await new Promise((r) => setTimeout(r, 450));
+    const down = /^(cityDown|citySchool|gym[2-8]In)$/.test(mapId);
+    const [cm, door] = down ? ['cityDown', 'center2'] : ['cityHarbor', 'center1'];
+    const k = Object.entries(MAPS[cm]?.doors || {}).find(([, v]) => v === door)?.[0];
+    const quiet = bgmPush(null);                       // 회복음이 나오는 동안 배경 음악은 쉼
+    await Promise.race([playSample('recovery'), new Promise((r) => setTimeout(r, 8000))]);
+    quiet.pop();
+    if (k) { const [x, y] = k.split(',').map(Number); enterMap(cm, x, y + 1, 'down', false); }
+    else enterMap(START.map, START.x, START.y, START.dir, false);
+    await new Promise((r) => setTimeout(r, 300));
     await fadeTo(0, 600);
-    seq = false; busy = false; paintInfo();
+    } finally { seq = false; if (fade.a > 0) fadeTo(0, 300); paintInfo(); }   // 도중에 문제가 나도 화면 · 상태가 멈추지 않게
+    await talk(['포켓몬센터에서 포켓몬이 모두 건강해졌다!']);
+  }
+  async function ballsOut() {
+    const name = String(S.snap?.profile?.name || '').trim() || '트레이너';
+    try { await whiteout([`${josa(name, '은', '는')} 사용할 수 있는 볼이 더 이상 없다!`, '눈앞이 캄캄해졌다...']); }
+    finally { seq = false; busy = false; paintInfo(); }
   }
 
   // ── 지도 이동 (화면이 어두워졌다 밝아짐) ──
@@ -1083,7 +1098,9 @@ function build() {
     const q = askQ; if (!q) return;
     askQ = null; askEl.hidden = true; talkEl.hidden = true; askIn.blur(); sfx.blip(); q.res(v);
   }
-  const cityApi = { talk, choose, ask, go: (w) => go(w), badges: () => paintBadges() };
+  // 0071: bang = 사람 머리 위 '!' (트레이너가 승부를 걸 때) · whiteout = 눈앞이 캄캄해짐 → 포켓몬센터 앞
+  const cityApi = { talk, choose, ask, go: (w) => go(w), badges: () => paintBadges(), whiteout: (lines) => whiteout(lines),
+    bang: async (n) => { sfx.scan(); bang = { x: n.x, y: n.y }; await new Promise((r) => setTimeout(r, 750)); bang = null; } };
   const cityDo = (fn) => { busy = true; Promise.resolve().then(fn).catch(() => {}).finally(() => { busy = false; clearPad(); }); return true; };
   function pickMenu() { sfx.select(); closeMenu(menuQ.i); }
   function pressB() {                          // PC 키 (x · Esc): 메뉴 닫기 · 글 넘기기
@@ -1308,6 +1325,7 @@ function build() {
         shadow(nx + 8, ny + HH, 10);
         if (n.city) g.drawImage(pic, n.spr * HW, 0, HW, HH, nx, ny, HW, HH);
         else g.drawImage(keeper, 0, DIR_ROW[n.dir] * HH, HW, HH, nx, ny, HW, HH);
+        if (bang && bang.x === n.x && bang.y === n.y) drawBang(nx + 5, ny - 10);          // 0071: 트레이너의 '!'
       }]);
     }
     for (const l of M.legends || []) {

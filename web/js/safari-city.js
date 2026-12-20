@@ -202,12 +202,16 @@ export const CITY = {
     17
    ],
    "trainer1": [
-    8,
-    23
+    11,
+    57
    ],
    "trainer2": [
-    29,
-    51
+    26,
+    56
+   ],
+   "tbeach3": [
+    35,
+    58
    ],
    "giver1": [
     13,
@@ -355,14 +359,6 @@ export const CITY = {
    "girl": [
     12,
     24
-   ],
-   "trainer3": [
-    22,
-    31
-   ],
-   "trainer4": [
-    8,
-    42
    ],
    "giver2": [
     27,
@@ -562,18 +558,6 @@ export const CITY = {
    "guard": [
     21,
     50
-   ],
-   "trainer5": [
-    12,
-    11
-   ],
-   "trainer6": [
-    25,
-    23
-   ],
-   "trainer7": [
-    13,
-    35
    ],
    "giver3": [
     24,

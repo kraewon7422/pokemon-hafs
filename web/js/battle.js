@@ -405,6 +405,7 @@ export async function resumeBattle(id) {
 // 몬스터볼 (도트): 위 빨강 · 가운데 검은 띠 · 아래 하양
 export const BALL_SVG = '<svg viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges"><path fill="#182030" d="M2 0h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z"/><path fill="#f04830" d="M2 1h4v1h1v2h-6v-2h1z"/><path fill="#fff" d="M1 5h6v1h-1v1h-4v-1h-1z"/><path fill="#fff" d="M3 3h2v2h-2z"/><path fill="#182030" d="M3.5 3.5h1v1h-1z"/></svg>';
 
+// 0071 도시 · 사파리 트레이너: opts.foeName = '직책 이름' (예: 체육관 관장 해나) · opts.bg = 배경 (fld-<이름>) · opts.out = 끝난 결과를 적어 줄 객체 { won, wiped }
 // opts.legend = { name, roam, boss: {hp_mult, stage} } (0055 전설 배틀: 잡기 전에 쓰러트리기) · 돌려줌 = 화면을 닫을 때 마지막 배틀 상태 (약속)
 export function openBattle(b0, opts = {}) {
   const lg = opts.legend || null;
@@ -707,6 +708,8 @@ export function openBattle(b0, opts = {}) {
     clearInterval(S.btPoll);
     music.set(null);
     const won = b.winner === me(); const rw = b.reward || {};
+    const wiped = !won && b.winner != null && !(side(me())?.mons || []).some((m) => m.hp > 0);   // 남은 포켓몬 없이 짐 (도망 · 기권이 아님)
+    if (opts.out) Object.assign(opts.out, { won, wiped });
     if (won) { sfx.catch(); vibrate([80, 60, 200]); } else sfx.fail();
     if (lg) {
       // 0055 전설 배틀: 이기면 지친 전설을 잡으러 · 지거나 도망치면 이번 도전은 끝
@@ -722,6 +725,9 @@ export function openBattle(b0, opts = {}) {
       else if (BT_WHY[rw.why] && !opts.foeName) await say2(BT_WHY[rw.why]);      // 0068: 도시 트레이너 · 관장은 '연습' 이 아님 (보상은 배틀 뒤 대화에서)
     } else if ((side(me())?.mons || []).some((m) => m.hp > 0)) {
       await say2(b.mode === 'pvp' ? '기권했다… (진 것으로 판정)' : '무사히 도망쳤다! (진 것으로 판정)');
+    } else if (opts.foeName) {
+      const nm = String(S.snap?.profile?.name || '').trim() || '트레이너';
+      await say2(`${josa(nm, '은', '는')} 싸울 수 있는 포켓몬이 없다!`);                  // 0071: 닫으면 화면이 어두워지고 포켓몬센터 앞에서 깨어남 (safari.js whiteout)
     } else {
       await say2('나에게는 싸울 수 있는 포켓몬이 없다!');
       await say2('눈앞이 캄캄해졌다!');
@@ -899,7 +905,7 @@ export function openBattle(b0, opts = {}) {
       menu.k > 0 && slots.slice(0, menu.k).some((s) => s.m?.hp > 0)
         ? h('button.bt-cmd', { onclick: back }, '◀ 앞 자리')
         : h('button.bt-cmd', { onclick: giveUp }, b.mode === 'pvp' ? '기권' : '도망')),
-    h('button.btn.small.bt-later', { onclick: () => { sfx.blip(); closeOverlay(); } }, b.mode === 'pvp' ? '잠시 나가기' : '나중에 이어 하기'));
+    ...(opts.foeName ? [] : [h('button.btn.small.bt-later', { onclick: () => { sfx.blip(); closeOverlay(); } }, b.mode === 'pvp' ? '잠시 나가기' : '나중에 이어 하기')]));   // 0071: 트레이너 · 관장 승부는 끝까지 (나중에 이어 하기 없음)
   };
   const partyList = (mine, ok, pick, fainted = false) => h('div.bt-party', mine.mons.map((x, i) => h('button.bt-pmon', {
     disabled: (x.hp <= 0 && !fainted) || !ok(i), onclick: () => pick(i),
@@ -946,7 +952,7 @@ export function openBattle(b0, opts = {}) {
   const modeLabel = lg ? `${lg.roam ? '방랑 전설' : '전설'} 배틀 · 이기면 잡기` : opts.foeName ? `${opts.foeName} · 내 포켓몬 Lv.50`
     : `${{ cpu: '연습 배틀', team: '친구 팀 (AI)', pvp: '실시간 배틀' }[b.mode]} · ${FMT[b.format]?.label || '1 대 1'}`;
   const pads = h('div.bt-layer');
-  el.field = h(`div.bt-field.bg-${BT_ENV_BG[b.field?.env] || BT_BG[b.id % BT_BG.length]}${dbl ? '.dbl' : ''}`,
+  el.field = h(`div.bt-field.bg-${opts.bg ? `fld-${opts.bg}.fld` : BT_ENV_BG[b.field?.env] || BT_BG[b.id % BT_BG.length]}${dbl ? '.dbl' : ''}`,
     el.ter, pads, ...SL.map((x) => x.spr), el.wx, el.env,
     h('div.bt-boxes.foe', SL.filter((x) => (x.u >> 1) === fo()).map((x) => x.box)),
     h('div.bt-boxes.me', SL.filter((x) => (x.u >> 1) === me()).map((x) => x.box)));
@@ -987,7 +993,9 @@ export function openBattle(b0, opts = {}) {
       for (const x of foeSlots) statFx(x.u, 1);
       const aura = [Number(bs.hp_mult) > 1 ? `체력 ×${+Number(bs.hp_mult).toFixed(1)}` : '', Number(bs.stage) > 0 ? `공격·방어·특공·특방 +${bs.stage}` : ''].filter(Boolean).join(' · ');
       await say2(`${lg.name}의 몸에서 엄청난 기운이 뿜어져 나온다!${aura ? ` (${aura})` : ''}`, 450);
-    } else await say2(`${josa(foeName(), '이', '가')} 승부를 걸어왔다!`, 450);
+    } else if (opts.foeName) await say2(`${josa(opts.foeName, '이', '가')} 싸움을 걸어왔다!`, 450);          // 0071: "체육관 관장 해나가 싸움을 걸어왔다!"
+    else if (b.mode === 'pvp') await say2(`포켓몬 트레이너 ${josa(foeName(), '이', '가')} 싸움을 걸어왔다!`, 450);   // 친구 (QR) 배틀
+    else await say2(`${josa(foeName(), '이', '가')} 승부를 걸어왔다!`, 450);
     const fenv = b.field?.env && ENV[b.field.env] ? b.field.env : null;
     const intro = b.turn === 0 && Array.isArray(b.log) ? b.log : [];
     // 등장 특성이 날씨 · 필드를 바꿨으면 시작 화면은 시간표 날씨부터 (특성 알림 때 바뀜)

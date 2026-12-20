@@ -84,6 +84,7 @@
 | 0010 | 참여 기수 제한: 설정 `allowed_gens` (기본 [20,21,22]). 다른 기수 학번은 가입·학번 코드·운영자 코드 생성 모두 `BAD_GEN`으로 거절 (profiles 트리거), TV 기수 대항전도 허용 기수만. 매년 설정에서 바꾸기 |
 | 0008 | 열린 로그인: 아무 구글 계정 + 등록 화면(`register_profile`), 학번 코드 자동 생성(`create_code_account`), 개발용 계정(`dev_create_account`), 이름 `강*원` |
 | 0070 | 합스 시티 2차: `city_npcs.lv` (관장 Lv44×4 → Lv60×6) · 항구 시장 `city_shop` · `city_buys` + `city_shop` / `city_buy` / `_city_coins` (합스 코인 = 번 것 − 쓴 것). 항구 마을을 원본 격자대로 다시 지음 (`tools/city_draw3.py`) |
+| 0071 | 합스 시티 3차: 트레이너 팀 2~4마리 (`city_npcs` 값만 바꿈) + 모래사장 · 사파리존 트레이너 11명 (`yadon` = 야돈 6마리). 새 함수 없음 |
 | 0068 | 합스 시티: `city_npcs` (팀 · 보상) · `city_wins` · `city_battles` · `city_lore` · `city_rollcall` + `city_battle_start` / `city_battle_claim` / `city_gift` / `city_state` / `city_rollcall` / `city_lore_tell` / `admin_city_lore`. 기존 배틀 함수는 안 건드림 |
 | `seed_pokemon.sql` | 진짜 포켓몬 자료 (종 · 기술 · 특성 · 도구 · 상성) — `tools/gen_pokemon.py` 가 만듦 |
 | `seed.sql` | 예전 데모 데이터 (임시 몬스터 시절의 선생님 · 샘플 퀴즈 · QR 24곳 + 전설 2곳) — 실전에는 안 씀 |

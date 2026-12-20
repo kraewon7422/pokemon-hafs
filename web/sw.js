@@ -1,7 +1,7 @@
 // Offline cache for the student app. Bump VERSION on every deploy.
 // Update policy: a new version installs in the background; the app tells it to take over (message 'skipWaiting')
 // at start-up or when the student taps "새 버전 적용" — never while a bag QR is on screen.
-const VERSION = 'hafsmon-v85';
+const VERSION = 'hafsmon-v86';
 // 운영자가 올린 포켓몬 그림 (Supabase Storage, 0031): 파일 이름이 올릴 때마다 바뀌므로 한 번 받으면 계속 씀 (버전과 따로 보관)
 const SPRITES = 'hafsmon-sprites';
 // 배경 음악 (web/audio/, 합쳐 약 9MB): 설치 때 받지 않음 (CORE 아님). 처음 틀 때 받아서 따로 보관 → 버전을 올려도 다시 받지 않음.
@@ -26,6 +26,7 @@ const EXTRA = [
   'vendor/jsQR.js', 'js/share.js', 'img/map.webp', 'img/eggs.png', 'js/catch.js', 'js/safari.js', 'js/safari-maps.js', 'js/safari-caves.js', 'js/safari-sync.js', 'js/city.js', 'js/safari-city.js', 'img/city/badges.png', 'img/city/cityDown-0.png', 'img/city/cityDown-1.png', 'img/city/cityDown-over.png', 'img/city/cityHarbor-0.png', 'img/city/cityHarbor-1.png', 'img/city/cityHarbor-over.png', 'img/city/citySchool-0.png', 'img/city/citySchool-1.png', 'img/city/citySchool-over.png', 'img/city/gym1-0.png', 'img/city/gym1-1.png', 'img/city/gym2-0.png', 'img/city/gym2-1.png', 'img/city/gym3-0.png', 'img/city/gym3-1.png', 'img/city/gym4-0.png', 'img/city/gym4-1.png', 'img/city/gym5-0.png', 'img/city/gym5-1.png', 'img/city/gym6-0.png', 'img/city/gym6-1.png', 'img/city/gym7-0.png', 'img/city/gym7-1.png', 'img/city/gym8-0.png', 'img/city/gym8-1.png', 'img/city/npcs.png', 'img/safari-tiles.png', 'img/safari-tiles.js', 'img/safari-hero.png', 'img/safari-keeper.png', 'img/catch/day.png', 'img/catch/sunset.png', 'img/catch/night.png', 'img/catch/shore.png', 'img/catch/desert.png', 'img/catch/cave.png', 'img/catch/snow.png', 'img/catch/lava.png', 'img/catch/plant.png', 'img/catch/dragon.png', 'img/fx/status.png', 'img/fx/hit.png',
   ...['plains', 'forest', 'beach', 'snowy', 'underground'].map((n) => `img/battle/${n}.png`),   // share.js 사진 배경
   ...['plains', 'sunny', 'rain', 'forest', 'beach', 'desert', 'snowy', 'cave', 'lake', 'electric', 'psychic', 'grassy', 'misty'].map((n) => `img/battle/bt2-${n}.png`),   // 배틀 화면 배경 v2 · v3 (0068 grassy · misty)
+  ...['outdoor', 'water', 'fighting', 'ghost', 'fire', 'grass', 'electric', 'fairy', 'dragon'].map((n) => `img/battle/fld-${n}.png`),   // 0071 트레이너 · 관장 배틀 배경 (회복음 audio/recovery.mp3 은 다른 소리처럼 처음 들을 때 AUDIO 캐시에 담김)
   'js/games/surf.js', 'js/games/dodge.js', 'js/games/maze.js', 'js/games/land.js', 'js/games/cross.js', 'img/games/cross/cross-props.png',
   'vendor/phaser.min.js', 'img/games/dodge/dodge-bg.png', 'img/games/surf/surf-props.png',
 ];
