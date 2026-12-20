@@ -442,7 +442,7 @@ export function openBattle(b0, opts = {}) {
   const view = { act: [null, null, null, null], hp: [0, 0, 0, 0] };
   const el = { text: h('div.bt-text'), arrow: h('i.bt-arrow'), menu: h('div.bt-menu'), timer: h('span.bt-timer'), field: null,
                wx: h('div.bt-wx'), ter: h('div.bt-ter'), env: h('div.bt-env') };
-  const foeName = () => (lg ? `야생의 ${lg.name}` : b.mode === 'cpu' ? '연습 상대' : b.names?.[fo()] || '상대');
+  const foeName = () => (lg ? `야생의 ${lg.name}` : b.mode === 'cpu' ? opts.foeName || '연습 상대' : b.names?.[fo()] || '상대');   // 0068: opts.foeName = 도시 트레이너 · 관장 이름
   const tok = (s) => fixNames(s, ren).replace(/@([01])/g, (_, x) => (Number(x) === me() ? '' : '상대 '));
   const side = (s) => b.sides?.[s];
   const nAct = (s) => side(s)?.act?.length || 0;
@@ -719,14 +719,15 @@ export function openBattle(b0, opts = {}) {
     else if (won) {
       await say2(`${josa(foeName(), '과', '와')}의 승부에서 이겼다!`);
       if (rw.ticket) await say2(`★ 이상한사탕 ${candyPer()}개를 받았다! (오늘 ${rw.today}/${S.btToday?.max || 3})`);
-      else if (BT_WHY[rw.why]) await say2(BT_WHY[rw.why]);
+      else if (BT_WHY[rw.why] && !opts.foeName) await say2(BT_WHY[rw.why]);      // 0068: 도시 트레이너 · 관장은 '연습' 이 아님 (보상은 배틀 뒤 대화에서)
     } else if ((side(me())?.mons || []).some((m) => m.hp > 0)) {
       await say2(b.mode === 'pvp' ? '기권했다… (진 것으로 판정)' : '무사히 도망쳤다! (진 것으로 판정)');
     } else {
       await say2('나에게는 싸울 수 있는 포켓몬이 없다!');
       await say2('눈앞이 캄캄해졌다!');
     }
-    if (rw.exp_why === 'practice_max') await say2(`오늘 연습 배틀 경험치는 다 받았다! (하루 ${rw.practice_max}판) 친구 배틀은 계속 경험치를 받을 수 있다.`);
+    if (opts.foeName) { if (rw.exp_why === 'practice_max') await say2('오늘 받을 수 있는 배틀 경험치는 모두 받았다!'); }
+    else if (rw.exp_why === 'practice_max') await say2(`오늘 연습 배틀 경험치는 다 받았다! (하루 ${rw.practice_max}판) 친구 배틀은 계속 경험치를 받을 수 있다.`);
     else if (rw.practice_counted && rw.practice_left <= 3) await say2(`오늘 경험치를 받을 수 있는 연습 배틀이 ${rw.practice_left}판 남았다.`, 300);
     // 경험치 (나온 포켓몬마다) · 레벨 업 · 주운 물건 (0020)
     for (const x of rw.exp?.[me()] || []) {
@@ -747,7 +748,7 @@ export function openBattle(b0, opts = {}) {
       el.menu.replaceChildren(again);
       return;
     }
-    again.append(...(b.mode === 'cpu' ? [h('button.bt-cmd.fight', { onclick: () => startBattle('cpu', null, b.format) }, '다시 하기'), ok] : [ok]));
+    again.append(...(b.mode === 'cpu' && !opts.foeName ? [h('button.bt-cmd.fight', { onclick: () => startBattle('cpu', null, b.format) }, '다시 하기'), ok] : [ok]));
     el.menu.replaceChildren(again);
     if (b.mode !== 'cpu') {
       rpc('battle_recent', {}, { retries: 0 }).then((rs) => {
@@ -942,7 +943,8 @@ export function openBattle(b0, opts = {}) {
     el.timer.classList.toggle('hot', s <= 10);
   };
 
-  const modeLabel = lg ? `${lg.roam ? '방랑 전설' : '전설'} 배틀 · 이기면 잡기` : `${{ cpu: '연습 배틀', team: '친구 팀 (AI)', pvp: '실시간 배틀' }[b.mode]} · ${FMT[b.format]?.label || '1 대 1'}`;
+  const modeLabel = lg ? `${lg.roam ? '방랑 전설' : '전설'} 배틀 · 이기면 잡기` : opts.foeName ? `${opts.foeName} · Lv.50 승부`
+    : `${{ cpu: '연습 배틀', team: '친구 팀 (AI)', pvp: '실시간 배틀' }[b.mode]} · ${FMT[b.format]?.label || '1 대 1'}`;
   const pads = h('div.bt-layer');
   el.field = h(`div.bt-field.bg-${BT_ENV_BG[b.field?.env] || BT_BG[b.id % BT_BG.length]}${dbl ? '.dbl' : ''}`,
     el.ter, pads, ...SL.map((x) => x.spr), el.wx, el.env,

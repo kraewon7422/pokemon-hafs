@@ -596,6 +596,7 @@ async function refreshStats(redraw = true) {
   try {
     S.stats = await rpc('admin_stats');
     S.game = await rpc('admin_game_stats').catch(() => S.game);   // 오늘 배틀·레이드·진화의 돌 (0019)
+    S.lore = await rpc('admin_city_lore', { p_limit: 100 }).catch(() => S.lore);   // 합스 시티 괴담 답변 (0068)
     S.safariOpen = await tq(sb.from('settings').select('value').eq('key', 'safari_open')).then((r) => (r?.[0] ? isOn(r[0].value) : null)).catch(() => S.safariOpen);   // 0048
     S.statsFailed = false;
   } catch (e) {
@@ -614,6 +615,39 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => {
   if (S.view === 'app' && S.tab === 'dash' && document.visibilityState === 'visible') refreshStats();
 });
+
+// 합스 시티 괴담 NPC 에게 학생이 적어 낸 답 (0068). 정답 (창문 모스 부호) 을 맞힌 학생이 부스에 오면 여기서 학번을 확인하고 선물을 줌.
+// 10초마다 현황판과 함께 새로 고침 — 지난번에 못 본 정답자는 '새로' 표시가 붙고 한 번 알림이 뜸.
+function loreCard() {
+  const L = S.lore;
+  if (!L) return null;
+  const rows = L.rows || [];
+  const winners = L.winners || [];                      // 정답자 전체 (학생마다 처음 맞힌 한 줄 · 최근 순) — 서버가 따로 돌려줌 (0069)
+  const seen = S.loreSeen || (S.loreSeen = new Set(winners.map((w) => w.student_id)));     // 처음 열 때 있던 정답자는 '이미 본 것'
+  const fresh = winners.filter((w) => !seen.has(w.student_id));
+  const told = S.loreToasted || (S.loreToasted = new Set());
+  const untold = fresh.filter((w) => !told.has(w.student_id));          // 아직 알림을 안 띄운 새 정답자 모두
+  if (untold.length) {
+    untold.forEach((w) => told.add(w.student_id));
+    toast(`🎁 괴담 정답자: ${untold.map((w) => `${w.student_id} ${w.name || ''}`).join(', ')} — 부스에 오면 선물을 주세요`, 6000);
+  }
+  const mark = h('button.btn.small', '새로 표시 지우기');
+  mark.onclick = () => { fresh.forEach((w) => seen.add(w.student_id)); refreshStats(); };
+  const nw = { style: { whiteSpace: 'nowrap' } };       // 폰에서도 학번 · 이름 · 결과가 먼저 보이게 앞쪽에 둠
+  const row = (r, isWin) => h('tr' + (isWin ? '.lore-win' : ''),
+    h('td', nw, r.student_id || '–'), h('td', nw, r.name || '–'),
+    h('td', nw, r.ok ? chip('정답', 'ok') : chip('오답'), isWin && !seen.has(r.student_id) ? chip('새로', 'hot') : null),
+    h('td.lore-body', r.body), h('td', nw, fmtTime(r.at)));
+  const head = () => h('thead', h('tr', h('th', '학번'), h('th', '이름'), h('th', '결과'), h('th', '적은 내용'), h('th', '시각')));
+  return h('div.box.stack',
+    h('h2', '👻 합스 시티 괴담 답변'),
+    h('p.small-txt.muted', `학생이 괴담 수집가에게 적어 낸 답이에요. 정답자가 부스에 오면 아래 표에서 학번을 확인하고 선물을 주세요. (전체 ${L.total}건 · 정답자 ${L.ok}명 · 10초마다 자동 갱신)`),
+    h('h3', `🎁 정답자 ${winners.length}명`),
+    winners.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', head(), h('tbody', winners.map((r) => row(r, true))))) : h('p.muted', '아직 정답자가 없어요.'),
+    fresh.length ? h('div.row', mark) : null,
+    h('details', { open: !!S.loreOpen, ontoggle: (e) => { S.loreOpen = e.target.open; } }, h('summary', `최근 답변 ${rows.length}건 모두 보기`),
+      rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', head(), h('tbody', rows.map((r) => row(r, false))))) : h('p.muted', '아직 답변이 없어요.')));
+}
 
 function tile(label, value, sub = '', cls = '') {
   return h('div.box.tile' + (cls ? '.' + cls : ''), h('div.lbl', label), h('div.num', value ?? '–'), sub && h('div.sub', sub));
@@ -712,7 +746,7 @@ function dashBody() {
         `잡기 ${g.tickets.catch || 0} · 룰렛 ${g.tickets.roulette} · 배틀 ${g.tickets.battle}`),
       tile('오늘 진화', g.evolve.success, `${g.evolve.tries}번 시도`)));
 
-  return [...notices, legendCard(), tiles, game, chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
+  return [...notices, legendCard(), tiles, game, loreCard(), chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
 }
 
 function chartSVG(series) {

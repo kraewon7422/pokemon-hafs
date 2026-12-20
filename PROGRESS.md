@@ -3,7 +3,7 @@
 > 팀원(과 각자의 Claude)이 이어서 작업하기 위한 문서. **작업을 끝내면 이 파일의 해당 칸을 같이 고쳐서 PR에 포함한다.**
 > 규칙은 [CLAUDE.md](CLAUDE.md), 설계는 [docs/DESIGN.md](docs/DESIGN.md), 실행·테스트·배포는 [RUN.md](RUN.md).
 
-마지막 갱신: 2026-12-17 (0067: QR 인쇄 코드 없이 · 기능 스위치 카드 강조 · 사파리볼 둥근 도트 · 배경 v4 (용 석상 · 화산 다시 · 테슬라 코일 · 눈 산; 밤은 원래대로) · 동굴 덧그림. 0066: 기능 스위치 QR · 미니게임 · 레이드, 튜토리얼이 스위치를 따름, 소포에 선생님 버전. 0065: 진화의 돌 · 룰렛 · 레이드 끔, 레벨 진화, 선생님 포켓몬 진화형은 QR 로. 자세히는 [RUN.md](RUN.md) 맨 아래)
+마지막 갱신: 2026-12-20 (0068: 합스 시티 — 도시 3장 · 체육관 8곳 · NPC 배틀 · 롤콜 · 괴담 · 밤낮 · 운영자 괴담 목록 / 0067: QR 인쇄 코드 없이 · 기능 스위치 카드 강조 · 사파리볼 둥근 도트 · 배경 v4 (용 석상 · 화산 다시 · 테슬라 코일 · 눈 산; 밤은 원래대로) · 동굴 덧그림. 0066: 기능 스위치 QR · 미니게임 · 레이드, 튜토리얼이 스위치를 따름, 소포에 선생님 버전. 0065: 진화의 돌 · 룰렛 · 레이드 끔, 레벨 진화, 선생님 포켓몬 진화형은 QR 로. 자세히는 [RUN.md](RUN.md) 맨 아래)
 
 ---
 
@@ -28,6 +28,7 @@
 | 지도 (항공 지도 그림 + 건물 이름표 + QR 핀, ×1~×3 확대) | `web/img/map.webp`, `dex.js` `MAP_LABELS` | 핀 위치는 DB `qr_points.map_x/map_y` (운영자 페이지에서 수정) |
 | 픽셀 아이콘 (이모지 대신) | `web/js/ui.js` `pix()` | 8×8 도트, 새 아이콘은 여기에 추가 |
 | 공지·마감 카운트다운·전설 출현 안내·축제 종료 화면 | `app.js` | 운영자 설정과 연동 |
+| 합스 시티 (사파리존 남쪽 출구 너머: 항구 마을 · 시가지 · 학교 앞 거리, 체육관 8곳 · 트레이너 배틀 · 외국어 표지판 5개 · 급식 줄 · 부스 미니어처 · 졸업생 편지 · 롤콜 · 괴담 수집가 · 모스 창문 · 실제 시각 밤낮) | `web/js/city.js`, `safari-city.js`, `web/img/city/` | 지도는 `tools/build_city.py` 가 만듦. 정답 · 배틀 팀은 서버에만 |
 | 앱 업데이트 (서비스워커 캐시) | `web/sw.js` | **배포할 때마다 `VERSION` 숫자 올리기** |
 | 배경 음악 (메인 4곡 차례로 main→main2→main3→main4, 끝나기 2초 전 겹쳐 넘어감 · 다음 곡은 25초 전에 받음 · 트레이너 배틀 · 야생 만남) + 설정 '효과음' · '배경 음악' 따로 켜기 | `web/js/sfx.js`, `web/audio/` | 첫 터치 뒤 시작, 화면 꺼지면 멈춤, 0.6초 겹쳐 바꿈. 곡마다 RMS -18 dBFS 로 맞추고 -6 dB (값은 sfx.js `TRACKS` 주석). 야생 곡 = 잡기 장면·사파리 만남 ('!' 와 포켓몬 등장이 곡의 박에 맞음), 레이드 보스 잡기 = 배틀 곡. 파일은 처음 틀 때 받아 `hafsmon-audio-1` 캐시에 (버전을 올려도 다시 안 받음) — 곡을 바꾸면 파일 이름도 바꿀 것 |
 
@@ -82,6 +83,7 @@
 | 0011 | **고유번호 계정**: 고유번호 하나 = 게임 계정 하나 (`<번호>@code.local`). 구글 계정 여러 개가 같은 번호에 연결(`link_number`, 비밀번호 필요), 학생이 비밀번호를 직접 정함(`create_number_account`), 학교 구글 계정은 자기 번호 비밀번호를 바로 재설정(`p_reset`), 비밀번호 초기화 요청(`request_password_reset`) → 운영자 **요청** 탭에서 허용/거절, 학생 문의함(`send_inquiry`). 이스터에그: 룰렛 777 칭호(`profiles.titles`, 설정 `roulette_777_per_mille`), 비밀 몬스터(`lines.secret`, 라인 37 + 지도에 없는 QR `S01`). 테스트용 `dev_fake_google` (dev_login 일 때만) |
 | 0010 | 참여 기수 제한: 설정 `allowed_gens` (기본 [20,21,22]). 다른 기수 학번은 가입·학번 코드·운영자 코드 생성 모두 `BAD_GEN`으로 거절 (profiles 트리거), TV 기수 대항전도 허용 기수만. 매년 설정에서 바꾸기 |
 | 0008 | 열린 로그인: 아무 구글 계정 + 등록 화면(`register_profile`), 학번 코드 자동 생성(`create_code_account`), 개발용 계정(`dev_create_account`), 이름 `강*원` |
+| 0068 | 합스 시티: `city_npcs` (팀 · 보상) · `city_wins` · `city_battles` · `city_lore` · `city_rollcall` + `city_battle_start` / `city_battle_claim` / `city_gift` / `city_state` / `city_rollcall` / `city_lore_tell` / `admin_city_lore`. 기존 배틀 함수는 안 건드림 |
 | `seed_pokemon.sql` | 진짜 포켓몬 자료 (종 · 기술 · 특성 · 도구 · 상성) — `tools/gen_pokemon.py` 가 만듦 |
 | `seed.sql` | 예전 데모 데이터 (임시 몬스터 시절의 선생님 · 샘플 퀴즈 · QR 24곳 + 전설 2곳) — 실전에는 안 씀 |
 
@@ -91,6 +93,7 @@
 - `build_atlas.py` — 옛 임시 몬스터 도트 (`web/sprites/atlas.png`, 그림판에 없는 번호일 때만 쓰임)
 - `pixelize.py` — AI 그림/손그림 → 64×64 15색 도트로 변환 (운영자 '그림 올리기' 전에)
 - `draw_*.py` · `build_safari_tiles.py` · `gen_safari_caves.py` — 배틀 · 잡기 배경, 효과, 사파리존 타일 · 동굴 지도
+- `build_city.py` · `city_draw.py` · `city_assets.py` · `build_gyms.py` · `build_badges.py` — 합스 시티 지도 · 건물 · 체육관 안 · 배지 (원본 도트는 `art/city-src/`)
 - `draw_map.py` — 예전 도트 지도(v1, 지금은 안 씀)
 
 ## 3. 남은 일 (우선순위 순)

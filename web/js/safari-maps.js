@@ -25,6 +25,7 @@
 // teaser = 아직 도감에서 못 본 전설일 때 메뉴에 ??? 와 함께 보이는 귀띔. cond = 기본 조건 글 (0038 settings.legend_quests 기본값과 같음).
 //    서버 (0038 safari_state · sync 의 legends) 가 hintsFromServer → setLegendHints 로 ok · caught · seen · 조건 글 + 진행 (예: '물 타입 4/20') 을 채움.
 import { CAVES, CAVE_PORTS } from './safari-caves.js';
+import { CITY } from './safari-city.js';
 
 // space = 사육사 메뉴의 묶음 (LEGEND_SPACES). 0050: 아직 얻을 길이 없던 전설 · 환상 33마리 (서버 0050 legend_quests 와 같은 조건 글)
 export const LEGEND_SPACES = [
@@ -39,7 +40,7 @@ export const LEGEND_SPACES = [
   { id: 'snowpeak', name: '얼음 미끄럼 길', where: '설원 가운데 단 동쪽 얼음 미끄럼 길 끝', teaser: '얼어붙은 빈 용' },
   { id: 'star', name: '별의 제단', where: '울트라 스페이스 · 그 위쪽 워프홀 너머', teaser: '하늘 너머에서 온 포켓몬' },
   { id: 'ruins', name: '고대 유적', where: '사막 서쪽 유적의 내려가는 계단 아래 (지하 1 · 2층)', teaser: '유적에 숨은 환상의 포켓몬' },
-  { id: 'desert', name: '모래바람 지대', where: '사막 유적 둘레 · 동쪽 모래 언덕', teaser: '모래바람 속 포켓몬' },
+  { id: 'desert', name: '모래바람 지대', where: '사막 서쪽 유적 · 남서쪽 구석 모래 언덕', teaser: '모래바람 속 포켓몬' },
   { id: 'plant', name: '발전소', where: '발전소 2층 · 3층 (스위치 퍼즐)', teaser: '기계와 번개의 포켓몬' },
   { id: 'lava', name: '용암 지대', where: '용암 호수 가라앉는 돌 다리 너머', teaser: '불꽃과 강철의 포켓몬' },
 ];
@@ -50,21 +51,21 @@ export const LEGEND_HINTS = [
   { dex: 379, space: 'regi', teaser: '강철로 된 거인', name: '레지스틸', where: '미혹의 동굴 지하 3층, 점자 벽 아래 방', cond: '강철 타입 포켓몬을 8마리 잡아야 한대', ok: false },
   { dex: 486, space: 'regi', teaser: '거인들의 왕', name: '레지기가스', where: '미혹의 동굴 지하 3층 사다리 아래 거인의 제단', cond: '레지락·레지아이스·레지스틸을 모두 잡아야 한대', ok: false },
   { dex: 249, space: 'sea', teaser: '깊은 바다의 수호신', name: '루기아', where: '여울의 동굴 지하 3층, 깊은 물가', cond: '물 타입 포켓몬을 20마리 잡아야 한대', ok: false },
-  { dex: 382, space: 'sea', teaser: '바다를 넓힌 포켓몬', name: '가이오가', where: '깊은 연못 (여울의 동굴 지하 2층 출구 너머)', cond: '사파리존에서 포켓몬을 15마리 잡아야 한대', ok: false },
+  { dex: 382, space: 'sea', teaser: '바다를 넓힌 포켓몬', name: '가이오가', where: '깊은 연못 남쪽 숲길 너머 큰 물가의 섬 (여울의 동굴 지하 2층 출구 너머)', cond: '사파리존에서 포켓몬을 15마리 잡아야 한대', ok: false },
   { dex: 383, space: 'sea', teaser: '땅을 넓힌 포켓몬', name: '그란돈', where: '깊은 동굴 지하 2층', cond: '땅 타입 포켓몬을 15마리 잡아야 한대', ok: false },
-  { dex: 250, space: 'sky', teaser: '무지개 날개의 새', name: '칠색조', where: '하늘 언덕 (깊은 동굴 지하 2층 출구 너머)', cond: '불꽃·비행 타입 포켓몬을 20마리 잡아야 한대', ok: false },
+  { dex: 250, space: 'sky', teaser: '무지개 날개의 새', name: '칠색조', where: '하늘 언덕 꼭대기 풀밭 왼편 (깊은 동굴 지하 2층 출구 너머)', cond: '불꽃·비행 타입 포켓몬을 20마리 잡아야 한대', ok: false },
   { dex: 384, space: 'sky', teaser: '하늘 높이 사는 용', name: '레쿠쟈', where: '하늘 언덕 꼭대기 동굴 너머 하늘의 제단', cond: '가이오가와 그란돈을 모두 잡아야 한대', ok: false },
   // ── 0050 ──
   { dex: 641, space: 'sky', teaser: '회오리바람을 부르는 포켓몬', name: '토네로스', where: '하늘 언덕 위쪽 왼편', cond: '비행 타입 포켓몬을 10마리 잡아야 한대', ok: false },
   { dex: 642, space: 'sky', teaser: '번개를 떨어뜨리는 포켓몬', name: '볼트로스', where: '하늘 언덕 위쪽 오른편', cond: '전기 타입 포켓몬을 10마리 잡아야 한대', ok: false },
-  { dex: 645, space: 'desert', teaser: '땅을 기름지게 하는 포켓몬', name: '랜드로스', where: '모래바람 지대 동쪽 모래 언덕 아래', cond: '토네로스·볼트로스를 모두 잡아야 한대', ok: false },
-  { dex: 380, space: 'dream', teaser: '마음을 읽는 붉은 용', name: '라티아스', where: '꿈의 섬 야자 미로 왼쪽 막다른 곳', cond: '에스퍼 타입 포켓몬을 10마리 잡아야 한대', ok: false },
+  { dex: 645, space: 'desert', teaser: '땅을 기름지게 하는 포켓몬', name: '랜드로스', where: '모래바람 지대 남서쪽 구석 모래 언덕 뒤', cond: '토네로스·볼트로스를 모두 잡아야 한대', ok: false },
+  { dex: 380, space: 'dream', teaser: '마음을 읽는 붉은 용', name: '라티아스', where: '꿈의 섬 야자 미로 왼쪽 안쪽 막다른 곳', cond: '에스퍼 타입 포켓몬을 10마리 잡아야 한대', ok: false },
   { dex: 381, space: 'dream', teaser: '마음을 읽는 푸른 용', name: '라티오스', where: '꿈의 섬 야자 미로 한가운데', cond: '드래곤 타입 포켓몬을 6마리 잡아야 한대', ok: false },
   { dex: 488, space: 'dream', teaser: '좋은 꿈을 꾸게 하는 포켓몬', name: '크레세리아', where: '꿈의 섬 야자 미로 오른쪽 위 막다른 곳', cond: '페어리 타입 포켓몬을 10마리 잡아야 한대', ok: false },
   { dex: 491, space: 'dream', teaser: '악몽을 꾸게 하는 포켓몬', name: '다크라이', where: '꿈의 섬 야자 미로 오른쪽 아래 막다른 곳', cond: '크레세리아를 잡아야 한대', ok: false },
   { dex: 489, space: 'seaway', teaser: '바다를 떠도는 작은 포켓몬', name: '피오네', where: '해변 바닷길 동쪽 모래톱 작은 섬', cond: '물 타입 포켓몬을 20마리 잡아야 한대', ok: false },
   { dex: 785, space: 'seaway', teaser: '번개의 수호신', name: '카푸꼬꼬꼭', where: '해변 바닷길 동쪽 곶 미로 왼쪽 위 구석', cond: '전기 타입 포켓몬을 10마리 잡아야 한대', ok: false },
-  { dex: 786, space: 'flower', teaser: '비늘가루의 수호신', name: '카푸나비나', where: '꽃의 섬 꽃밭 단 위쪽', cond: '배틀에서 15번 이겨야 한대', ok: false },
+  { dex: 786, space: 'flower', teaser: '비늘가루의 수호신', name: '카푸나비나', where: '꽃의 섬 꽃밭 단 아래쪽 꽃밭', cond: '배틀에서 15번 이겨야 한대', ok: false },
   { dex: 787, space: 'flower', teaser: '풀숲의 수호신', name: '카푸브루루', where: '꽃의 섬 서쪽 풀숲', cond: '풀 타입 포켓몬을 12마리 잡아야 한대', ok: false },
   { dex: 788, space: 'seaway', teaser: '물의 수호신', name: '카푸느지느', where: '해변 바닷길 남쪽 모래톱 작은 섬', cond: '사파리존에서 포켓몬을 25마리 잡아야 한대', ok: false },
   { dex: 638, space: 'forest', teaser: '강철의 몸을 가진 기사', name: '코바르온', where: '성검의 숲 미로 오른쪽 위 막다른 곳', cond: '강철 타입 포켓몬을 10마리 잡아야 한대', ok: false },
@@ -75,14 +76,14 @@ export const LEGEND_HINTS = [
   { dex: 643, space: 'ddeep', teaser: '진실을 좇는 흰 용', name: '레시라무', where: '용의 굴 깊은 곳 왼편', cond: '용의 굴에서 포켓몬을 6마리 잡아야 한대', ok: false },
   { dex: 644, space: 'ddeep', teaser: '이상을 좇는 검은 용', name: '제크로무', where: '용의 굴 깊은 곳 오른편', cond: '용의 굴에서 포켓몬을 10마리 잡아야 한대', ok: false },
   { dex: 646, space: 'snowpeak', teaser: '얼어붙은 빈 용', name: '큐레무', where: '설원 얼음 미끄럼 길 건너편 끝', cond: '레시라무·제크로무를 모두 잡아야 한대', ok: false },
-  { dex: 789, space: 'star', teaser: '별의 아이', name: '코스모그', where: '울트라 스페이스 한가운데', cond: '울트라 스페이스에서 포켓몬을 5마리 잡아야 한대', ok: false },
+  { dex: 789, space: 'star', teaser: '별의 아이', name: '코스모그', where: '울트라 스페이스 왼쪽 끝 발판', cond: '울트라 스페이스에서 포켓몬을 5마리 잡아야 한대', ok: false },
   { dex: 800, space: 'star', teaser: '빛을 먹는 검은 포켓몬', name: '네크로즈마', where: '별의 제단 맨 위', cond: '코스모그를 잡아야 한대', ok: false },
   { dex: 385, space: 'star', teaser: '소원을 들어주는 별', name: '지라치', where: '별의 제단 왼쪽 위', cond: '포켓몬을 20마리 잡아야 한대', ok: false },
   { dex: 386, space: 'star', teaser: '우주에서 온 포켓몬', name: '테오키스', where: '별의 제단 오른쪽 위', cond: '울트라 스페이스에서 포켓몬을 8마리 잡아야 한대', ok: false },
   { dex: 720, space: 'desert', teaser: '고리로 무엇이든 부르는 포켓몬', name: '후파', where: '모래바람 지대 서쪽 유적 바닥', cond: '서로 다른 시간대의 레이드에 3번 참가해야 한대', ok: false },
   { dex: 494, space: 'ruins', teaser: '승리를 가져다주는 포켓몬', name: '비크티니', where: '고대 유적 지하 1층 왼쪽 위 구석', cond: '배틀에서 10번 이겨야 한대', ok: false },
   { dex: 649, space: 'ruins', teaser: '고대에서 되살아난 포켓몬', name: '게노세크트', where: '고대 유적 지하 2층 오른쪽 위 제단', cond: '벌레 타입 포켓몬을 10마리 잡아야 한대', ok: false },
-  { dex: 719, space: 'ruins', teaser: '보석을 만드는 포켓몬', name: '디안시', where: '고대 유적 지하 1층 미로 오른쪽 아래', cond: '사막에서 포켓몬을 12마리 잡아야 한대', ok: false },
+  { dex: 719, space: 'ruins', teaser: '보석을 만드는 포켓몬', name: '디안시', where: '고대 유적 지하 1층 미로 왼쪽 가운데', cond: '사막에서 포켓몬을 12마리 잡아야 한대', ok: false },
   { dex: 802, space: 'ruins', teaser: '그림자에 숨은 포켓몬', name: '마샤도', where: '고대 유적 지하 2층 오른쪽 아래 제단', cond: '고스트 타입 포켓몬을 8마리 잡아야 한대', ok: false },
   { dex: 807, space: 'plant', teaser: '번개처럼 빠른 포켓몬', name: '제라오라', where: '발전소 3층 가운데 큰 발전기 옆', cond: '발전소에서 포켓몬을 12마리 잡아야 한대', ok: false },
   { dex: 801, space: 'plant', teaser: '사람이 만든 포켓몬', name: '마기아나', where: '발전소 3층 오른쪽 위 방', cond: '강철·페어리 타입 포켓몬을 12마리 잡아야 한대', ok: false },
@@ -288,7 +289,7 @@ export const MAPS = {
     ],
     warps: { '17,0': ['beach2', 33, 28, 'up'] },
     signs: {}, npcs: [],
-    legends: [{ dex: 492, x: 17, y: 15 }, { dex: 786, x: 17, y: 9 }, { dex: 787, x: 5, y: 15 }],
+    legends: [{ dex: 492, x: 17, y: 15 }, { dex: 786, x: 13, y: 21 }, { dex: 787, x: 5, y: 15 }],
   },
 
   // 사막 · 모래바람 지대 (0043): 사파리존 서쪽 끝 모래길 너머. 마른 모래 풀숲 (,) 에서 땅 · 바위 타입 포켓몬. 늘 모래바람이 붊 (safari.js sandstorm).
@@ -321,7 +322,7 @@ export const MAPS = {
     ],
     warps: { '61,10': ['safari', 1, 36, 'right'], '61,11': ['safari', 1, 37, 'right'], '8,6': ['ruins1', 11, 19, 'up'] },
     signs: { '57,8': '모래바람 지대: 모래바람이 거세게 부는 사막이에요. 마른 모래 풀숲에 땅 · 바위 타입 포켓몬이 살아요. 서쪽 유적으로 갈수록 강한 포켓몬이 나온대요!' },
-    npcs: [], legends: [{ dex: 720, x: 8, y: 9 }, { dex: 645, x: 56, y: 16 }],
+    npcs: [], legends: [{ dex: 720, x: 8, y: 9 }, { dex: 645, x: 3, y: 17 }],
   },
 
   // ── 0048 ── 설원: 사파리존 맨 위 길 너머. 눈 속 키 큰 풀숲 (,) 에서 얼음 · 페어리 타입. 아래 입구에서 위로 갈수록 레벨이 높음 (Lv.18 → 45).
@@ -573,7 +574,7 @@ export const MAPS = {
       'WW.......W...W.......W...........WWW',
       'WW.......W...W.......W...........WWW',
       'WWWWWW...W...W...W...WWWWW...W...WWW',
-      'WW...........W...............W...WWW',
+      'WW...........W...............W..VWWW',
       'WW...........W...............W...WWW',
       'WW...........W...............W...WWW',
       'WW...WWWWW...W...WWWWWWWWW...W...WWW',
@@ -601,15 +602,27 @@ export const MAPS = {
       'TT.....~~~~~~~~~~~~.TT',
       'TT..f..~~~~~~~~~~~~.TT',
       'TT.ff..~~~~~~~~~~~..TT',
-      'TT.....~~~~.L.~~~~..TT',
-      'TT,,,....~~...~~~...TT',
+      'TT.....~~~~~~~~~~~..TT',
+      'TT,,,....~~~~~~~~...TT',
       'TT,,,,................',
       'TT,,,,,,..f.f..,,,,,TT',
+      'TTTTTTTTT..TTTTTTTTTTT',
+      'TTTTTTTTT..TTTTTTTTTTT',
+      'TTTT.......,,,,,..TTTT',
+      'TTT..,,,..........,.TT',
+      'TT..,,,..~~~~~~~..,,TT',
+      'TT.,,,..~~~~~~~~~..,TT',
+      'TT.....~~~~...~~~~..TT',
+      'TT..f..~~~..L..~~~..TT',
+      'TT.....~~~~...~~~~..TT',
+      'TT.,,..~~~~~.~~~~~..TT',
+      'TT.,,,..~~~~.~~~~..,TT',
+      'TT..,,,.........,,,,TT',
       'TTTTTTTTTTTTTTTTTTTTTT',
       'TTTTTTTTTTTTTTTTTTTTTT',
     ],
     warps: { '4,2': 'shoal3.out', '21,12': ['swordForest', 1, 12, 'right'] },
-    signs: {}, npcs: [], legends: [{ dex: 382, x: 12, y: 10 }],
+    signs: {}, npcs: [], legends: [{ dex: 382, x: 12, y: 21 }],
   },
 
 
@@ -623,18 +636,30 @@ export const MAPS = {
       'TTTT....,,,,,.....TTTT',
       'TTT..,,,,,,,,,,.....TT',
       'TT..,,,,ff,,,,,,....TT',
-      'TT...,,,,,,,,,,.L...TT',
+      'TT..L,,,,,,,,,,.....TT',
       'TT.....,,,,,,.......TT',
       'TT....f.....f.....,,TT',
-      'TT..,,,..MMMMM...,,,TT',
-      'TT.,,,,..MMMMM...,,,TT',
-      'TT..,,...MMCMM.....TTT',
+      'TT..,,,..........,,,TT',
+      'TT.,,,,..TTTTT...,,,TT',
+      'TTTTTTTTTTTTTTT..TTTTT',
+      'TTTTTTTTTTTTTTT..TTTTT',
+      'TT......,,,,.......TTT',
+      'TT..,,,,,,,,,..f....TT',
+      'TT.,,,,,..R..,,,,,..TT',
+      'TT..TTTTTTTTTTTTTTTTTT',
+      'TT..TTTTTTTTTTTTTTTTTT',
+      'TT.....,,,,,,.......TT',
+      'TT..f.,,,,,,,,..R...TT',
+      'TT....,,,,,,,,......TT',
+      'TT.......MMMMM...,,.TT',
+      'TT.,,,...MMMMM..,,,.TT',
+      'TT.,,,...MMCMM...,,.TT',
       'TT..................TT',
       'TTTTTTTTTTTTTTTTTTTTTT',
       'TTTTTTTTTTTTTTTTTTTTTT',
     ],
-    warps: { '11,12': 'deep3.out', '10,2': ['skyShrine', 9, 19, 'up'] },
-    signs: {}, npcs: [], legends: [{ dex: 250, x: 16, y: 7 }, { dex: 641, x: 6, y: 4 }, { dex: 642, x: 14, y: 3 }],
+    warps: { '11,24': 'deep3.out', '10,2': ['skyShrine', 9, 19, 'up'] },
+    signs: {}, npcs: [], legends: [{ dex: 250, x: 4, y: 7 }, { dex: 641, x: 6, y: 4 }, { dex: 642, x: 14, y: 3 }],
   },
 
   // 전설의 제단 (참고: 3세대 유적 방 — 돌기둥 줄 · 가운데 긴 돌계단 · 위쪽 흰 대리석 제단). 하늘 = 레쿠쟈, 거인 = 레지기가스 (점자 벽)
@@ -712,7 +737,7 @@ export const MAPS = {
       'XXXXXXXXXXXXXXXXXXXXXXXX',
     ],
     warps: { '11,13': ['deep3.worm', 'warp'], '11,3': ['starAltar', 11, 12, 'up', 'warp'] },
-    signs: {}, npcs: [], legends: [{ dex: 789, x: 11, y: 9 }],
+    signs: {}, npcs: [], legends: [{ dex: 789, x: 3, y: 9 }],
   },
 
   // ── 0050 전설의 특별한 곳 (zone null = 야생 포켓몬이 나오지 않음, 전설 자리만) ──
@@ -750,7 +775,7 @@ export const MAPS = {
     warps: { '0,12': ['beach2', 70, 5, 'left'], '0,13': ['beach2', 70, 6, 'left'] },
     signs: { '4,10': '꿈의 섬: 야자나무 숲이 미로처럼 얽힌 조용한 섬이에요. 야생 포켓몬은 나오지 않지만, 숲 깊은 곳에 꿈을 지키는 전설의 포켓몬이 산대요.' },
     npcs: [],
-    legends: [{ dex: 488, x: 29, y: 5 }, { dex: 491, x: 29, y: 18 }, { dex: 380, x: 7, y: 14 }, { dex: 381, x: 20, y: 11 }],
+    legends: [{ dex: 488, x: 29, y: 5 }, { dex: 491, x: 29, y: 18 }, { dex: 380, x: 14, y: 15 }, { dex: 381, x: 20, y: 11 }],
   },
 
   // 성검의 숲: 깊은 연못 동쪽 길 너머. 0054 굵은 나무 미로 — 막다른 곳마다 코바르온 · 테라키온 · 비리디온 · 케르디오
@@ -848,7 +873,7 @@ export const MAPS = {
       'PPPPPPPPPPPEEPPPPPPPPPPP',
     ],
     warps: { '11,21': ['desert', 8, 5, 'up'], '12,21': ['desert', 8, 5, 'up'], '21,2': ['ancientRuins', 9, 13, 'up'] },
-    signs: {}, npcs: [], legends: [{ dex: 494, x: 2, y: 2 }, { dex: 719, x: 17, y: 14 }],
+    signs: {}, npcs: [], legends: [{ dex: 494, x: 2, y: 2 }, { dex: 719, x: 2, y: 11 }],
   },
 
   // 별의 제단: 울트라 스페이스 위쪽 둘째 워프홀 너머. 별 무늬 제단 다섯 (코스모그 · 네크로즈마 · 지라치 · 테오키스 · 후파) 을 빛의 길로 이음
@@ -905,7 +930,7 @@ export const MAPS = {
 };
 
 // 바깥 지도로 들어오는 칸 (동굴 쪽 warps 의 [지도, 'in'] 이 여기로)
-const OUT_PORTS = { 'deepPond.in': [4, 3, 'down'], 'skyHill.in': [11, 13, 'down'], 'regiShrine.in': [8, 13, 'up'], 'ultra.in': [11, 12, 'up'] };
+const OUT_PORTS = { 'deepPond.in': [4, 3, 'down'], 'skyHill.in': [11, 25, 'down'], 'regiShrine.in': [8, 13, 'up'], 'ultra.in': [11, 12, 'up'] };
 Object.assign(MAPS, CAVES);
 for (const m of Object.values(MAPS)) {
   for (const [k, w] of Object.entries(m.warps)) {
@@ -914,6 +939,22 @@ for (const m of Object.values(MAPS)) {
     else if (typeof w[1] === 'string' && w[1] !== 'warp') m.warps[k] = [w[0], ...OUT_PORTS[`${w[0]}.${w[1]}`], ...w.slice(2)];
   }
 }
+
+// ── 0068 합스 시티: 사파리존 남쪽 출구 (입구 아래 길 끝) → 항구 마을 → 시가지 → 학교 앞 거리 · 체육관 8곳 내부 ──
+//   지도 그림 · 칸 = tools/build_city.py (safari-city.js). 사람 · 대사 = city.js. kind 'city' (바깥) · 'gym' (체육관 안): 야생 포켓몬 없음
+const CITY_LINK = { cityHarbor: { north: ['safari', 0, 50, 'up'], south: ['cityDown', 0, 1, 'down'] },
+  cityDown: { north: ['cityHarbor', 0, 58, 'up'], south: ['citySchool', 0, 1, 'down'] }, citySchool: { north: ['cityDown', 0, 50, 'up'] } };
+const GYM_TOWN = { gym1: 'cityHarbor', gym2: 'cityHarbor', gym3: 'cityDown', gym4: 'citySchool', gym5: 'citySchool', gym6: 'citySchool', gym7: 'citySchool', gym8: 'citySchool' };
+for (const [id, c] of Object.entries(CITY)) {
+  const m = MAPS[id] = { name: c.name, kind: c.kind, zone: null, rows: c.rows, warps: {}, signs: {}, npcs: [], legends: [], art: c.art, doors: c.doors, citySigns: c.signs, pts: c.pts, morse: c.morse || null };
+  for (const [k, side] of Object.entries(c.warps)) {
+    const x = Number(k.split(',')[0]);
+    if (side === 'out') m.start = [...c.pts.entry, 'up'];                 // 체육관 문으로 들어오는 칸 (city.js GYM_OF)
+    if (side === 'out') { const t = GYM_TOWN[c.art], [dx, dy] = CITY[t].pts[c.art]; m.warps[k] = [t, dx, dy + 1, 'down']; }      // 체육관 발판 → 그 체육관 문 앞
+    else { const [to, , y, dir] = CITY_LINK[id][side]; m.warps[k] = [to, to === 'safari' ? (x <= 18 ? 31 : 32) : x, y, dir]; }
+  }
+}
+MAPS.safari.warps['31,51'] = ['cityHarbor', 18, 1, 'down']; MAPS.safari.warps['32,51'] = ['cityHarbor', 18, 1, 'down'];
 
 // 0048 용의 굴 열림: 사파리존 호수 (다리 가운데 13,12) 에 풀숲 섬 + (0054) 다리 바로 아래 섬 칸에 내려가는 계단 z. safari.js 가 서버 safari_state.dragon 이면 rows 를 바꿈
 const ISLE = { 9: [12, '...'], 10: [11, '.,,,.'], 11: [10, '.,,,,,.'], 13: [10, '.,,z,,.'], 14: [11, '.,,,.'], 15: [12, '...'] };   // 0054: 계단 z = 다리 (13,12) 바로 아래 섬 칸
@@ -975,3 +1016,4 @@ export const SOLID = { out: new Set(['T', '~', 'F', 'R', 'S', 'G', 'M', 'L', 'H'
   plant: new Set(['X', 'W', 'p', 'q', 'k', 'g', 'c', 'G', '^', 'S']), dcave: new Set(['W', '~', 'r', 'O', 'K', 'S']), beach: new Set(['T', '~', 'c', 'R', 'S']), desert: new Set(['M', 'D', '^', 'C', 'c', 'R', 'P', 'o', 'K', 'S']), cave: new Set(['W', '~', 'r', 'O', 'B', 'L', 'S']), ultra: new Set(['X', 'K']), shrine: new Set(['P', 'B', 'I', 'r', 'L']) };
 // 야생 포켓몬이 나오는 칸
 export const ENC = { snow: new Set([',']), lava: new Set([',']), plant: new Set(['.', 'o', '1', '2', '3', '4']), dcave: new Set(['.']), out: new Set([',']), beach: new Set([',', 'w']), desert: new Set([',']), cave: new Set(['.']), ultra: new Set(['.', '=']), shrine: new Set() };
+SOLID.city = new Set([...'~TFbSLXDor']); SOLID.gym = new Set(['X']); ENC.city = new Set(); ENC.gym = new Set();   // 0068 합스 시티

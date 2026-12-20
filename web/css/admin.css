@@ -411,3 +411,7 @@ button.chip.btnchip[aria-pressed="true"] { background: var(--brand-dark); border
 .gift-teacher .btn[aria-pressed='true'] { background: var(--brand); color: #fff; border-color: var(--brand); }
 
 .btn.code-toggle[aria-pressed='true'] { background: #2a5bd7; color: #fff; border-color: #2a5bd7; }
+
+/* 0068 합스 시티 괴담 답변 */
+table.tbl tr.lore-win td { background: #f1fbf3; }
+table.tbl td.lore-body { overflow-wrap: anywhere; word-break: break-all; max-width: 320px; }
