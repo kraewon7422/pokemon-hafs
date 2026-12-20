@@ -626,32 +626,32 @@ export const CAVES = {
   "zone": "cave",
   "rows": [
    "WEWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-   "W........W.........U..........W.....W",
-   "W........W....................W.....W",
-   "WWWW.....WWWW..W..W..W..W..W..WOOW..W",
-   "W.....r.....W..W..W..W..WOOW..W.....W",
-   "W...........W..W..W..W.rW..W..W.....W",
-   "W..WWWWWWW..W..W..WWWW..W..W..W.....W",
-   "W..W.S......W..W........W..W..W.....W",
-   "WOOW........W..W........W..W..W.....W",
-   "W..W..WWWWWWW..WWWWWWWWWW..W..W..W..W",
-   "W.....W.....W........W.....W....r...W",
-   "W.....W.....W........W.....W........W",
-   "W..WWWW..W..WWWWWWW..W..WWWW....L...W",
-   "W..W..W..W..W.......................W",
-   "W..W..W..Wr.W.......................W",
-   "W..W..W..W..W..WWWW..Q..WWWWWWW..WWWW",
-   "W..W.....W..W..W..............W.....W",
-   "W..W.....W..W..W............r.W.....W",
-   "W..WWWWWWW..W..WWWWWWW..WWWW..WWWWOOW",
-   "W..W.....W.....W.....W..W.....W.....W",
-   "W..W.....W.....W...r.W..W.....W.....W",
+   "W........W.........U..........W.rO..W",
+   "W........W....................W..O..W",
+   "WWWW.....WWWW..W..W..W..W..W..W..W..W",
+   "W..........rW..W.rW..W..W..W..W..W..W",
+   "W...........W..W..W..W..W..W..W..W..W",
+   "W..WWWWWWW..W..W..WWWW..W..W..W..W..W",
+   "WOOW.S......W..W........W..W........W",
+   "W..W.......rW..W........W..W........W",
+   "WOOW..WWWWWWW..WWWWWWWWWW..W....L...W",
+   "W.....W..O..W...O....W.....W........W",
+   "W.....W..O..W...O....W.....W........W",
+   "W..WWWW..W..WWWWWWW..W..WWWWWWWWWW..W",
+   "W..W..W..W..W........W...........W..W",
+   "W..W..W..W..W........W...........W..W",
+   "W..W..W..W..W..WWWWWWWWWWWWWWWW..WWWW",
+   "W..W.....W..W..W....O.........W.....W",
+   "W..W.r...W..W..W....O.........W.....W",
+   "W..WWWWWWW.rW..WWWWWWW..WWWW..WWWW..W",
+   "W..W.....W.....W.....W..W.....Wr....W",
+   "W..W.....W.....W.....W.rW.....W.....W",
    "W..W..W..W..WWWW..W..W..W..W..W..W..W",
-   "W.....W.....O.....W....rW.....W..W..W",
-   "W.....W.....O.....W.....W.....W..W..W",
-   "W..WWWW..WWWWWWWWWWWWWWWWWWWWWW..W..W",
-   "W.................O..............W..W",
-   "W...r.............O..............W..W",
+   "W.....W...........W.....W.....W.....W",
+   "W.....W...........W.....W...r.W.....W",
+   "W..WWWW..WWWWWWWWWWWWWWWWWWWWWW..Q..W",
+   "W...................................W",
+   "W...................................W",
    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
   ],
   "warps": {
@@ -665,7 +665,7 @@ export const CAVES = {
     "skyHill",
     "in"
    ],
-   "21,15": [
+   "33,24": [
     "ultra",
     "in",
     "warp"
@@ -679,9 +679,9 @@ export const CAVES = {
    {
     "dex": 383,
     "x": 32,
-    "y": 12
+    "y": 9
    }
   ]
  }
 };
-export const CAVE_PORTS = {"shoal.in": ["shoal1", 19, 26, "up"], "shoal3.out": ["shoal3", 19, 1, "down"], "maze.in": ["maze1", 19, 26, "up"], "maze4.down": ["maze4", 5, 16, "right"], "deep.in": ["deep1", 19, 26, "up"], "deep3.out": ["deep3", 1, 1, "down"], "deep3.worm": ["deep3", 22, 15, "right"]};
+export const CAVE_PORTS = {"shoal.in": ["shoal1", 19, 26, "up"], "shoal3.out": ["shoal3", 19, 1, "down"], "maze.in": ["maze1", 19, 26, "up"], "maze4.down": ["maze4", 5, 16, "right"], "deep.in": ["deep1", 19, 26, "up"], "deep3.out": ["deep3", 1, 1, "down"], "deep3.worm": ["deep3", 34, 24, "right"]};

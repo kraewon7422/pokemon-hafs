@@ -189,7 +189,13 @@ def build_dungeon(key, D):
         for (dex, braille) in D['legends'].get(f, []):
             ds = [F.bfs(t) for t in src]
             cells = [(i, j) for j in range(CH) for i in range(CW) if all(cell_tile(i, j) in d for d in ds)]
-            cells.sort(key=lambda c: -min(d[cell_tile(*c)] for d in ds))      # 들어온 곳에서 먼 칸부터
+            # 0071: 들어오는 칸 (사다리 · 구멍 아래) 에 서면 바로 전설이 화면에 보이는 방은 뒤로 — 화면 반쪽 = 가로 7 · 세로 6 칸
+            def in_view(c):
+                ci, cj = min(c[0], CW - 3), min(max(c[1], 1), CH - 2)
+                x0_, y0_ = cell_tile(ci, cj)
+                lx_, ly_ = x0_ + 4, y0_ + 2
+                return sum(1 for (ax, ay) in src if abs(lx_ - ax) <= 7 and abs(ly_ - ay) <= 6)
+            cells.sort(key=lambda c: (in_view(c), -min(d[cell_tile(*c)] for d in ds)))      # 안 보이는 방 먼저 · 그 가운데 들어온 곳에서 먼 칸부터
             for (i, j) in cells:     # 3×2 칸 방
                 i = min(i, CW - 3); j = min(max(j, 1), CH - 2)
                 if all((a, b) not in used[f] for a in range(i, i + 3) for b in range(j, j + 2)):

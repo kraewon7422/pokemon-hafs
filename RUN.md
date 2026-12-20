@@ -193,3 +193,19 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 - 잡기 배경: 순서대로 `python tools/draw_catch_zone_bg.py` (v2) → `python tools/draw_catch_zone_bg_v3.py` (동굴 덧그림) → `python tools/draw_catch_zone_bg_v4.py` (용의 굴 석상 · 용암 · 발전소 · 눈밭; 밤은 원래 그림 그대로 — 밤을 다시 만들려면 `python tools/draw_catch_bg.py`). 앞 단계를 다시 돌렸다면 뒤 단계도 다시.
 - 공 그림: catch.js `ballArt` 하나로 (HUD 아이콘 · 놓인 공 · 날아가는 공 · 흔들리는 공 모두 같은 둥근 도트 원).
 - 확인: `C:/dev/tools/pw-webkit/_bg67.mjs <port>` (구역 배경 360 · 390 · 1440 + 공 던지기 프레임), `_adm67.mjs` (스위치 카드 · 코드 없이 인쇄).
+
+## 0068 합스 시티 (사파리존 남쪽 출구 너머의 도시)
+- 가는 길: 사파리존 맨 아래 출구 → 항구 마을 → 시가지 → 학교 앞 거리. 체육관 8곳 (둥근 지붕) 만 들어갈 수 있고, 나머지 건물은 문 앞 글만 나옴.
+- 지도 · 그림 다시 만들기 (순서대로): `python tools/build_city.py` (도시 3장) → `python tools/build_gyms.py` (체육관 안 8장) → `python tools/build_badges.py` (배지). 결과는 `web/img/city/` 와 `web/js/safari-city.js`.
+  - `python tools/build_city.py --preview` 는 `.work/r70/` 에 전체 그림도 저장하고, 끝에 `ok []` 가 나와야 함 (길이 끊긴 곳 없음).
+  - 건물 그림은 `tools/city_draw.py` (v2 — 원본을 재서 한 점씩 찍은 것), 사람 · 학교 · 센터 · 풀은 `tools/city_assets.py` 가 `art/city-src/` 의 원본 도트에서 잘라 옴.
+- 항구 마을 소품 (등대 · 바다 바위 · 요트 · 파란 지붕 가게 · 시장 좌판) 은 `tools/city_draw3.py`. 고치기 전 판은 `.work/old/` (`build_city_v70/v71.py`, `city_v70.js`).
+- 0070: 체육관은 항구 1 · 시가지 1 · 학교 앞 6곳 (둥근 지붕). 관장 레벨은 1번 Lv44 (4마리) → 8번 Lv60 (6마리), 내 포켓몬은 늘 Lv50. 값은 서버 표 `city_npcs` (`lv` · `team`).
+- 0070 항구 시장: 상인 3명에게서 합스 코인으로 물건을 삼. 코인 = 트레이너 첫 승 40 · 관장 첫 승 150 · 롤콜 50 − 쓴 만큼 (따로 지갑 표 없이 계산). 물건 · 값은 서버 표 `city_shop`.
+- 사람 · 대사 · 표지판은 `web/js/city.js` 맨 위 표 (`GYMS` · `NPCS` · `SIGNS` · `DOORS`). 배틀 팀 · 보상은 서버 표 `city_npcs` (대사에는 없음).
+- 괴담 정답과 창문 모스 부호는 저장소에 없고 서버 설정에만 있음: `settings` 의 `city_lore_answer` · `city_lore_morse`. 바꾸려면 두 값을 같이 바꾸기. 모스 부호는 점 `.` · 줄 `-` · 글자 사이 빈칸 한 칸만 씀 (예: `.- -...`) — 다른 기호 (·, ―, /) 를 쓰면 창문이 깜빡이지 않고 켜져만 있음.
+- 운영자 페이지 현황판 → **👻 합스 시티 괴담 답변**: 정답자가 맨 위에 초록 줄로 나오고, 새 정답자는 [새로] 표시 + 알림 (10초마다 갱신). 부스에서 학번을 확인하고 선물 지급.
+- 롤콜: 한국 시각 밤 11:30~11:50 에 항구 마을 맨 위 사감쌤에게 말 걸면 하루 한 번 보상. 그 밖의 시간에는 안내만.
+- 밤낮은 기기 시계 (한국 시각) 를 따름. 시험할 때는 주소 끝에 `?cityhour=22` 처럼 시각을 붙이면 그 시각의 하늘빛으로 보임 (보이는 것만 바뀌고 롤콜 판정은 서버 시각).
+- 확인 (임시 학번 020500번대를 만들어 `.work/r70/acct.json` 에 적고, `cd web && python -m http.server 8170` 을 켠 뒤):
+  `node .work/r70/maps-check.mjs` (모든 지도 길 이어짐) · `node .work/r70/t2.mjs` (표지판 · 문 · 사람 · 체육관 8곳 · 괴담) · `node .work/r70/t3.mjs gym1 gym1In` (배틀 한 판) · `node .work/r70/t5.mjs` (밤 화면 390 · 1440) · `node .work/r70/t6.mjs` (모스 창문).

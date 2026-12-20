@@ -33,6 +33,7 @@ import { monCell, spriteCanvas } from './sprites.js';
 import TI from '../img/safari-tiles.js';
 import { MAPS, SOLID, ENC, LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS, DRAGON_ISLE, puzzleOf, sinkPhase } from './safari-maps.js';
 import { flushResult, queuedResult, savePos, loadPos } from './safari-sync.js';
+import { cityArt, npcSheet, cityTalk, cityDoor, citySign, drawCityLight, refreshCity, cityBadges, BADGE_NAMES, CITY_HINT, GYM_HINT } from './city.js';   // 0068 합스 시티
 
 export { LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS };
 
@@ -441,7 +442,8 @@ export function viewSafari() {
 function build() {
   let sheet = null, hero = null, keeper = null;   // 그림이 오기 전엔 빈 배경
   const cache = {};                                // 지도 id → [미리 그린 맵 2장, over 층 (없으면 null)]
-  const mapsOf = (id) => (sheet ? (cache[id] ||= [prerender(sheet, 0, MAPS[id]), prerender(sheet, 1, MAPS[id]), prerenderOver(sheet, MAPS[id])]) : null);
+  const mapsOf = (id) => (MAPS[id].art ? cityArt(id)        // 0068: 도시 · 체육관 = 미리 그려 둔 그림 (받는 중이면 null)
+    : sheet ? (cache[id] ||= [prerender(sheet, 0, MAPS[id]), prerender(sheet, 1, MAPS[id]), prerenderOver(sheet, MAPS[id])]) : null);
   Promise.all([loadImg('safari-tiles.png'), loadImg('safari-hero.png'), loadImg('safari-keeper.png')]).then(([sh, hr, kp]) => {
     sheet = sh; hero = hr; keeper = kp; mapsOf(mapId);
   }).catch(() => {});
@@ -533,7 +535,14 @@ function build() {
   }
   setInterval(() => { if (root.isConnected) paintSpray(); }, 500);
   const actWrap = h('div.sf-act', { role: 'group', 'aria-label': 'A 버튼 · 스프레이' }, aBtn, sprayBtn);
-  const info = h('div.sf-info', h('div.sf-balls', ballIco, h('span.sf-bl', h('small', '사파리볼'), ballsEl)), encEl);
+  const badgeEl = h('div.sf-badges', { hidden: true, role: 'img' });      // 0068: 도시 · 체육관에서만 보이는 배지 8칸
+  const info = h('div.sf-info', h('div.sf-balls', ballIco, h('span.sf-bl', h('small', '사파리볼'), ballsEl)), encEl, badgeEl);
+  const paintBadges = () => {
+    badgeEl.hidden = !M?.art; if (badgeEl.hidden) return;
+    const got = cityBadges();
+    badgeEl.setAttribute('aria-label', `체육관 배지 ${got.filter(Boolean).length}개 / 8개`);
+    badgeEl.replaceChildren(h('small', '배지'), ...got.map((on, i) => h(`i.sf-badge${on ? '.on' : ''}`, { style: `background-position:${-i * 28}px 0`, title: BADGE_NAMES[i] })));
+  };
   const ctl = h('div.sf-ctl', info, h('div.sf-btns', joyEl, actWrap));
   const root = h('div.sf', stage, ctl);
   paintSpray();
@@ -572,8 +581,8 @@ function build() {
     plant: '발전소 바닥을 걸으면 전기 · 고스트 포켓몬이 나와요!', dcave: '용의 굴 바닥을 걸으면 드래곤 포켓몬이 나와요!', desert: '마른 모래 풀숲을 걸으면 땅 · 바위 포켓몬이 나와요!', beach: '얕은 물과 바닷가 풀숲을 걸으면 물 포켓몬이 나와요!', out: '키 큰 풀숲을 걸으면 야생 포켓몬이 나와요!', cave: '동굴 바닥을 걸으면 야생 포켓몬이 나와요!', ultra: '울트라 스페이스를 걸으면 울트라비스트가 나와요!', shrine: '전설의 포켓몬이 잠든 제단이다…' };
   let hintKind = '';
   const QUIET = '야생 포켓몬이 나오지 않는 조용한 곳이에요. 전설의 포켓몬에게 말을 걸어 보세요!';   // 0050 zone 이 없는 지도 (전설의 특별한 곳)
-  const hintKey = () => (M.zone === null ? `q:${mapId}` : M.kind);
-  const sayHint = () => { if (!closed() && !talkQ && hintKind !== hintKey()) { hintKind = hintKey(); say(M.zone === null ? QUIET : HINT[M.kind]); } };
+  const hintKey = () => (M.art ? `city:${M.kind}` : M.zone === null ? `q:${mapId}` : M.kind);
+  const sayHint = () => { if (!closed() && !talkQ && hintKind !== hintKey()) { hintKind = hintKey(); say(M.art ? (M.kind === 'gym' ? GYM_HINT : CITY_HINT) : M.zone === null ? QUIET : HINT[M.kind]); } };
   setTimeout(() => (AREA_MSG[M.kind] ? sandMsg() : sayHint()), 900);
   // 0043 사막: 3세대처럼 글 상자에 "모래바람이 거세게 분다!" (A · 화면을 누르거나 2.4초 뒤 저절로 닫힘) → 그 땅의 안내
   //   0048: 설원 · 용암 지대 · 발전소 · 용의 굴도 들어설 때 한 줄
@@ -680,7 +689,7 @@ function build() {
   window.addEventListener('online', () => { if (root.isConnected) refresh(); });
   // 0040: 덮개는 사파리볼을 다 썼을 때만 (만남 상한 없음)
   let lockedHint = (() => { try { return localStorage.getItem('sfLocked') === '1'; } catch { return false; } })();   // 0048: 지난번에 닫혀 있었으면 상태를 받기 전에도 덮개
-  const closed = () => (st?.pending ? null : (st ? st.locked : lockedHint) ? 'locked' : !st ? null : st.unlocked === false ? 'student' : st.balls_left <= 0 ? 'balls' : null);   // 0051: 'student' = 학교 포켓몬을 더 모아야 열림
+  const closed = () => (st?.pending ? null : (st ? st.locked : lockedHint) ? 'locked' : !st ? null : st.unlocked === false ? 'student' : st.balls_left <= 0 && !M.art ? 'balls' : null);   // 0051: 'student' = 학교 포켓몬을 더 모아야 열림
   function paintInfo() {
     ballsEl.textContent = st ? `${st.balls_left}/${st.balls_daily}` : '-';
     ballsEl.nextElementSibling?.remove(); if (st?.next_reset_at) ballsEl.after(h('small.sf-reset', `다음 충전 ${new Date(st.next_reset_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' })}`));   // 0037 (branch-evo): 사파리볼 충전 시각
@@ -921,6 +930,7 @@ function build() {
     savePos({ map: id, x, y, dir });
     if (banner) { showPlace(M.name); setTimeout(AREA_MSG[M.kind] && wasKind !== M.kind ? sandMsg : sayHint, 700); }   // 바깥 → 동굴 → 울트라 스페이스처럼 땅이 바뀌면 그 땅의 안내
     noteVisit(id);                                                                    // 0048: 바다 · 사막 · 설원 · 용암 · 발전소 · 용의 굴 방문 기록
+    paintBadges(); if (M.art) { refreshCity().then(paintBadges); paintInfo(); }                                         // 0068: 도시 = 이긴 사람 · 모스 부호 받기 · 볼 덮개 없음
   }
   async function go([id, x, y, dir, fx]) {
     busy = true; clearPad();
@@ -1052,8 +1062,32 @@ function build() {
     menuQ = null; menuEl.hidden = true; talkEl.hidden = true; q.res(i);
   }
   menuEl.addEventListener('pointerdown', (e) => e.stopPropagation());   // 메뉴 상자 안 (줄 사이) 을 눌러도 닫히지 않게
+  // ── 0068 글 입력 칸 (도시괴담 수집가): 글 상자 위에 입력 줄 + 확인 · 그만두기. 돌려줌 = 입력한 글 (그만두면 null) ──
+  let askQ = null;
+  const askIn = h('input.sf-ask-in', { type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, enterkeyhint: 'done', 'aria-label': '메세지 입력' });
+  const askEl = h('form.box.sf-ask', { hidden: true }, askIn,
+    h('div.sf-ask-btns', h('button.btn.small', { type: 'submit' }, '확인'), h('button.btn.small.ghost', { type: 'button', onclick: () => closeAsk(null) }, '그만두기')));
+  askEl.addEventListener('submit', (e) => { e.preventDefault(); closeAsk(askIn.value); });
+  askEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+  askIn.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeAsk(null); } });
+  stage.append(askEl);
+  function ask(prompt, { max = 30 } = {}) {
+    return new Promise((res) => {
+      clearPad(); say('');
+      talkEl.hidden = false; talkTx.textContent = prompt; talkMore.style.visibility = 'hidden';
+      askIn.value = ''; askIn.maxLength = max; askEl.hidden = false; askQ = { res };
+      setTimeout(() => askIn.focus({ preventScroll: true }), 30);
+    });
+  }
+  function closeAsk(v) {
+    const q = askQ; if (!q) return;
+    askQ = null; askEl.hidden = true; talkEl.hidden = true; askIn.blur(); sfx.blip(); q.res(v);
+  }
+  const cityApi = { talk, choose, ask, go: (w) => go(w), badges: () => paintBadges() };
+  const cityDo = (fn) => { busy = true; Promise.resolve().then(fn).catch(() => {}).finally(() => { busy = false; clearPad(); }); return true; };
   function pickMenu() { sfx.select(); closeMenu(menuQ.i); }
   function pressB() {                          // PC 키 (x · Esc): 메뉴 닫기 · 글 넘기기
+    if (askQ) { closeAsk(null); return; }
     if (menuQ) { sfx.blip(); closeMenu(-1); return; }
     advance();
   }
@@ -1075,6 +1109,13 @@ function build() {
   }
   function interactAt(x, y) {
     const o = objAt(x, y);
+    if (o?.type === 'npc' && o.o.city) return cityDo(() => cityTalk(o.o, cityApi));          // 0068 도시 사람
+    if (M.art) {                                                                              // 0068 도시 문 · 표지판
+      const k = `${x},${y}`;
+      if (M.doors?.[k]) return cityDo(() => cityDoor(mapId, k, cityApi));
+      if (M.citySigns?.[k]) return cityDo(() => citySign(mapId, k, cityApi));
+      return false;
+    }
     if (o?.type === 'npc') { talkKeeper(o.o); return true; }
     if (o?.type === 'legend') { meetLegend(o.o); return true; }
     const sg = M.signs?.[`${x},${y}`];
@@ -1084,6 +1125,7 @@ function build() {
     return true;
   }
   function pressA() {
+    if (askQ) return;
     if (menuQ) { pickMenu(); return; }
     if (advance()) return;
     if (busy || P.moving || !active()) return;
@@ -1093,6 +1135,7 @@ function build() {
   }
   // 지도에서 사람·전설 포켓몬을 누름 → 그쪽을 보고 말 걸기 (가까이 있을 때만)
   stage.addEventListener('pointerdown', (e) => {
+    if (askQ) return;                                                       // 0068: 글 입력 중
     if (menuQ) { e.preventDefault(); sfx.blip(); closeMenu(-1); return; }   // 0040: 메뉴 바깥을 누르면 그만두기 (B 버튼 대신)
     if (talkQ) { e.preventDefault(); advance(); return; }
     if (busy || P.moving || !active() || e.target !== cv) return;
@@ -1123,7 +1166,7 @@ function build() {
     const [dx, dy] = DIRS[d]; const nx = P.x + dx, ny = P.y + dy;
     if (solidAt(nx, ny)) {
       const t = tileAt(nx, ny);
-      if (!quiet && (t === 'S' || t === 'B' || objAt(nx, ny))) interactAt(nx, ny);    // 표지판 · 점자 · 사람 · 전설 = 부딪치면 조사
+      if (!quiet && (t === 'S' || t === 'B' || (t === 'D' && M.art) || objAt(nx, ny))) interactAt(nx, ny);    // 표지판 · 점자 · 사람 · 전설 (· 0068 도시 문) = 부딪치면 조사
       return false;
     }
     lastSign = '';
@@ -1218,9 +1261,9 @@ function build() {
     camX = mw <= VW ? -Math.floor((VW - mw) / 2) : Math.max(0, Math.min(mw - VW, px - Math.floor(VW / 2)));
     camY = mh <= VH ? -Math.floor((VH - mh) / 2) : Math.max(0, Math.min(mh - VH, py - Math.floor(VH / 2)));
     const maps = mapsOf(mapId);
-    if (!maps || !hero) { g.fillStyle = { snow: '#eceef8', lava: '#d8968a', plant: '#101014', dcave: '#1c1e2c', desert: '#e8c070', beach: '#3c84d0', cave: '#2c2018', ultra: '#120a24', shrine: '#583838' }[M.kind] || '#8cd6b8'; g.fillRect(0, 0, VW, VH); return; }
+    if (!maps || !maps[0] || !hero) { g.fillStyle = { snow: '#eceef8', lava: '#d8968a', plant: '#101014', dcave: '#1c1e2c', desert: '#e8c070', beach: '#3c84d0', cave: '#2c2018', ultra: '#120a24', shrine: '#583838' }[M.kind] || '#8cd6b8'; g.fillRect(0, 0, VW, VH); return; }
     const map = maps[af];
-    if (mw < VW || mh < VH) { g.fillStyle = { snow: '#24402c', lava: '#40100c', plant: '#101014', dcave: '#202438', desert: '#64301a', beach: '#3c84d0', cave: '#140c08', ultra: '#120a24', shrine: '#583838' }[M.kind] || '#1c5420'; g.fillRect(0, 0, VW, VH); }
+    if (mw < VW || mh < VH) { g.fillStyle = { snow: '#24402c', lava: '#40100c', plant: '#101014', dcave: '#202438', desert: '#64301a', beach: '#3c84d0', cave: '#140c08', ultra: '#120a24', shrine: '#583838', gym: '#28243a' }[M.kind] || '#1c5420'; g.fillRect(0, 0, VW, VH); }
     const sx = Math.max(0, camX), sy = Math.max(0, camY);
     const cw = Math.min(mw - sx, VW - (sx - camX)), ch = Math.min(mh - sy, VH - (sy - camY));
     g.drawImage(map, sx, sy, cw, ch, sx - camX, sy - camY, cw, ch);
@@ -1258,11 +1301,13 @@ function build() {
       list.push([qy - 0.5, () => g.drawImage(sheet, t[0], t[1], 32, 32, qx * TS + 8 - 16 - camX, qy * TS + 8 - 16 - camY, 32, 32)]);
     }
     for (const n of M.npcs || []) {
-      if (!keeper) continue;
+      const pic = n.city ? npcSheet() : keeper;          // 0068: 도시 사람 = 직접 찍은 도트 19명 (앞모습)
+      if (!pic) continue;
       list.push([n.y, () => {
         const nx = n.x * TS - camX, ny = n.y * TS - camY + TS - HH;
         shadow(nx + 8, ny + HH, 10);
-        g.drawImage(keeper, 0, DIR_ROW[n.dir] * HH, HW, HH, nx, ny, HW, HH);
+        if (n.city) g.drawImage(pic, n.spr * HW, 0, HW, HH, nx, ny, HW, HH);
+        else g.drawImage(keeper, 0, DIR_ROW[n.dir] * HH, HW, HH, nx, ny, HW, HH);
       }]);
     }
     for (const l of M.legends || []) {
@@ -1280,6 +1325,7 @@ function build() {
     }
     list.sort((a, b) => a[0] - b[0]).forEach((e) => e[1]());
     if (maps[2]) g.drawImage(maps[2], sx, sy, cw, ch, sx - camX, sy - camY, cw, ch);     // 0048: 나무 · 건물의 솟은 윗부분이 사람 위로 (나무 뒤로 걸어가 보임)
+    if (M.art) drawCityLight(g, M, camX, camY, VW, VH, now);                               // 0068: 실제 시각의 하늘빛 · 가로등 · 깜빡이는 창문
     if (sparkT > 0) isleSparkle(now);
     if (M.kind === 'desert') sandstorm(now);
     else if (M.kind === 'snow') snowfall(now);
@@ -1408,6 +1454,7 @@ function build() {
     tap: (d) => kick(d), b: () => pressB(), menu: () => (menuQ ? { i: menuQ.i, n: menuQ.items.length } : null),
     joy: () => ({ ...joy, dirs: joy.id != null ? joyDirs() : [] }), spray: () => ({ on: sprayOn(), left: Math.max(0, sprayUntil - Date.now()), text: sprayTime.textContent }),
     useSpray: () => useSpray(), stepMs: STEP_MS, area: () => ({ map: mapId, dist: areaDist(), zone: zoneAt(P.x, P.y) }),
+    ask: () => (askQ ? askIn : null), talkText: () => talkTx.textContent, npcs: () => (M.npcs || []).map((n) => ({ id: n.id, x: n.x, y: n.y })),
     mapId: () => mapId, goto: (id, x, y, dir = 'down') => enterMap(id, x, y, dir), a: () => pressA(), talking: () => !!talkQ,
     pz: () => pzS, solid: (x, y) => solidAt(x, y), sinkFall: () => sinkFall(), safeResume: () => safeResume(), lastSafe: () => ({ ...lastSafe }),
     zone: () => zoneAt(P.x, P.y), pend: () => ({ ...pend }), sandMsg: () => sandMsg(), dragon: () => dragonOn, closed: () => closed(), ballsOut: () => ballsOut(), setState: (s) => { st = { ...st, ...s }; applyDragon(); paintInfo(); }, fade: () => fade.a,
