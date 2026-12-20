@@ -1,0 +1,83 @@
+-- 0076 (2026-12-21) 사파리존 숨은 물건 39곳 (반짝이는 자리 — 밟거나 살펴보면 계정당 한 번). 동굴은 깊을수록 좋은 물건 · 더 많은 개수
+--  깊이 0 = 바깥 (상처약 등 1개) · 1 = 동굴 1층 · 2 = 2층 (회복약 · PP에이드 2개) · 3 = 3층 (기력의조각 2 · 이상한사탕 1) · 4 = 맨 아래 (기력의덩어리 2 · 이상한사탕 2 · 기력의조각 3)
+--  자리 좌표는 web/js/city.js 의 HIDDEN 표 (서버는 번호와 물건만 앎 — 받기는 city_gift 그대로)
+-- safari (44,47) 깊이 0  'sh01'
+-- safari (60,22) 깊이 0  'sh02'
+-- safari (20,10) 깊이 0  'sh03'
+-- beach (61,8) 깊이 0  'sh04'
+-- beach2 (55,6) 깊이 0  'sh05'
+-- flowerIsle (24,8) 깊이 0  'sh06'
+-- desert (6,19) 깊이 0  'sh07'
+-- snow (41,25) 깊이 0  'sh08'
+-- lava (20,29) 깊이 0  'sh09'
+-- shoal1 (17,5) 깊이 1  'sh10'
+-- maze1 (19,4) 깊이 1  'sh11'
+-- deep1 (6,8) 깊이 1  'sh12'
+-- dragon (32,17) 깊이 1  'sh13'
+-- plant1 (13,6) 깊이 1  'sh14'
+-- shoal2 (4,17) 깊이 2  'sh15'
+-- shoal2 (23,14) 깊이 2  'sh16'
+-- maze2 (31,7) 깊이 2  'sh17'
+-- maze2 (16,1) 깊이 2  'sh18'
+-- deep2 (27,17) 깊이 2  'sh19'
+-- deep2 (22,4) 깊이 2  'sh20'
+-- dragon2 (6,4) 깊이 2  'sh21'
+-- dragon2 (10,10) 깊이 2  'sh22'
+-- plant2 (20,5) 깊이 2  'sh23'
+-- plant2 (5,8) 깊이 2  'sh24'
+-- shoal3 (31,23) 깊이 3  'sh25'
+-- shoal3 (4,13) 깊이 3  'sh26'
+-- maze3 (20,19) 깊이 3  'sh27'
+-- maze3 (19,11) 깊이 3  'sh28'
+-- deep3 (29,23) 깊이 3  'sh29'
+-- deep3 (31,1) 깊이 3  'sh30'
+-- plant3 (8,19) 깊이 3  'sh31'
+-- dragonDeep (12,3) 깊이 3  'sh32'
+-- dragonDeep (3,6) 깊이 3  'sh33'
+-- shoal4 (16,13) 깊이 4  'sh34'
+-- shoal4 (26,1) 깊이 4  'sh35'
+-- shoal4 (20,20) 깊이 4  'sh36'
+-- maze4 (22,14) 깊이 4  'sh37'
+-- maze4 (17,20) 깊이 4  'sh38'
+-- maze4 (35,4) 깊이 4  'sh39'
+insert into public.city_npcs (id, kind, team, lv, reward, qty) values
+  ('sh01', 'gift', '{}', 1, 'bandage', 1),
+  ('sh02', 'gift', '{}', 1, 'bandage', 1),
+  ('sh03', 'gift', '{}', 1, 'ointment', 1),
+  ('sh04', 'gift', '{}', 1, 'mint', 1),
+  ('sh05', 'gift', '{}', 1, 'bandage', 1),
+  ('sh06', 'gift', '{}', 1, 'bandage', 1),
+  ('sh07', 'gift', '{}', 1, 'ointment', 1),
+  ('sh08', 'gift', '{}', 1, 'mint', 1),
+  ('sh09', 'gift', '{}', 1, 'bandage', 1),
+  ('sh10', 'gift', '{}', 1, 'ointment', 1),
+  ('sh11', 'gift', '{}', 1, 'energy', 1),
+  ('sh12', 'gift', '{}', 1, 'ointment', 1),
+  ('sh13', 'gift', '{}', 1, 'energy', 1),
+  ('sh14', 'gift', '{}', 1, 'ointment', 1),
+  ('sh15', 'gift', '{}', 1, 'iv', 2),
+  ('sh16', 'gift', '{}', 1, 'energy', 2),
+  ('sh17', 'gift', '{}', 1, 'iv', 2),
+  ('sh18', 'gift', '{}', 1, 'energy', 2),
+  ('sh19', 'gift', '{}', 1, 'iv', 2),
+  ('sh20', 'gift', '{}', 1, 'energy', 2),
+  ('sh21', 'gift', '{}', 1, 'iv', 2),
+  ('sh22', 'gift', '{}', 1, 'energy', 2),
+  ('sh23', 'gift', '{}', 1, 'iv', 2),
+  ('sh24', 'gift', '{}', 1, 'energy', 2),
+  ('sh25', 'gift', '{}', 1, 'firstaid', 2),
+  ('sh26', 'gift', '{}', 1, 'candy', 1),
+  ('sh27', 'gift', '{}', 1, 'firstaid', 2),
+  ('sh28', 'gift', '{}', 1, 'candy', 1),
+  ('sh29', 'gift', '{}', 1, 'firstaid', 2),
+  ('sh30', 'gift', '{}', 1, 'candy', 1),
+  ('sh31', 'gift', '{}', 1, 'firstaid', 2),
+  ('sh32', 'gift', '{}', 1, 'candy', 1),
+  ('sh33', 'gift', '{}', 1, 'firstaid', 2),
+  ('sh34', 'gift', '{}', 1, 'maxrevive', 2),
+  ('sh35', 'gift', '{}', 1, 'candy', 2),
+  ('sh36', 'gift', '{}', 1, 'firstaid', 3),
+  ('sh37', 'gift', '{}', 1, 'maxrevive', 2),
+  ('sh38', 'gift', '{}', 1, 'candy', 2),
+  ('sh39', 'gift', '{}', 1, 'firstaid', 3)
+on conflict (id) do update set kind = excluded.kind, reward = excluded.reward, qty = excluded.qty;

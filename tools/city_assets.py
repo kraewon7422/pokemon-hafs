@@ -146,8 +146,10 @@ def school_clean(n22):
                 c = px[111, y]
                 if 119 <= x <= 121 and y <= 68:
                     c = px[x, 62]
+            elif y <= 85:
+                c = px[105 + ((x - 105) % 8), y]         # 기둥 사이 바닥 무늬 (가로 8px 주기) — 거울 복사는 기둥까지 따라와서 안 씀
             else:
-                c = px[223 - x, y]
+                c = px[114, y] if 115 <= x <= 126 and y == 86 else px[x, y]
             px[x, y] = c
     return im
 

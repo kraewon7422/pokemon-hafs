@@ -558,7 +558,7 @@ def lamp():        # 원본 11×34 가로등: 둥근 갓 · 노란 유리 · 가
     return outline(im, (18, 26, 50, 255))
 
 
-def fountain():    # 원본 50×47 분수: 팔각 돌 테 · 파란 물 · 가운데 돌 그릇과 물줄기
+def fountain(f=0):    # (f = 물결 장 0 · 1) 원본 50×47 분수: 팔각 돌 테 · 파란 물 · 가운데 돌 그릇과 물줄기
     w, h = 50, 47
     im = new(w, h)
     ST, HI, LO, DK = (214, 218, 230, 255), (242, 244, 250, 255), (124, 142, 176, 255), (60, 64, 84, 255)
@@ -577,12 +577,37 @@ def fountain():    # 원본 50×47 분수: 팔각 돌 테 · 파란 물 · 가�
     J = [(I[0][0], I[0][1] + 1), (I[1][0], I[1][1] + 1), (I[2][0] - 1, I[2][1]), (I[3][0] - 1, I[3][1]), (I[4][0], I[4][1] - 1), (I[5][0], I[5][1] - 1), (I[6][0] + 1, I[6][1]), (I[7][0] + 1, I[7][1])]
     poly(im, J, WA)
     poly(im, [J[0], J[1], (J[1][0] + 5, J[1][1] + 5), (J[0][0] - 5, J[0][1] + 5)], WA2)
-    for (x, y, n) in ((11, 22, 4), (35, 20, 4), (12, 32, 5), (34, 33, 4), (22, 37, 5)):
-        R(im, x, y, x + n, y, WA3)
     cx, cy = 25, 25
+    FOAM, SPRAY, JET = (214, 240, 254, 255), (191, 233, 253, 255), (250, 254, 255, 255)
+    px = im.load()
+    water = lambda x, y: 0 <= x < w and 0 <= y < h and px[x, y] in (WA, WA2)
+    # 물결: 그릇을 둘러싼 짧은 가로 줄 (밝은 줄 · 어두운 줄). 장 1 은 한 걸음 바깥 → 번갈아 보이면 물결이 퍼져 나감
+    if f == 0:
+        LIGHT = [(cx - 12, cy, 3), (cx + 9, cy, 3), (cx - 10, cy + 6, 3), (cx + 7, cy + 6, 3), (cx - 3, cy + 9, 5), (cx - 9, cy - 9, 3), (cx + 6, cy - 10, 3)]
+        DARK = [(cx - 15, cy + 4, 3), (cx + 12, cy + 4, 3), (cx - 8, cy + 11, 4), (cx + 4, cy + 11, 4)]
+    else:
+        LIGHT = [(cx - 14, cy + 1, 3), (cx + 11, cy + 1, 3), (cx - 12, cy + 8, 3), (cx + 9, cy + 8, 3), (cx - 2, cy + 11, 4), (cx - 8, cy - 10, 3), (cx + 7, cy - 9, 3)]
+        DARK = [(cx - 16, cy + 6, 2), (cx + 14, cy + 6, 2), (cx - 6, cy + 9, 3), (cx + 3, cy + 9, 3)]
+    for (lst, col) in ((DARK, WA2), (LIGHT, WA3)):
+        for (x, y, n) in lst:
+            for i in range(n):
+                if water(x + i, y):
+                    px[x + i, y] = col
+    # 가운데 돌 그릇
     ell(im, cx - 8, cy - 3, cx + 7, cy + 7, DK); ell(im, cx - 7, cy - 2, cx + 6, cy + 6, ST); ell(im, cx - 7, cy - 2, cx + 6, cy + 3, HI); ell(im, cx - 4, cy - 1, cx + 3, cy + 3, (120, 200, 244, 255))
-    poly(im, [(cx - 1, cy - 12), (cx, cy - 12), (cx + 2, cy - 6), (cx + 2, cy), (cx - 3, cy), (cx - 3, cy - 6)], (191, 233, 253, 255))
-    R(im, cx - 1, cy - 9, cx, cy - 1, (250, 254, 255, 255))
+    # 물줄기: 장 0 = 높이 솟음 (꼭대기 갈라짐) · 장 1 = 살짝 낮고 넓게 퍼짐 (물방울이 떨어지는 중)
+    top = cy - 13 if f == 0 else cy - 11
+    poly(im, [(cx - 1, top), (cx, top), (cx + 2, cy - 6), (cx + 2, cy), (cx - 3, cy), (cx - 3, cy - 6)], SPRAY)
+    R(im, cx - 1, top + 2, cx, cy - 1, JET)
+    drops = ([(cx - 3, top + 1), (cx + 2, top + 1), (cx - 5, top + 4), (cx + 4, top + 4), (cx - 6, cy - 4), (cx + 5, cy - 4)] if f == 0 else
+             [(cx - 3, top), (cx + 2, top), (cx - 4, top + 2), (cx + 3, top + 2), (cx - 6, top + 5), (cx + 5, top + 5), (cx - 7, cy - 1), (cx + 6, cy - 1)])
+    P(im, drops, SPRAY)
+    P(im, [(cx - 2, top - 1), (cx + 1, top - 1)] if f == 0 else [(cx - 1, top - 1), (cx, top - 1)], JET)
+    # 그릇 안 · 둘레의 거품
+    P(im, [(cx - 4, cy + 1), (cx + 3, cy + 1), (cx - 1, cy + 2)] if f == 0 else [(cx - 3, cy + 2), (cx + 2, cy + 2), (cx, cy + 1), (cx - 5, cy)], FOAM)
+    for (x, y) in (((cx - 9, cy + 4), (cx + 8, cy + 3), (cx - 2, cy + 8), (cx + 3, cy + 8)) if f == 0 else ((cx - 9, cy + 2), (cx + 8, cy + 5), (cx - 4, cy + 8), (cx + 1, cy + 9))):
+        if water(x, y):
+            px[x, y] = FOAM
     return outline(im, DK)
 
 

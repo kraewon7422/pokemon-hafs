@@ -93,7 +93,64 @@ def _school_norock(im):
                 px[x, y] = (0, 0, 0, 0)
     return im
 SP['school'] = _school_norock(SP['school'])
-SP['schoolgate'] = SP['school'].crop((72, 146, 168, 160))
+
+
+def _schoolgate():
+    """학교 정문: 원본은 그림 맨 아래에서 지붕 윗부분 (8줄) 만 보이고 잘려 있음 → 같은 색으로 처마 · 들보 · 기둥 2개를 이어 그림.
+    (지붕 · 들보 = 덮개 층, 기둥 = 바닥 층)  좌표는 학교 그림 기준 x 70.., y 152.."""
+    src = SP['school_raw']
+    L, M, N, O, PD = (66, 73, 107, 255), (239, 154, 90, 255), (247, 195, 123, 255), (165, 89, 49, 255), (206, 113, 41, 255)
+    keep = {L[:3], M[:3], N[:3], O[:3], PD[:3]}
+    roof = Image.new('RGBA', (100, 14)); posts = Image.new('RGBA', (100, 56))
+    rp, pp = roof.load(), posts.load()
+    for y in range(152, 160):
+        for x in range(70, 170):
+            c = src.getpixel((x, y))
+            if c[:3] in keep:
+                rp[x - 70, y - 152] = c[:3] + (255,)
+    def row(y, runs):
+        for (a, b, c) in runs:
+            for x in range(a, b + 1):
+                rp[x - 70, y - 152] = c
+    row(160, [(71, 71, L), (72, 78, N), (79, 83, M), (84, 84, O), (85, 155, PD), (156, 156, N), (157, 160, M), (161, 167, PD), (168, 168, L)])
+    row(161, [(70, 169, L)])                                        # 처마 끝
+    row(162, [(76, 76, L), (77, 162, O), (163, 163, L)])            # 들보
+    row(163, [(76, 76, L), (77, 162, (132, 68, 40, 255)), (163, 163, L)])
+    row(164, [(76, 163, L)])
+    ST, SH, SD = (222, 219, 198, 255), (176, 172, 160, 255), (120, 118, 122, 255)
+    for x0 in (84, 148):                                            # 기둥 8px (왼쪽 밝게 · 오른쪽 어둡게) + 돌 받침
+        for y in range(165, 208):                               # 정문답게 긴 기둥 (2칸 더) — 발은 SY+12 줄
+            for x in range(x0, x0 + 8):
+                i = x - x0
+                if y >= 204:
+                    c = L if (i in (0, 7) or y == 207) else ST if y == 204 else SH if i < 5 else SD
+                elif y in (168, 169):                               # 들보 아래 띠 장식
+                    c = L if i in (0, 7) else O
+                else:
+                    c = L if i in (0, 7) else N if i <= 2 else M if i <= 4 else PD
+                pp[x - 70, y - 152] = c
+        for x in range(x0 - 1, x0 + 9):                             # 받침은 1px 넓게
+            for y in (205, 206, 207):
+                i = x - x0
+                pp[x - 70, y - 152] = L if (i in (-1, 8) or y == 207) else SH if i < 5 else SD
+    return roof, posts
+
+
+SP['schoolgate'], SP['schoolgateP'] = _schoolgate()
+
+
+def _schoolbrick(rows=3):
+    """정문 아래 벽돌길: 학교 그림의 벽돌길 (x 96~143 · 무늬가 세로 8px 로 되풀이) 을 그대로 아래로 이어 깖."""
+    src = SP['school_raw']
+    im = Image.new('RGBA', (48, rows * TS)); px = im.load()
+    for y in range(rows * TS):
+        for x in range(48):
+            px[x, y] = src.getpixel((96 + x, 144 + (y % 8)))[:3] + (255,)
+    return im
+
+
+SP['schoolbrick'] = _schoolbrick()
+SP['fountain@1'] = city_draw.fountain(1)        # 분수 물은 바다 물결과 같은 박자로 2장
 
 
 # ── 학교 원본 그림 (art/city-src/n22.png) 에서 그대로 잘라 오는 것: 침엽수 기둥 · 바위 ──────────────────
@@ -327,7 +384,7 @@ class Map:
                 self._paste(im, tree, tx, ty)
                 self._paste(over, tree.crop((0, 0, 16, tree.height - TS)), tx, ty)
         for (sprite, px, py, top) in sorted(self.objs, key=lambda o: o[2] + SP[o[0]].height):
-            s = SP[sprite]
+            s = SP.get(f'{sprite}@{f}', SP[sprite])           # 물결처럼 2장짜리 그림 (분수) 은 장마다 다른 그림
             if top == -2:                    # 덮개 층에만 (아래로 지나가는 문 지붕)
                 self._paste(over, s, px, py); continue
             self._paste(im, s, px, py)
@@ -529,7 +586,7 @@ GOODS = [
     (3, 50.4, 'wflower'), (4, 50.4, 'wflower'), (3, 51.4, 'bkG'), (3, 52.3, 'bkO'), (4, 52.3, 'bkG'),
     (8, 49.4, 'bkO'), (8, 50.5, 'bkO'), (12, 50.4, 'bkG'),
     (6, 53.3, 'crate'), (7, 53.3, 'bkO'), (8, 53.3, 'wflower'), (9, 53.3, 'bkO'), (10, 53.3, 'bkF'), (11, 53.3, 'bkF'), (12, 53.3, 'bkF'),
-    (6, 54.3, 'bkO'), (7, 54.3, 'crate'), (8, 54.3, 'veg'), (9, 54.3, 'crate'), (8, 55.2, 'veg'), (9, 55.2, 'crate'),
+    (6, 52.3, 'bkO'), (7, 52.3, 'crate'), (10, 52.3, 'veg'), (11, 52.3, 'crate'), (12, 52.3, 'veg'),      # 원본은 54~55줄이지만 우리 마당은 53줄까지 → 부두 돌 · 모래로 삐져나오지 않게 한 줄 위로
 ]
 # 바다 바위 · 요트: 원본에서 잰 가운데 (칸 단위)
 ROCKS = [(38.8, 4.3), (37.2, 6.0), (39.0, 14.6), (35.9, 17.2), (33.9, 18.3), (35.0, 19.9), (2.0, 58.1), (4.2, 58.0), (0.9, 59.4), (38.3, 57.9), (39.0, 59.3)]
@@ -541,7 +598,7 @@ def harbor():
     F = m.fill
     # 숲 (위쪽 · 사파리존에서 내려오는 풀밭 길 양옆)
     F(0, 0, 14, 6, 'T'); F(15, 0, 15, 1, 'T'); F(1, 7, 1, 9, 'T'); F(2, 7, 2, 11, 'T')
-    F(20, 0, 34, 1, 'T'); F(22, 2, 34, 6, 'T'); F(32, 7, 34, 8, 'T')
+    F(21, 0, 34, 1, 'T'); F(22, 2, 34, 6, 'T'); F(32, 7, 34, 8, 'T')          # 통로 (16~20칸) 양옆 나무는 울타리 칸 (15 · 21) 에만 — 좌우 같게
     # 모래사장 (아래)
     F(2, 55, 7, 55, 'a'); F(3, 56, 36, 59, 'a'); F(21, 54, 27, 55, 'a'); F(38, 54, 38, 56, 'a'); m.put(37, 56, 'a')
     # 바다
@@ -637,7 +694,7 @@ def harbor():
     for i, (x, y) in enumerate(((32, 27), (33, 28), (34, 28), (35, 28), (36, 28))):
         m.npc(f'lunch{i}', x, y)
     m.npc('shop1', 5, 42); m.npc('shop2', 11, 46); m.npc('shop3', 5, 50); m.npc('booth', 5, 46); m.npc('granny', 9, 36)
-    m.npc('fisher', 25, 46); m.npc('sailor', 36, 40); m.npc('kid', 19, 17)
+    m.npc('fisher', 25, 46); m.npc('sailor', 36, 40); m.npc('kid', 19, 17); m.npc('club', 9, 47)
     # 0071: 트레이너는 도시 길 위에 두지 않음 — 아래 모래사장에만 (시가지 · 학교 앞 거리에는 없음)
     m.npc('trainer1', 11, 57); m.npc('trainer2', 26, 56); m.npc('tbeach3', 35, 58); m.npc('giver1', 13, 21)
     # 닿을 수 없는 빈 칸은 막아 둠 (그림은 그대로): 돔 뒤 · 울타리 바깥 물가 · 창고 옆 풀 · 창고에서만 나갈 수 있는 잔교
@@ -707,16 +764,16 @@ def downtown():
     # 사람
     npc('lore', 15, 25); npc('oldman', 22, 19); npc('girl', 12, 22)
     npc('giver2', 27, 45)
-    npc('clerk', 10, 15); npc('walker', 30, 16)
+    npc('clerk', 10, 15); npc('walker', 30, 16); npc('exam', 4, 17); npc('tip', 33, 17); npc('lingo', 16, 10)
     m.warps = {'17,0': 'north', '18,0': 'north', '19,0': 'north', f'17,{51 + O}': 'south', f'18,{51 + O}': 'south', f'19,{51 + O}': 'south'}
     return m
 
 
 # ───────────────────────── 3. 학교 앞 거리 (직접 찍은 도트: 체육관 · 집 · 학교) ─────────────────────────
 def school():
-    m = Map('citySchool', '합스 시티 · 학교 앞 거리', 40, 58)
+    m = Map('citySchool', '합스 시티 · 학교 앞 거리', 40, 61)      # 58 → 61: 정문의 긴 기둥이 설 자리 3줄 (52~54) 을 넣고 큰길을 아래로
     F = m.fill
-    F(0, 0, 39, 1, 'T'); F(0, 2, 1, 57, 'T'); F(38, 2, 39, 57, 'T'); F(0, 56, 39, 57, 'T')
+    F(0, 0, 39, 1, 'T'); F(0, 2, 1, 60, 'T'); F(38, 2, 39, 60, 'T'); F(0, 59, 39, 60, 'T')
     F(17, 0, 19, 36, 'p')
     # 체육관 3~8: 왼쪽 → 오른쪽, 위 → 아래 순서 (갈수록 강함)
     gyms = [('gym3', 6, 9), ('gym4', 28, 9), ('gym5', 6, 21), ('gym6', 28, 21), ('gym7', 6, 33), ('gym8', 28, 33)]
@@ -738,7 +795,7 @@ def school():
     F(3, 14, 15, 15, 'f', only='.'); F(21, 26, 36, 27, 'f', only='.')
     # 학교 (원본 그림 15×10 칸) — 길은 왼쪽으로 돌아 남쪽 정문으로
     SX, SY = 12, 42
-    F(3, 37, 5, 54, 'p'); F(3, 52, 36, 54, 'p'); F(34, 37, 36, 54, 'p')
+    F(3, 37, 5, 57, 'p'); F(3, 55, 36, 57, 'p'); F(34, 37, 36, 57, 'p')
     F(6, 38, 33, 40, 'T')
     F(SX, SY, SX + 14, SY + 9, 'X')
     # 학교는 바위 벼랑에 기대어 서 있음 (원본 귀퉁이의 바위를 양옆으로 이어 줌) — 벼랑 위는 숲
@@ -747,7 +804,9 @@ def school():
     full = Image.new('RGBA', (240, 172)); full.alpha_composite(SP['school'], (0, 12)); full.alpha_composite(SP['schoolcap'], (30, 0))
     SP['schoolfull'] = full                                     # 학교 + 처마 (벼랑보다 나중에 그려지도록 한 장으로)
     m.objs.append(('schoolfull', SX * TS, SY * TS - 12, SY * TS))
-    m.objs.append(('schoolgate', SX * TS + 72, SY * TS + 146, -2))
+    m.objs.append(('schoolbrick', SX * TS + 96, (SY + 10) * TS, -1))        # 정문 아래부터 큰길까지 벽돌길
+    m.objs.append(('schoolgateP', SX * TS + 70, SY * TS + 152, (SY + 12) * TS)); m.put(SX + 5, SY + 12, 'o'); m.put(SX + 9, SY + 12, 'o')   # 발 칸만 막힘 · 그 위는 덮개 층 (기둥 뒤로 지나감)
+    m.objs.append(('schoolgate', SX * TS + 70, SY * TS + 152, -2))
     F(SX, SY - 1, SX + 14, SY - 1, 'X')
     for y in range(SY + 4, SY + 10):                  # 그림 안에서 걸을 수 있는 칸: 현관 · 잔디 · 벽돌길
         for x in range(SX + 5, SX + 10):
@@ -756,14 +815,16 @@ def school():
             m.g[y][x] = '.'
     m.put(SX + 7, SY + 3, 'D'); m.doors[f'{SX + 7},{SY + 3}'] = 'school'; m.pts['school'] = [SX + 7, SY + 3]
     m.school = [SX, SY]
-    F(SX + 6, SY + 10, SX + 8, SY + 11, 'p')
+    F(SX + 6, SY + 10, SX + 8, SY + 12, 'p')                    # 정문 아래 길 (기둥 사이)
+    F(6, 52, SX + 4, 52, 'F'); F(SX + 10, 52, 33, 52, 'F')      # 학교 울타리 (정문 양옆)
+    F(7, 54, SX + 2, 54, 'f', only='.'); F(SX + 12, 54, 32, 54, 'f', only='.')
     F(6, 45, 11, 51, 'T'); F(27, 45, 33, 51, 'T')
     F(6, SY - 1, 11, SY + 2, 'X'); F(27, SY - 1, 33, SY + 2, 'X')          # 벼랑
     F(8, 50, 11, 51, '.'); F(27, 50, 30, 51, '.')
-    m.sign(SX + 10, SY + 10, 'school'); m.sign(SX + 4, SY + 10, 'letter')
-    m.npc('grad', 23, 53); m.npc('freshman', 16, 53); m.npc('guard', SX + 9, SY + 8)
+    m.sign(SX + 11, SY + 12, 'school'); m.sign(SX + 3, SY + 12, 'letter')      # 정문 기둥 (SX+5 · SX+9) · 처마와 겹치지 않게 한 칸 바깥
+    m.npc('grad', 23, 56); m.npc('freshman', 16, 56); m.npc('guard', SX + 9, SY + 8)
     m.npc('giver3', 24, 11)
-    m.npc('jogger', 4, 45); m.npc('artist', 35, 47)
+    m.npc('jogger', 4, 45); m.npc('artist', 35, 47); m.npc('parcel', 21, 13)
     m.warps = {'17,0': 'north', '18,0': 'north', '19,0': 'north'}
     return m
 

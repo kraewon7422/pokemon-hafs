@@ -6,8 +6,8 @@ export const CITY = {
   "zone": null,
   "art": "cityHarbor",
   "rows": [
-   "TTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTT~~~~~",
-   "TTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTT~~~~~",
+   "TTTTTTTTTTTTTTTT.....TTTTTTTTTTTTTT~~~~~",
+   "TTTTTTTTTTTTTTTT.....TTTTTTTTTTTTTT~~~~~",
    "TTTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~~~~",
    "TTTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~~~~",
    "~TTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~~r~",
@@ -58,10 +58,10 @@ export const CITY = {
    "~FXXXXppopXXXpF..pppj~~~~~~~pppppppppp~~",
    "~FpoopppppppopS..ppppppppppppppppppppp~~",
    "~Fpoppppopppppppppppppppppppppp....ppp~~",
-   "~Fpoopppppppppppppppppppppppppp.XX.ppp~~",
+   "~Fpoopooppooopppppppppppppppppp.XX.ppp~~",
    "~Fppppooooooop...pppppppppppppS.DD.ppp~~",
-   "~.ppppoooopppp...pppjaaaaaaappppppppppa~",
-   "~~aaaaaaoojjjjjjjpppjaaaaaaappppppppppa~",
+   "~.pppppppppppp...pppjaaaaaaappppppppppa~",
+   "~~aaaaaappjjjjjjjpppjaaaaaaappppppppppa~",
    "~~~aaaaaaaaaaaajjpppjaaaaaaaaaaappaaaaa~",
    "~~~~~~aaaaaaaaaajhhhjaaaaaaaaaaahhaaa~r~",
    "~~r~r~~~aaaaaaaaaaaaaaaaaaaaaaaaaaaaa~~~",
@@ -200,6 +200,10 @@ export const CITY = {
    "kid": [
     19,
     17
+   ],
+   "club": [
+    9,
+    47
    ],
    "trainer1": [
     11,
@@ -371,6 +375,18 @@ export const CITY = {
    "walker": [
     30,
     18
+   ],
+   "exam": [
+    4,
+    19
+   ],
+   "tip": [
+    33,
+    19
+   ],
+   "lingo": [
+    16,
+    12
    ]
   },
   "morse": {
@@ -462,7 +478,10 @@ export const CITY = {
    "TT.pppTTTTTTXXXXX.....XXXXXTTTTTTTppp.TT",
    "TT.pppTT....XXXXX.....XXXXX....TTTppp.TT",
    "TT.pppTT....XXXXXX...XXXXXX....TTTppp.TT",
-   "TT.pppppppppppppSpppppSpppppppppppppp.TT",
+   "TT.pppFFFFFFFFFFF.ppp.FFFFFFFFFFFFppp.TT",
+   "TT.ppp............ppp.............ppp.TT",
+   "TT.ppp.ffffffffS.opppo.Sfffffffff.ppp.TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
    "TT.pppppppppppppppppppppppppppppppppp.TT",
    "TT.pppppppppppppppppppppppppppppppppp.TT",
    "TT....................................TT",
@@ -495,8 +514,8 @@ export const CITY = {
    "34,21": "gym6",
    "4,33": "gym7",
    "34,33": "gym8",
-   "22,52": "school",
-   "16,52": "letter"
+   "23,54": "school",
+   "15,54": "letter"
   },
   "pts": {
    "gym3": [
@@ -549,11 +568,11 @@ export const CITY = {
    ],
    "grad": [
     23,
-    53
+    56
    ],
    "freshman": [
     16,
-    53
+    56
    ],
    "guard": [
     21,
@@ -570,6 +589,10 @@ export const CITY = {
    "artist": [
     35,
     47
+   ],
+   "parcel": [
+    21,
+    13
    ]
   },
   "morse": null

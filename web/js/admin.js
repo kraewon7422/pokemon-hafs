@@ -13,6 +13,13 @@ const RARITY = { common: '일반', rare: '희귀', legendary: '전설' };
 const ROLE = { student: '학생', booth: '부스 스태프', admin: '운영자' };
 const TSTATUS = { pending: ['대기', 'warn'], redeemed: ['사용', 'ok'], expired: ['만료', 'off'], cancelled: ['취소', 'off'] };
 const SETTING_HELP = {
+  qr_open: 'QR 받기 ON/OFF ([축제 운영] 탭의 기능 스위치)', qr_open_text: 'QR이 닫혀 있을 때 학생에게 보이는 "여는 때" 글',
+  minigame_enabled: '미니게임 ON/OFF ([축제 운영] 탭의 기능 스위치)', raid_enabled: '레이드 ON/OFF ([축제 운영] 탭의 기능 스위치)',
+  battle_turn_sec: '배틀: 한 턴을 고르는 시간(초)', battle_stone_chance: '배틀을 이기면 이상한사탕 기회가 생길 확률 (0~1)',
+  evo_lv_cap: '(사용 안 함) 진화 레벨 한도 — 서버가 읽지 않아요',
+  qr_legend_chance: '레이드가 꺼져 있을 때, QR에서 레이드 전설이 나올 확률 (0~1)', qr_legend_level: 'QR에서 나온 레이드 전설의 레벨', qr_legend_lines: 'QR에서 나올 수 있는 레이드 전설 (포켓몬 가족 번호 목록)',
+  teacher_stage_levels: '선생님 포켓몬이 단계별로 나오는 레벨 [1단계, 2단계, 3단계]', teacher_stage_weights: '선생님 포켓몬이 단계별로 나오는 무게 [1단계, 2단계, 3단계]',
+  roam_seed: '방랑 전설 자리 추첨 씨앗 (바꾸면 자리가 모두 바뀜 — 건드리지 마세요)',
   festival_open: '게임 동작 ON/OFF (비상 스위치)',
   email_domains: '학교 구글 계정의 도메인 (예: ["hafs.hs.kr"]). 로그인은 아무 구글 계정이나 되지만, 이 도메인 계정이면 메일 속 고유번호를 알아봐서 학생이 직접 비밀번호를 초기화할 수 있어요. 축제 뒤 개인정보 삭제 때도 써요',
   battle_daily_max: '배틀: 하루에 보상(이상한사탕 기회)을 받는 승리 수. 999 = 제한 없음 (기본 999). 배틀 자체는 언제나 제한 없음', battle_turn_sec: '실시간 대전: 한 턴 제한 시간(초). 지나면 AI가 대신 골라요 (기본 30)',
@@ -141,7 +148,7 @@ const GUIDES = {
     '레이드가 켜져 있을 때만: 학교 수호 전설 (아르세우스 · 기라티나) 레이드를 TV에 바로 띄울 수 있어요.'],
   ops: ['축제 당일에 자주 만지는 스위치가 모두 여기 있어요.',
     '비상 스위치(게임 정지), 셀프 지급(부스가 너무 밀릴 때), 공지, 축제 끝나는 시각, 상품 안내.',
-    '레이드 보상 방식과 부스 포켓몬이 도망갈 확률도 여기서 바로 바꿀 수 있어요.'],
+    '부스 포켓몬이 도망갈 확률도 여기서 바꿔요. 야생 · 사파리존 숫자와 잡기 확률은 [성장·보상], 레이드 보상 방식은 [레이드] 탭에 있어요.'],
   place: ['학교 곳곳에 붙이는 장소 QR을 만들고, 이름·지도 위치·나오는 포켓몬을 정해요.',
     'QR이 유출(사진 공유)됐으면 [토큰 교체]로 새 QR을 만들고 다시 인쇄해서 붙여요.',
     '[QR 인쇄]에서 A4에 2장씩 인쇄하거나 PNG로 저장해요.'],
@@ -157,7 +164,7 @@ const GUIDES = {
     '비밀번호를 잊은 학생의 초기화 요청을 허용하거나, 학생 문의에 답해요.',
     '급할 때는 임시 비밀번호 쪽지를 인쇄해서 줄 수도 있어요.',
     '최종 랭킹(상품용 실명) CSV도 [학생 찾기·고치기]에 있어요.'],
-  mg: ['미니게임이 열리는 포켓몬 수를 정하고, 문제가 생긴 게임만 잠깐 꺼요.',
+  mg: ['문제가 생긴 게임만 잠깐 꺼요 (미니게임이 열리는 조건은 [축제 운영] 탭의 해금 단계).',
     '이상한(부정) 기록을 지우거나, 연습 기간이 끝나면 랭킹을 초기화해요.'],
   legend: ['이상한 소포 (선물 코드) 를 만들고, 받은 수를 보고, 끄거나 지워요. 환상의 포켓몬 (지라치 · 테오키스 …) 은 소포로만 받을 수 있어요.',
     '전설 퀘스트의 숫자 (예: 포켓몬 20마리 잡기) 와 사파리존 전설 · 방랑 전설 · 메타몽 변신 확률을 정해요.',
@@ -335,6 +342,18 @@ function modal(title, body, buttons) {
   });
 }
 
+// 0074 기록 지우기 버튼 (되돌릴 수 없음 — "지우기" 를 직접 입력). what = lore · errors · raids · requests (서버 admin_clear_records)
+function clearBtn(what, label, lines, after) {
+  const b = h('button.btn.small.danger', { type: 'button' }, label);
+  b.onclick = async () => {
+    let n = null;
+    try { n = (await rpc('admin_record_counts'))?.[what] ?? null; } catch { /* 건수 없이 진행 */ }
+    if (n === 0) { toast('지울 기록이 없어요.'); return; }
+    if (!await confirmBox(label, [...lines, n != null ? `지금 지워지는 기록: ${n}건` : null, '되돌릴 수 없어요.'].filter(Boolean), { ok: '지우기', danger: true, typeToConfirm: '지우기' })) return;
+    busy(b, async () => { const k = await rpc('admin_clear_records', { p_what: what, p_confirm: '지우기' }); toast(`기록 ${k}건을 지웠어요.`); if (after) await after(); });
+  };
+  return b;
+}
 async function confirmBox(title, lines, { ok = '확인', danger = false, typeToConfirm = null } = {}) {
   const input = typeToConfirm ? h('input.inp', { autocomplete: 'off', placeholder: typeToConfirm }) : null;
   const body = h('div', [].concat(lines).map((t) => (t instanceof Node ? t : h('p', t))),
@@ -623,20 +642,21 @@ function loreCard() {
   if (!L) return null;
   const rows = L.rows || [];
   const winners = L.winners || [];                      // 정답자 전체 (학생마다 처음 맞힌 한 줄 · 최근 순) — 서버가 따로 돌려줌 (0069)
-  const seen = S.loreSeen || (S.loreSeen = new Set(winners.map((w) => w.student_id)));     // 처음 열 때 있던 정답자는 '이미 본 것'
-  const fresh = winners.filter((w) => !seen.has(w.student_id));
+  const wk = (w) => `${w.student_id}|${w.prizes || 1}`;   // 0074: 두 번째 괴담 (항구의 그림자) 을 맞히면 다시 '새로'
+  const seen = S.loreSeen || (S.loreSeen = new Set(winners.map(wk)));     // 처음 열 때 있던 정답자는 '이미 본 것'
+  const fresh = winners.filter((w) => !seen.has(wk(w)));
   const told = S.loreToasted || (S.loreToasted = new Set());
-  const untold = fresh.filter((w) => !told.has(w.student_id));          // 아직 알림을 안 띄운 새 정답자 모두
+  const untold = fresh.filter((w) => !told.has(wk(w)));          // 아직 알림을 안 띄운 새 정답자 모두
   if (untold.length) {
-    untold.forEach((w) => told.add(w.student_id));
+    untold.forEach((w) => told.add(wk(w)));
     toast(`🎁 괴담 정답자: ${untold.map((w) => `${w.student_id} ${w.name || ''}`).join(', ')} — 부스에 오면 선물을 주세요`, 6000);
   }
   const mark = h('button.btn.small', '새로 표시 지우기');
-  mark.onclick = () => { fresh.forEach((w) => seen.add(w.student_id)); refreshStats(); };
+  mark.onclick = () => { fresh.forEach((w) => seen.add(wk(w))); refreshStats(); };
   const nw = { style: { whiteSpace: 'nowrap' } };       // 폰에서도 학번 · 이름 · 결과가 먼저 보이게 앞쪽에 둠
   const row = (r, isWin) => h('tr' + (isWin ? '.lore-win' : ''),
     h('td', nw, r.student_id || '–'), h('td', nw, r.name || '–'),
-    h('td', nw, r.ok ? chip('정답', 'ok') : chip('오답'), isWin && !seen.has(r.student_id) ? chip('새로', 'hot') : null),
+    h('td', nw, r.ok ? chip('정답', 'ok') : chip('오답'), isWin && (r.prizes || 1) > 1 ? chip('선물 2개', 'blue') : null, isWin && !seen.has(wk(r)) ? chip('새로', 'hot') : null),
     h('td.lore-body', r.body), h('td', nw, fmtTime(r.at)));
   const head = () => h('thead', h('tr', h('th', '학번'), h('th', '이름'), h('th', '결과'), h('th', '적은 내용'), h('th', '시각')));
   return h('div.box.stack',
@@ -644,7 +664,9 @@ function loreCard() {
     h('p.small-txt.muted', `학생이 괴담 수집가에게 적어 낸 답이에요. 정답자가 부스에 오면 아래 표에서 학번을 확인하고 선물을 주세요. (전체 ${L.total}건 · 정답자 ${L.ok}명 · 10초마다 자동 갱신)`),
     h('h3', `🎁 정답자 ${winners.length}명`),
     winners.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', head(), h('tbody', winners.map((r) => row(r, true))))) : h('p.muted', '아직 정답자가 없어요.'),
-    fresh.length ? h('div.row', mark) : null,
+    h('div.row', fresh.length ? mark : null, h('span.spacer', { style: { flex: 1 } }),
+      clearBtn('lore', '괴담 답변 기록 지우기', ['학생들이 적어 낸 괴담 답변 (정답 · 오답) 을 모두 지워요. 정답자 목록도 함께 비워져요.', '선물을 다 나눠 준 뒤에 쓰세요. 학생의 포켓몬 · 물건 · 배지는 그대로예요.'],
+        async () => { S.lore = null; S.loreSeen = null; S.loreToasted = null; await refreshStats(); })),
     h('details', { open: !!S.loreOpen, ontoggle: (e) => { S.loreOpen = e.target.open; } }, h('summary', `최근 답변 ${rows.length}건 모두 보기`),
       rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', head(), h('tbody', rows.map((r) => row(r, false))))) : h('p.muted', '아직 답변이 없어요.')));
 }
@@ -719,7 +741,7 @@ function dashBody() {
 
   const errs = s.errors_recent || [];
   const errBox = h('div.box',
-    h('h2', '최근 앱 오류'),
+    h('div.row', h('h2', { style: { flex: 1 } }, '최근 앱 오류'), errs.length ? clearBtn('errors', '오류 기록 지우기', ['학생 폰에서 올라온 앱 오류 기록을 모두 지워요.', '축제를 시작하기 전에 연습 기간의 기록을 비울 때 쓰세요.'], () => refreshStats()) : null),
     errs.length ? h('div.tbl-wrap', h('table.tbl',
       h('thead', h('tr', h('th', '시각'), h('th', '내용'))),
       h('tbody', errs.map((e) => h('tr', h('td', { style: { whiteSpace: 'nowrap' } }, fmtTime(e.at)), h('td.small-txt', e.msg)))))) : h('p.muted', '오류 없음 👍'));
@@ -783,7 +805,7 @@ async function tabQr() {
   const drawEdit = () => editBox.replaceChildren(...qrEditor(refresh).filter(Boolean));
   const refresh = async () => { await loadQrData(); drawList(); drawEdit(); };
   drawList(); drawEdit();
-  return h('div.cols', h('div', createQrForm(refresh), listBox), editBox);
+  return [h('div.cols', h('div', createQrForm(refresh), listBox), editBox), settingsGroup(GROUPS.qrRules, await loadSettings())];
 }
 
 function createQrForm(refresh) {
@@ -2243,14 +2265,7 @@ async function tabMg() {
       h('li', '"랭킹 초기화"는 그 게임 기록을 모두 지워요 (되돌릴 수 없음, "초기화" 입력). 연습 기간이 끝나고 진짜 축제를 시작할 때 쓰면 좋아요.'),
       h('li', '인터넷이 끊긴 채 한 판은 학생 폰에 저장됐다가 연결되면 자동으로 올라와요 (게임마다 가장 좋은 기록 하나).')));
 
-  // 설정: 열리는 포켓몬 수 + 게임 켜고 끄기
-  const unlock = h('input.inp', { type: 'number', min: 0, max: 300, value: ov.unlock, style: { maxWidth: '110px' } });
-  const saveUnlock = h('button.btn.small.go', '저장');
-  saveUnlock.onclick = () => {
-    const v = Number(unlock.value);
-    if (!Number.isInteger(v) || v < 0 || v > 300) { toast('0~300 사이 숫자로 넣어 주세요.'); return; }
-    busy(saveUnlock, async () => { await saveSetting('minigame_unlock', v); toast(`포켓몬 ${v}마리부터 미니게임이 열려요.`); rerender(); });
-  };
+  // 설정: 게임 켜고 끄기 (열리는 포켓몬 수는 [축제 운영] → 해금 단계 한 곳에서만 — 0074 중복 정리)
   const toggles = h('div.row', { style: { flexWrap: 'wrap', gap: '6px' } });
   const drawToggles = () => toggles.replaceChildren(...MG.map(([id, label]) => {
     const off = (ov.off || []).includes(id);
@@ -2265,8 +2280,7 @@ async function tabMg() {
   drawToggles();
   const settings = h('div.box.stack',
     h('h2', '설정'),
-    h('div.row', { style: { flexWrap: 'wrap', gap: '8px', alignItems: 'center' } }, h('span', '미니게임이 열리는 포켓몬 수'), unlock, h('span', '마리'), saveUnlock),
-    h('div.row', resetBtn('minigame_unlock', ov.unlock)),
+    h('p.small-txt', `미니게임은 포켓몬 ${ov.unlock}종류부터 열려요. 이 숫자와 미니게임 전체 켜고 끄기는 `, h('b', '[축제 운영]'), ' 탭 (해금 단계 · 기능 스위치) 에서 바꿔요.'),
     h('small.muted', '게임 켜고 끄기 (누르면 바로 바뀌어요)'), toggles,
     h('div.row', resetBtn('minigame_off', ov.off || [])));
 
@@ -2359,7 +2373,9 @@ async function tabReq() {
   draw(await rpc('admin_list_requests'));
   const reload = h('button.btn.small', '새로 고침');
   reload.onclick = () => busy(reload, async () => draw(await rpc('admin_list_requests')));
-  return [h('div.row', reload), box, settingsGroup(GROUPS.account, await loadSettings())];
+  const clear = clearBtn('requests', '처리한 요청 · 문의 지우기', ['허용 · 거절한 비밀번호 요청과 "완료"로 표시한 문의를 모두 지워요.', '기다리는 요청과 새 문의는 남아요.'],
+    async () => draw(await rpc('admin_list_requests')));
+  return [h('div.row', reload, h('span.spacer', { style: { flex: 1 } }), clear), box, settingsGroup(GROUPS.account, await loadSettings())];
 }
 
 // 레이드: 아무 포켓몬으로 레이드 열기 (TV = 현장 QR, 인쇄 = 고정 QR) + 진행 중인 레이드 (0013)
@@ -2462,7 +2478,8 @@ async function tabRaid() {
   const reload = h('button.btn.small', '새로 고침');
   reload.onclick = () => busy(reload, async () => draw(await rpc('admin_list_raids')));
   return [h('div.cols', form, raidRewardBox(set)),
-    h('div.box.stack', h('div.row', h('h2', { style: { flex: 1 } }, '레이드 목록'), reload), list,
+    h('div.box.stack', h('div.row', h('h2', { style: { flex: 1 } }, '레이드 목록'), reload,
+      clearBtn('raids', '끝난 레이드 지우기', ['끝난 지 6시간이 넘은 레이드를 목록에서 지워요 (참가 기록 포함).', '레이드로 받은 포켓몬 · 티켓은 그대로예요. 아직 보상 포켓몬을 안 잡은 학생이 있는 판은 남겨 둬요.'], rerender)), list,
       h('p.small-txt.muted', '시간대 전설 레이드는 아래 [시간대 전설]에서 정한 시간에 TV 화면이 저절로 열어요. "QR 없이 참가"는 목록에서 레이드마다 켜고 끌 수 있어요.')),
     h('div.cols.wide-left', slotEditor(set), settingsGroup(GROUPS.raidSlot, set))];
 }
@@ -2492,6 +2509,7 @@ const DEFAULTS = {
   wild_chance: 0.4, wild_weights: { common: 100, rare: 10, legendary: 1 }, wild_steps: 1500, wild_daily: 5, wild_balls: 5,
   // 0033 사파리존
   safari_open: true,   // 0048 사파리존 잠금
+  qr_teacher_first: true,   // 0077
   unlock_safari_pct: 30, unlock_all: false,   // 0051 해금 단계
   safari_balls_daily: 20, safari_reset_hours: 0.5, safari_min_steps: 8, safari_encounter_rate: 0.12, safari_flee: 0.25, safari_steps_per_sec: 10,   // 0040: 30분 충전 · 만남 상한 없음 · 걸음 10/초
   safari_flee_level: 0.1,
@@ -2610,20 +2628,20 @@ const GROUPS = {
     fields: [
       P('minigame_unlock', '1단계: 미니게임이 열리는 포켓몬 수', 'int', { unit: '종류', min: 0, max: 500, help: '포켓몬을 이만큼 (종류 수) 모으면 홈의 미니게임 버튼이 열려요. 기본 10. [미니게임] 탭의 숫자와 같은 설정이에요.' }),
       P('unlock_safari_pct', '2단계: 학교 도감을 몇 % 모으면 열리나', 'int', { unit: '%', min: 0, max: 100, help: '학교 도감 = 앱 도감의 "학교" 탭 (선생님 포켓몬 · 숨은 포켓몬). 기본 50% = 절반. 한 번 열린 학생은 숫자를 올려도 계속 열려 있어요.' }),
+      P('qr_teacher_first', '선생님 포켓몬을 다 모을 때까지 QR에서 야생 포켓몬 안 나오기', 'bool', { help: '켜짐 = 장소 QR에서 나올 수 있는 선생님 포켓몬을 모두 한 번씩 받을 때까지는 QR에서 선생님 포켓몬만 나와요 (다 모으면 야생도 섞여요). 꺼짐 = 2단계가 열린 학생은 QR에서 야생 포켓몬도 나와요. 사파리존 · 걸어서 만나는 야생은 상관없어요.' }),
     ],
   },
   // 축제 운영
   opsCatch: {
-    tab: '축제 운영', title: '부스 포켓몬 잡기 · 레이드 보상',
-    intro: '학생은 부스(또는 셀프 지급)에서 포켓몬을 받으면 폰에서 몬스터볼 3개로 잡아요. 레이드 보상 방식은 [레이드] 탭에 자세한 설명이 있어요.',
+    tab: '축제 운영', title: '부스 포켓몬 잡기',
+    intro: '학생은 부스(또는 셀프 지급)에서 포켓몬을 받으면 폰에서 몬스터볼 3개로 잡아요. (레이드 보상 방식은 [레이드] 탭에서만 바꿔요.)',
     fields: [
       P('catch_flee', '볼 3개가 다 빗나가면 도망칠 확률', 'pct', { max: 100, help: '0% = 언제나 잡혀요 (예전처럼). 도망가면 그 티켓으로 받은 포켓몬·점수가 없던 일이 돼요. 너무 높으면 학생이 속상해요 (추천 5% 이하).' }),
-      P('raid_reward_mode', '레이드 이긴 학생 보상', 'choice', { options: [['ticket', '특별 티켓 (부스에서 바꾸기)'], ['catch', '앱에서 바로 잡기 (HAFS 볼)']] }),
     ],
   },
   // 0055 잡기 확률 (원 색깔별) — 축제 운영 탭 catchRatesCard (아래 미리보기 표)
   catchRates: {
-    tab: '축제 운영', title: '잡기 확률 (원 색깔별)',
+    tab: '성장·보상', title: '잡기 확률 (원 색깔별)',
     intro: '잡기 장면에서 포켓몬 둘레의 안쪽 원 색깔 = 어려운 정도 (초록 쉬움 → 빨강 어려움). 레벨이 높거나 희귀할수록 빨간 쪽, 전설은 언제나 빨강. 공을 맞혔을 때 이 확률로 잡히고, 나머지는 공에서 튕겨 나와요 (튕겨냄 = 100% − 잡힘). 학생 폰이 다음에 잡기를 열 때 바로 바뀌어요.',
     fields: [
       P('catch_rate_tier', '원 색깔별 기본 잡힘 확률 (그냥 맞혔을 때)', 'obj', { parts: CATCH_TIERS, partKind: 'pct',
@@ -2634,7 +2652,7 @@ const GROUPS = {
   },
   // 야생 포켓몬 (0032): 선생님이 없는 포켓몬을 만나는 길
   wild: {
-    tab: '축제 운영', title: '야생 포켓몬',
+    tab: '성장·보상', title: '야생 포켓몬',
     intro: '선생님이 없는 야생 포켓몬 (전국도감 1~809 중 선생님·전설 자리가 아닌 것)을 만나는 방법이에요. 알에서도 나오고, 레이드로도 열 수 있어요.',
     fields: [
       P('wild_chance', 'QR을 찍으면 야생 포켓몬이 나올 확률', 'pct', { max: 100, help: '나머지는 그 장소에 정해 둔 선생님 포켓몬. 정해 둔 포켓몬이 없는 QR은 언제나 야생 포켓몬이에요.' }),
@@ -2643,7 +2661,6 @@ const GROUPS = {
       P('wild_steps', '걸음마다 야생 포켓몬 1마리', 'int', { unit: '걸음', min: 0, max: 100000, help: '0 = 걸어서 만나기 끔. 앱 홈에 "야생 포켓몬이 나타났다!" 가 뜨고 잡기 장면에서 잡아요.' }),
       P('wild_daily', '걸어서 만나는 야생 포켓몬 (하루 최대)', 'int', { unit: '마리', min: 0, max: 100 }),
       P('wild_balls', '걸어서 만난 야생 포켓몬: 몬스터볼 개수', 'int', { unit: '개', min: 1, max: 30, help: '다 빗나가면 도망가요.' }),
-      P('safari_open', '사파리존 열기', 'bool', { help: '꺼짐 = 사파리존이 닫혀요 (학생 앱에 "아직 닫혀 있어요 — 학교 곳곳의 QR을 찾아보세요!"). 축제 첫머리에 QR부터 찾게 할 때 끄세요. 이미 시작한 잡기는 끝낼 수 있어요.' }),
       P('safari_balls_daily', '사파리존: 사파리볼 개수', 'step', { unit: '개', min: 0, max: 100, help: '충전 주기마다 한 사람이 받는 사파리볼 (기본 20개). 다 쓰면 다음 충전까지 못 만나요 (서버가 셈). 0 = 사파리존 끔.' }),
       P('safari_reset_hours', '사파리존: 충전 주기', 'seg', { unit: '시간', options: [[0.25, '15분'], [0.5, '30분'], [1, '1시간'], [3, '3시간'], [6, '6시간'], [12, '12시간'], [24, '24시간']],
         help: '서울 시각 00:00 부터 이만큼마다 사파리볼이 다시 차요 (기본 30분). 예: 30분 → 00:00 · 00:30 · 01:00 …. 앱에 "다음 충전 15:30" 처럼 보여요. 바꾸면 바로 새 주기로 세요.' }),
@@ -2795,9 +2812,33 @@ const GROUPS = {
     tab: '성장·보상', title: '포켓몬 교환',
     intro: '학생 둘이 배틀 QR로 만나 포켓몬을 1마리씩 바꿔요. 일반 폼만 (반짝이 · 선생님 · 전설 · 이벤트 · 울트라비스트 · 배틀 팀 · 카드 포켓몬은 안 됨).',
     fields: [
-      P('trade_open', '교환 켜기', 'bool', { help: '끄면 새 교환방을 열 수 없고, 열려 있던 교환도 바꾸기 직전에 멈춰요.' }),
       P('trade_daily_max', '한 학생의 하루 교환 수', 'int', { unit: '번', min: 0, max: 100, help: '기본 5. 두 사람 모두 남아 있어야 교환돼요.' }),
       P('trade_room_sec', '교환방이 닫히는 시간 (아무것도 안 할 때)', 'int', { unit: '초', min: 30, max: 1800, help: '기본 180초 (3분).' }),
+    ],
+  },
+  // 0074: 예전에는 [고급 설정] 의 JSON 칸으로만 고치던 숫자들 → 제자리에 일반 입력 칸으로
+  qrRules: {
+    tab: '장소·QR', title: 'QR · 티켓 규칙',
+    intro: '장소 QR을 찍을 때의 공통 규칙이에요. QR마다 따로 정한 하루 횟수가 있으면 그 값이 먼저예요.',
+    fields: [
+      P('qr_daily_cap', '같은 QR을 하루에 찍을 수 있는 횟수', 'int', { unit: '번', min: 1, max: 50, help: '기본 3.' }),
+      P('bag_max', '주머니에 들어가는 티켓 수', 'int', { unit: '장', min: 1, max: 100, help: '기본 5. 꽉 차면 부스에서 포켓몬으로 바꿔야 더 받을 수 있어요.' }),
+      P('ticket_ttl_hours', '안 쓴 티켓이 사라지는 시간', 'int', { unit: '시간', min: 1, max: 240, help: '기본 10시간.' }),
+      P('rotating_window_sec', '대형 화면 QR이 바뀌는 간격', 'int', { unit: '초', min: 5, max: 600, help: '기본 30초.' }),
+      P('rotating_accept_sec', '대형 화면 QR을 찍은 뒤 인정되는 시간', 'int', { unit: '초', min: 10, max: 3600, help: '기본 90초. 짧을수록 사진을 돌려 쓰기 어려워요.' }),
+      P('token_grace_minutes', 'QR을 새로 뽑은 뒤 옛 QR이 통하는 시간', 'int', { unit: '분', min: 0, max: 600, help: '기본 30분. 붙여 둔 종이를 바꾸는 동안의 여유예요.' }),
+    ],
+  },
+  battleRules: {
+    tab: '성장·보상', title: '배틀 규칙 · 박스',
+    intro: '친구 배틀 · 연습 배틀 · 합스 시티 배틀에 함께 적용돼요.',
+    fields: [
+      P('battle_turn_sec', '한 턴을 고르는 시간 (실시간 배틀)', 'int', { unit: '초', min: 10, max: 300, help: '지나면 자동으로 골라져요.' }),
+      P('battle_turn_cap', '배틀이 끝나는 최대 턴 수', 'int', { unit: '턴', min: 5, max: 200, help: '기본 20. 이 턴이 지나면 남은 체력으로 승부를 가려요.' }),
+      P('battle_item_max', '한 배틀에 쓸 수 있는 회복약 수', 'int', { unit: '개', min: 0, max: 20, help: '기본 2.' }),
+      P('battle_invite_sec', '배틀 신청을 받아 주는 시간', 'int', { unit: '초', min: 10, max: 600, help: '기본 60초.' }),
+      P('battle_stone_chance', '배틀을 이기면 이상한사탕 기회가 생길 확률', 'pct', { max: 100, help: '기본 50%.' }),
+      P('box_max', '포켓몬 박스 크기', 'int', { unit: '마리', min: 30, max: 900, help: '기본 · 최대 900. 꽉 차면 더 못 잡아요.' }),
     ],
   },
 };
@@ -2806,11 +2847,11 @@ for (const g of Object.values(GROUPS)) for (const f of g.fields) if (!SPEC_BY_KE
 // 다른 탭에 전용 칸이 있는 설정 → 그 탭 이름 (고급 설정 표에서 기본으로 숨김)
 const KEY_HOME = {
   festival_open: '축제 운영', self_redeem: '축제 운영', unlock_all: '축제 운영', notice: '축제 운영', prize_note: '축제 운영', festival_close_at: '축제 운영', dup_bonus_every: '축제 운영',
-  raid_slots: '레이드', battle_fields: '성장·보상', minigame_unlock: '미니게임', minigame_off: '미니게임', admin_emails: '운영진', booth_emails: '운영진',
+  raid_slots: '레이드', battle_fields: '성장·보상', minigame_off: '미니게임', qr_open: '축제 운영', qr_open_text: '축제 운영', minigame_enabled: '축제 운영', raid_enabled: '축제 운영', safari_open: '축제 운영', trade_open: '축제 운영', legend_quests: '전설·소포', admin_emails: '운영진', booth_emails: '운영진',
 };
 for (const g of Object.values(GROUPS)) for (const f of g.fields) KEY_HOME[f.key] = KEY_HOME[f.key] || g.tab;
 // 더 이상 서버가 읽지 않는 설정 (지우지 않고 표시만)
-const UNUSED_KEYS = ['battle_stage_mult', 'rotating_accept_minutes'];   // 0031 이 battle_stage_mult 를 지움 (예전 서버에만 남아 있을 수 있음)
+const UNUSED_KEYS = ['battle_stage_mult', 'rotating_accept_minutes', 'evo_lv_cap'];   // evo_lv_cap: 0065 가 넣었지만 어떤 함수도 읽지 않음   // 0031 이 battle_stage_mult 를 지움 (예전 서버에만 남아 있을 수 있음)
 const KEY_TITLE = { unlock_all: '2단계 해금을 모두에게 열기', battle_fields: '배틀 시간표 (날씨 · 필드)', notice: '공지', prize_note: '상품 안내', festival_close_at: '축제 종료 시각', dup_bonus_every: '중복 보너스', raid_slots: '시간대 전설', minigame_unlock: '미니게임이 열리는 포켓몬 수', minigame_off: '꺼 둔 미니게임' };
 const keyTitle = (key) => SPEC_BY_KEY[key]?.label || KEY_TITLE[key] || key;
 
@@ -3008,7 +3049,7 @@ function switchesCard(set) {
     return h(cur ? 'div.switch-row.is-on' : 'div.switch-row.is-off',
       h('div', h('b.sw-title', title), h(cur ? 'div.sw-state.ok-txt' : 'div.sw-state.warn-txt', cur ? '● 켜짐 (ON)' : '■ 꺼짐 (OFF)'),
         h('p.small-txt.muted', cur ? onText : offText),
-        set[key] ? h('p.small-txt.muted', `마지막 변경: ${fmtTime(set[key].updated_at)}`) : h('p.warn-txt', `${key} 설정이 없어요 (마이그레이션 0066 필요).`)),
+        set[key] ? h('p.small-txt.muted', `마지막 변경: ${fmtTime(set[key].updated_at)}`) : h('p.warn-txt', `${key} 설정이 서버에 없어요.`)),
       btn);
   };
   const when = h('input.inp', { value: set.qr_open_text?.value ?? '', maxlength: 30, placeholder: '예: 화요일 아침 8시 30분', 'aria-label': 'QR 여는 때' });
@@ -3023,7 +3064,11 @@ function switchesCard(set) {
     row('minigame_enabled', '미니게임', '홈의 미니게임 단추가 열려요 (포켓몬 수 조건은 미니게임 탭).', '홈의 미니게임 단추가 잠겨 있고 기록도 안 받아요.',
       '끄면 미니게임 단추가 잠기고 기록을 받지 않아요. 지난 기록 · 랭킹은 그대로예요.'),
     row('raid_enabled', '레이드', '하단 바에 레이드 탭 (6칸), TV 시간대 레이드, 운영자 레이드 탭이 켜져요.', '하단 바 5칸, 레이드 탭 · TV 레이드 · 레이드 기능 모두 꺼짐. 레이드 전설은 QR에서 0.5%.',
-      '끄면 진행 중인 레이드도 더 참가 · 공격할 수 없어요.'));
+      '끄면 진행 중인 레이드도 더 참가 · 공격할 수 없어요.'),
+    row('safari_open', '사파리존 (합스 시티 포함)', '지도 탭의 사파리존과 그 아래 합스 시티에 들어갈 수 있어요.', '사파리존이 닫혀 있어요 (학생 앱에 "아직 닫혀 있어요").',
+      '끄면 사파리존과 합스 시티에 들어갈 수 없어요. 잡은 포켓몬 · 배지는 그대로예요.'),
+    row('trade_open', '포켓몬 교환', '학생 둘이 배틀 QR로 만나 포켓몬을 바꿀 수 있어요 (세부 숫자는 성장·보상 탭).', '새 교환방을 열 수 없어요.',
+      '끄면 새 교환방을 열 수 없고, 열려 있던 교환도 바꾸기 직전에 멈춰요.'));
 }
 
 async function tabOps() {
@@ -3082,7 +3127,8 @@ async function tabOps() {
     h('div.cols',
       h('div', textSettingCard(set.notice, 'notice', '공지 (notice)', '모든 폰 상단에 1분 안에 표시돼요. 예: "13:00 본관 앞 전설 출현!" 비우면 공지가 사라져요.', 2),
         textSettingCard(set.prize_note, 'prize_note', '상품 안내 (prize_note)', '축제가 끝난 뒤 학생 폰의 "축제 종료" 화면에 보여요. 예: 상품 받는 곳·시간.', 3)),
-      h('div', closeAtCard(set.festival_close_at), dupBonusCard(set.dup_bonus_every), settingsGroup(GROUPS.opsCatch, set), catchRatesCard(set), settingsGroup(GROUPS.wild, set)))];
+      h('div', closeAtCard(set.festival_close_at), dupBonusCard(set.dup_bonus_every), settingsGroup(GROUPS.opsCatch, set),
+        h('div.box.small-txt.muted', '야생 포켓몬 · 사파리존 숫자와 잡기 확률 표는 [성장·보상] 탭으로, 레이드 보상 방식은 [레이드] 탭으로 옮겼어요. 사파리존 · 교환을 켜고 끄는 것은 위 「기능 스위치」에 있어요.')))];
 }
 
 // 0055 잡기 확률 (원 색깔별) + 미리보기 표 (입력을 바꾸면 바로 다시 셈): 등급 배수 · 최대 · 튕겨냄
@@ -3108,7 +3154,7 @@ function catchRatesCard(set) {
   };
   draw();
   g.addEventListener('input', draw);
-  const table = h('div.table-scroll', h('table.tbl.rate-preview', h('thead', h('tr', h('th', '원'), ...GRADE_COLS.map(([t]) => h('th', t)), h('th', '튕겨냄'), h('th', '전설 배틀 이긴 뒤'))), body));
+  const table = h('div.tbl-wrap', h('table.tbl.rate-preview', h('thead', h('tr', h('th', '원'), ...GRADE_COLS.map(([t]) => h('th', t)), h('th', '튕겨냄'), h('th', '전설 배틀 이긴 뒤'))), body));
   g.insertBefore(h('div.stack', h('b', '미리보기: 한 번 맞혔을 때 잡힐 확률'), table,
     h('p.small-txt.muted', `튕겨냄 = 그냥 맞혔을 때 공에서 튕겨 나올 확률. 전설 배틀을 이기면 빨강 원에 ×${bonus} (전설·소포 탭). 저장 전에도 숫자를 바꾸면 표가 바로 바뀌어요.`)), g.lastChild);
   return g;
@@ -3423,14 +3469,39 @@ function fieldEditor(set) {
   return box;
 }
 
+// 0075 합스 시티 시장: 상인별 물건 값 (합스 코인) 보기 · 바꾸기. 코인 얻는 양은 서버에 고정 (트레이너 40 · 관장 150 · 롤콜 50)
+const SHOP_NPC = { shop1: '약 상인', shop2: '열매 상인', shop3: '도구 상인' };
+function cityShopCard() {
+  const body = h('div', h('p.loading', '불러오는 중…'));
+  const draw = (rows) => body.replaceChildren(rows.length ? h('div.tbl-wrap', h('table.tbl',
+    h('thead', h('tr', h('th', '상인'), h('th', '물건'), h('th.num', '팔린 수'), h('th', '값 (합스 코인)'), h('th', ''))),
+    h('tbody', rows.map((r) => {
+      const inp = h('input.inp', { type: 'number', min: 1, max: 9999, value: r.price, style: { maxWidth: '96px' }, 'aria-label': `${r.name} 값` });
+      const save = h('button.btn.small.go', '저장');
+      save.onclick = () => {
+        const v = Number(inp.value);
+        if (!Number.isInteger(v) || v < 1 || v > 9999) { toast('1~9999 사이 숫자로 넣어 주세요.'); return; }
+        busy(save, async () => { await rpc('admin_set_city_price', { p_npc: r.npc, p_item: r.item, p_price: v }); r.price = v; toast(`${r.name}: ${v}코인으로 바꿨어요.`); });
+      };
+      return h('tr', h('td', { style: { whiteSpace: 'nowrap' } }, SHOP_NPC[r.npc] || r.npc), h('td', r.name), h('td.num', r.sold), h('td', inp), h('td', save));
+    })))) : h('p.muted', '시장에 물건이 없어요.'));
+  rpc('admin_city_shop').then(draw, (e) => body.replaceChildren(h('p.warn-txt', e.ready ? e.message : `시장 목록을 불러오지 못했어요: ${e.message}`)));
+  return h('div.box.stack',
+    h('h2', '합스 시티 시장 (합스 코인)'),
+    h('p.small-txt.muted', '항구 시장의 상인 3명이 파는 물건 값이에요. 합스 코인은 도시에서만 쓰는 돈이고, 얻는 양은 고정이에요: 트레이너를 처음 이기면 40 · 체육관 관장 150 · 롤콜 출석 50.'),
+    body);
+}
+
 async function tabGrow() {
   const set = await loadSettings();
   return [
     h('div.cols.wide-left', fieldEditor(set), settingsGroup(GROUPS.battleEnv, set)),
     h('div.cols', h('div', settingsGroup(GROUPS.eggs, set), settingsGroup(GROUPS.shiny, set)), h('div', settingsGroup(GROUPS.catchExp, set), settingsGroup(GROUPS.tickets, set))),
     h('div.cols', h('div', settingsGroup(GROUPS.level, set)), h('div', settingsGroup(GROUPS.drops, set),
-      h('div.box.small-txt.muted', '진화 확률·점수·룰렛 칸 확률 같은 나머지 숫자는 [고급 설정] 탭에 있어요.'))),
+      h('div.box.small-txt.muted', '진화 확률 · 단계 점수처럼 목록으로 된 값은 [고급 설정] 탭에 있어요. QR · 티켓 규칙은 [장소·QR] 탭에 있어요.'))),
+    h('div.cols', h('div', settingsGroup(GROUPS.wild, set)), h('div', catchRatesCard(set), settingsGroup(GROUPS.battleRules, set))),   // 0074: 축제 운영 탭에서 옮김 + 배틀 규칙
     h('div.cols', h('div', settingsGroup(GROUPS.trade, set)), h('div', tradeCard())),   // 0056
+    cityShopCard(),   // 0075
     branchCard(),   // 0058
   ];
 }

@@ -33,7 +33,7 @@ import { monCell, spriteCanvas } from './sprites.js';
 import TI from '../img/safari-tiles.js';
 import { MAPS, SOLID, ENC, LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS, DRAGON_ISLE, puzzleOf, sinkPhase } from './safari-maps.js';
 import { flushResult, queuedResult, savePos, loadPos } from './safari-sync.js';
-import { cityArt, npcSheet, cityTalk, cityDoor, citySign, drawCityLight, refreshCity, cityBadges, BADGE_NAMES, CITY_HINT, GYM_HINT } from './city.js';   // 0068 합스 시티
+import { cityArt, npcSheet, cityTalk, cityDoor, citySign, cityPoke, cityStep, cityFind, drawSparkles, drawCityLight, refreshCity, cityBadges, BADGE_NAMES, CITY_HINT, GYM_HINT } from './city.js';   // 0068 합스 시티
 
 export { LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS };
 
@@ -945,7 +945,7 @@ function build() {
     savePos({ map: id, x, y, dir });
     if (banner) { showPlace(M.name); setTimeout(AREA_MSG[M.kind] && wasKind !== M.kind ? sandMsg : sayHint, 700); }   // 바깥 → 동굴 → 울트라 스페이스처럼 땅이 바뀌면 그 땅의 안내
     noteVisit(id);                                                                    // 0048: 바다 · 사막 · 설원 · 용암 · 발전소 · 용의 굴 방문 기록
-    paintBadges(); if (M.art) { refreshCity().then(paintBadges); paintInfo(); }                                         // 0068: 도시 = 이긴 사람 · 모스 부호 받기 · 볼 덮개 없음
+    paintBadges(); if (M.art) { refreshCity().then(paintBadges); paintInfo(); } else refreshCity();   // 0076: 사파리존 숨은 물건 = 주운 기록이 필요 (1분에 한 번만 물어봄)                                         // 0068: 도시 = 이긴 사람 · 모스 부호 받기 · 볼 덮개 없음
   }
   async function go([id, x, y, dir, fx]) {
     busy = true; clearPad();
@@ -1047,7 +1047,7 @@ function build() {
   }
   // ── 고르기 메뉴 (3세대 오른쪽 위 상자 · ▶ 커서 · 위아래 + A, 눌러서 고르기, B = 그만두기) ──
   let menuQ = null;           // { items, i, res, rows }
-  function choose(prompt, items) {
+  function choose(prompt, items, head) {                      // head = 목록 위에 늘 보이는 한 줄 (시장: 가진 코인)
     return new Promise((res) => {
       clearPad(); say('');
       talkEl.hidden = false; talkTx.textContent = prompt; talkMore.style.visibility = 'hidden';
@@ -1057,7 +1057,7 @@ function build() {
           h('span.sf-mt', h('b', it.name), it.sub ? h('small', it.sub) : null), it.mark ? h('span.sf-mk', it.mark) : null);
         return r;
       });
-      menuEl.replaceChildren(h('ul', { role: 'listbox', 'aria-label': prompt }, rows));
+      menuEl.replaceChildren(...(head ? [h('div.sf-mhead', head)] : []), h('ul', { role: 'listbox', 'aria-label': prompt }, rows));
       menuEl.hidden = false;
       menuQ = { items, i: 0, res, rows };
       paintMenu();
@@ -1131,10 +1131,13 @@ function build() {
       const k = `${x},${y}`;
       if (M.doors?.[k]) return cityDo(() => cityDoor(mapId, k, cityApi));
       if (M.citySigns?.[k]) return cityDo(() => citySign(mapId, k, cityApi));
-      return false;
+      const pk = cityPoke(mapId, x, y, tileAt(x, y));                                         // 0074 숨은 곳 (물건 · 분수 · 낙서)
+      return pk ? cityDo(() => pk(cityApi)) : false;
     }
     if (o?.type === 'npc') { talkKeeper(o.o); return true; }
     if (o?.type === 'legend') { meetLegend(o.o); return true; }
+    const pk = cityPoke(mapId, x, y, tileAt(x, y));                                           // 0074 야돈 연못
+    if (pk) return cityDo(() => pk(cityApi));
     const sg = M.signs?.[`${x},${y}`];
     if (!sg) return false;
     if (tileAt(x, y) === 'B') { busy = true; talk([sg]).then(() => { busy = false; }); return true; }
@@ -1203,8 +1206,10 @@ function build() {
   function arrive() {
     P.moving = false; P.fx = P.x; P.fy = P.y;
     savePos({ map: mapId, x: P.x, y: P.y, dir: P.dir });
+    if (M.art) cityStep(mapId, P.x, P.y);                                                     // 0074 밤의 배 그림자
     const w = M.warps[`${P.x},${P.y}`];
     if (w) { P.slide = false; go(w); return; }
+    if (!M.art) { const f = cityFind(mapId, P.x, P.y); if (f) { P.slide = false; cityDo(() => f(cityApi)); } }   // 0076 숨은 물건 (반짝이는 칸) 을 밟음
     stepPuzzle(false);
     if (M.kind === 'lava') { if (!sinkC(tileAt(P.x, P.y))) lastSafe = { x: P.x, y: P.y }; else if (dynSolid(P.x, P.y, tileAt(P.x, P.y))) { sinkFall(); return; } }
     if (M.kind === 'snow' && tileAt(P.x, P.y) === 'I') {    // 0048: 얼어붙은 연못 — 막힐 때까지 같은 쪽으로 미끄러짐 (서 있는 모습, 만남 칸 아님)
@@ -1343,7 +1348,7 @@ function build() {
     }
     list.sort((a, b) => a[0] - b[0]).forEach((e) => e[1]());
     if (maps[2]) g.drawImage(maps[2], sx, sy, cw, ch, sx - camX, sy - camY, cw, ch);     // 0048: 나무 · 건물의 솟은 윗부분이 사람 위로 (나무 뒤로 걸어가 보임)
-    if (M.art) drawCityLight(g, M, camX, camY, VW, VH, now);                               // 0068: 실제 시각의 하늘빛 · 가로등 · 깜빡이는 창문
+    if (M.art) drawCityLight(g, M, camX, camY, VW, VH, now); else drawSparkles(g, M, camX, camY, now);                               // 0068: 실제 시각의 하늘빛 · 가로등 · 깜빡이는 창문
     if (sparkT > 0) isleSparkle(now);
     if (M.kind === 'desert') sandstorm(now);
     else if (M.kind === 'snow') snowfall(now);
