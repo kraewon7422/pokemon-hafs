@@ -943,7 +943,7 @@ export function openBattle(b0, opts = {}) {
     el.timer.classList.toggle('hot', s <= 10);
   };
 
-  const modeLabel = lg ? `${lg.roam ? '방랑 전설' : '전설'} 배틀 · 이기면 잡기` : opts.foeName ? `${opts.foeName} · Lv.50 승부`
+  const modeLabel = lg ? `${lg.roam ? '방랑 전설' : '전설'} 배틀 · 이기면 잡기` : opts.foeName ? `${opts.foeName} · 내 포켓몬 Lv.50`
     : `${{ cpu: '연습 배틀', team: '친구 팀 (AI)', pvp: '실시간 배틀' }[b.mode]} · ${FMT[b.format]?.label || '1 대 1'}`;
   const pads = h('div.bt-layer');
   el.field = h(`div.bt-field.bg-${BT_ENV_BG[b.field?.env] || BT_BG[b.id % BT_BG.length]}${dbl ? '.dbl' : ''}`,
@@ -994,7 +994,7 @@ export function openBattle(b0, opts = {}) {
     if (intro.length) { env.wx = fenv && ENV[fenv].kind === 'wx' ? fenv : null; env.ter = fenv && ENV[fenv].kind === 'ter' ? fenv : null; drawEnv(); }
     if (fenv) { envStart(fenv); await say2(`지금은 ${b.field.name}! ${ENV[fenv].start}`, 450); }
     else if (b.field?.types?.length) await say2(`지금은 ${b.field.name}! ${b.field.types.join('·')} 기술의 위력이 올라간다!`, 450);
-    if (b.fair) await say2('공정 모드! 모두 Lv.50으로 싸운다. (회복약 없음)', 450);
+    if (b.fair) await say2(opts.foeName ? '내 포켓몬은 모두 Lv.50으로 싸운다. (회복약 없음)' : '공정 모드! 모두 Lv.50으로 싸운다. (회복약 없음)', 450);
     if (!lg) {
       await say2(`${josa(foeName(), '은', '는')} ${josa(join(names(foeSlots)), '을', '를')} 내보냈다!`, 100);
       for (const x of foeSlots) await throwBall(x.u);

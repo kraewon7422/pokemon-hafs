@@ -6,66 +6,66 @@ export const CITY = {
   "zone": null,
   "art": "cityHarbor",
   "rows": [
-   "TTTTTTTTTTTTTTTT.ppp.TTTTTTTTTTTTTT~~~~~",
-   "TTTTTTTTTTTTTTTT.ppp.TTTTTTTTTTTTTT~~rr~",
-   "TTTTTTTTTTTTTTTT.ppp.TTTTTTTTTTTTTT~~rr~",
-   "TTTTTTTTTTTTTTTT.ppp......TTTTTTTTT~~~~~",
-   "TTTTTTTTTTTTTTT..ppp......TTTTTTTTT~~~~~",
-   "~TTTTTTTTTTTT....pppXXXXX.TTTTTTTTT~rr~~",
-   "~TTT.............pppXXXXX........TT~rr~~",
-   "~TTTFFF.......FFFppp....XXXXXXXX.TT~~~~~",
-   "~TTTF...XXXXX....ppp....XXXXXXXX.TT~~~~~",
-   "~~..F..bXXXXXb...ppp....XXXXXXXX~~~~~~~~",
-   "~~..F..bXXXXXb...ppp....XXXXXXXX~rr~~~~~",
-   "~~..F..bXXDXXb...ppp...SXXXDXXXX~~~~~~~~",
-   "rr..F..Sppppppppppppppppppppppp....~~~~~",
-   "~~..F...ppppppppppppppppppppppp....~~~~~",
-   "~~......ppppppppppppppppppppppp.........",
-   "~~.XXXXX.ppp.....ppp...~~~~~~~~~~~~~~~~~",
-   "~~.XXXXX.ppp.....pppXXXXX~~~~~~~~~~rr~~~",
-   "rr.XXDXXSppp.....pppXXXXX~~~~~~~~~~rr~~~",
-   "~~.......ppp.....pppXXDXX~~~~~~~~rr~~~~~",
-   "~~F.pppppppppppppppp...~~~~~~~~~~~~~~~~~",
-   "~FF.pppppppppppppppp...~~ppppppppppppp~~",
-   "~........ppp...S.ppp...~~ppppppppppppp~~",
-   "~.XXXXXX.ppp.....ppp...~~pp.........pprr",
-   "~.XXXXXX.pppXXXXXppp...~~pp.XXXXXXX.pp~~",
-   "~.XXXXXX.pppXXXXXppp...~~ppbXXXXXXXbpp~~",
-   "~.XXDXXXSpppXDXXXppp...~~ppbXXXXXXXbpp~~",
-   "~..pppppppppppppppppppppppS.XXXDXXX.pp~~",
-   "~..pppppppppppppppppppppppp...ppp...pp~~",
-   "~......ppppp.....ppp.....ppppppppppppprr",
-   "~......ppppp...f.ppp.....ppppppppppppp~~",
-   "~......opppo....fppp..Fpppppppppp~~~~~~~",
-   "~.FFFFFpppppFFFf.ppp..Fpppppppppp~~~~~~~",
-   "~.FpppppppppppF.fppp..Fpppppppppppppppp~",
-   "~.FpppppppppppFf.ppp..FpXXXXXXXXXpppppp~",
-   "~.FpooppppopppF.fpppXXXpXXXXXXXXXpp~~~~~",
-   "~.FpppoppppoppFf.pppXXXpXXXXXXXXXpp~~~~~",
-   "~.FppoppppopopF.fppp...pXXXXXXXXXpp~~~~~",
-   "~.FpppppppppppFf.ppp...pXXXXXXXXXpp~~~~~",
-   "~.FpppppppppppF.fppp...SXXXDXXXXXpp~~~~~",
-   "~.FpppppppppppFf.pppppppppppppppppppp~~~",
-   "~.FXXXXXpXXXXXF.fpppppppppppppppppppp~~~",
-   "~.FXXXXXpXXXXXFf.pppXXXXXXXXXXppppppp~rr",
-   "~.FpppppppppppF.fpppXXXXXXXXXXppppppp~~~",
-   "~.FpppppppppppFf.pppXDXXXXXXXXppppppp~~~",
-   "~.FXXXXXpXXXXXF.fpppppppppppppppppppp~~~",
-   "~.FXXXXXpXXXXXFf.pppppppppppppppppppp~~~",
-   "~.FpppppppppppF.fpppppppppppppppppppp~~~",
-   "~.FpppppppppppFf.pppppp~~~~~~~~~~~~~~~~~",
-   "~.FXXXXXpXXXXXF.fpppppp~~~~pppppppppp~~~",
-   "~.FXXXXXpXXXXXFffpppppp~~~~pppppppppp~~~",
-   "~.Fpppppppppppppppppppppppppppppppppp~~~",
-   "~.FppppppppppSpffppppppppppppp....ppp~~~",
-   "~.Fppoooppooppp..ppppppppppppS.XX.ppp~rr",
-   "~.Fpppppppppppp..ppppppppppppp.XX.ppp~~~",
-   "~.Fpppppppppppp..pppppppppppppppppppp~~~",
-   "~aaaaaaaaaaaaaaaapppaaaaaaaaaaapppp~~~~~",
-   "~~~aaaaaaaaaaaaaapppaaaaaaaaaaapppp~~rr~",
-   "~~~aaaaaaaaaaaaaapppaaaaaaaaaaaaaaa~~rr~",
-   "~~~aaaaaaaaaaaaaapppaaaaaaaaaaaaaaa~~~~~",
-   "~~~aaaaaaaaaaaaaapppaaaaaaaaaaaaaaa~~~~~"
+   "TTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTT~~~~~",
+   "TTTTTTTTTTTTTTTT....TTTTTTTTTTTTTTT~~~~~",
+   "TTTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~~~~",
+   "TTTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~~~~",
+   "~TTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~~r~",
+   "~TTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~~~~",
+   "~TTTTTTTTTTTTTTF.....FTTTTTTTTTTTTT~~r~~",
+   "~TTFFFFFXXXXXFFF.....FFFFXXXXXXXTTT~~~~~",
+   "~TTF....XXXXX...o...o....XXXXXXXTTT~~~~~",
+   "~TTF...bXXXXXb...ppp.....XXXXXXX~~~~~~~~",
+   "~~TF...bXXXXXb...ppp.....XXXXXXX~~~~~~~~",
+   "~~TF...bXXDXXb...ppp....SXXXDXXX~~~~~~~~",
+   "~~~F...Spppppppppppppppppppppp........~~",
+   "~~~F....pppppppppppppppppppppp........~~",
+   "~~~F....pppppppppppppppppppppp........~r",
+   "~~~F.....ppp....................jjjjj.~~",
+   "~~~FXXXX.pppXXXXX...............~~~~~~~~",
+   "~~XFXXXX.pppXXXXX.....F.~~~~~~~~~~~r~~~~",
+   "~~XFXDXXSpppXXDXX.....F~~~~~~~~~~r~~~~~~",
+   "~~XF.ppppppppppppppp..F~~~~~~~~~~~~r~~~~",
+   "~FFF.ppppppppppppppp..F~~~~~~~~~~~~~~~~~",
+   "~F.......ppp....Sppp..F~~~~~~~~~~~~~~~~~",
+   "~FXXXXX..ppp.....ppp..F~~pppppppppppp~~~",
+   "~FXXXXX..pppXXXX.ppp..F~~p..XXXXXX..p~~~",
+   "~FXXXXX..pppXXXX.ppp..F~~p.bXXXXXXb.p~~~",
+   "~FXXDXX.SpppXDXX.pppppppppSbXXXXXXb.p~~~",
+   "~F.ppppppppppppppppppppppp..XXDDXX..p~~~",
+   "~F.ppppppppppppppppppppppp..........p~~~",
+   "~F.......ppp.....pppppppppp........pp~~~",
+   "~F.......ppp.....ppp..F~~pppppppppppp~~~",
+   "~F.......ppp.....ppp..F~~~~~~~~~~~~~~~~~",
+   "~FFFFFFFopppoFF..ppp..F~XXXXXXXX~~~~~~~~",
+   "~FppoppppppppoF..ppp..FXXXXXXXXXXXXXXXX~",
+   "~FppooopppppopF..ppp..FFXXXXXXXXXXXXXXX~",
+   "~FpooooppppoopF..ppp.XXXXXXXXXXX~~~~~~~~",
+   "~FpoooooppooopF..ppp.XXXXXXXXXXX~~~~~~~~",
+   "~FpoooopppppopF..ppp....XXXXXXXX~~~~~~~~",
+   "~FppooppppooopF..ppp....XXXXXXXX~~~~~~~~",
+   "~FppoopppoopopF..ppp...SXXDXXXXXp~~~~~~~",
+   "~FppppppppppppF..pppppppppppppppppppopp~",
+   "~FXXXXpoopXXXpF..pppppppppppppppppppppo~",
+   "~FXXXXpoppXXXpF..pppXXXXXXXXXXppppppppp~",
+   "~FXooppopppoopF..pppXXXXXXXXXXppp~~~~~~~",
+   "~FXoppppppppooF..pppXDXXXXXXXXppp~~~~~~~",
+   "~FXXXXpoppXXXpF..pppppppppppppppp~~~~~~~",
+   "~FXXXXpoopXXXpF..pppppppppppppppp~~~~~~~",
+   "~FXopppoopppppF..ppppppppppppppop~~~~~~~",
+   "~FoppppppppppoF..pppj~~~~~~~~~~~~~~~~~~~",
+   "~FXXXXppppXXXpF..pppj~~~~~~~~~~~~~~~~~~~",
+   "~FXXXXppopXXXpF..pppj~~~~~~~pppppppppp~~",
+   "~FpoopppppppopS..ppppppppppppppppppppp~~",
+   "~Fpoppppopppppppppppppppppppppp....ppp~~",
+   "~Fpoopppppppppppppppppppppppppp.XX.ppp~~",
+   "~Fppppooooooop...pppppppppppppS.DD.ppp~~",
+   "~.ppppoooopppp...pppjaaaaaaappppppppppa~",
+   "~~aaaaaaoojjjjjjjpppjaaaaaaappppppppppa~",
+   "~~~aaaaaaaaaaaajjpppjaaaaaaaaaaappaaaaa~",
+   "~~~~~~aaaaaaaaaajhhhjaaaaaaaaaaahhaaa~r~",
+   "~~r~r~~~aaaaaaaaaaaaaaaaaaaaaaaaaaaaa~~~",
+   "r~~~~~~~aaaaaaaaaaaaaaaaaaaaaaaaaaaaa~~r"
   ],
   "warps": {
    "17,0": "north",
@@ -77,25 +77,28 @@ export const CITY = {
   },
   "doors": {
    "10,11": "gym1",
-   "27,11": "gym2",
-   "22,18": "center1",
-   "5,17": "house1",
+   "28,11": "hall1",
+   "14,18": "center1",
+   "5,18": "house1",
    "4,25": "house2",
    "13,25": "mart1",
+   "30,26": "cafeteria",
    "31,26": "cafeteria",
-   "27,38": "warehouse",
-   "21,43": "house3"
+   "26,38": "warehouse",
+   "21,43": "house3",
+   "32,53": "lighthouse",
+   "33,53": "lighthouse"
   },
   "signs": {
    "7,12": "gym1",
-   "23,11": "gym2",
-   "8,17": "ja",
+   "24,11": "hall",
+   "8,18": "ja",
    "8,25": "zh",
-   "15,21": "town",
-   "26,26": "cafeteria",
+   "16,21": "town",
+   "26,25": "cafeteria",
    "23,38": "de",
-   "29,52": "es",
-   "13,51": "market"
+   "30,53": "es",
+   "14,50": "market"
   },
   "pts": {
    "gym1": [
@@ -103,20 +106,20 @@ export const CITY = {
     11
    ],
    "tent": [
-    20,
-    6
+    18,
+    8
    ],
-   "gym2": [
-    27,
+   "hall1": [
+    28,
     11
    ],
    "center1": [
-    22,
+    14,
     18
    ],
    "house1": [
     5,
-    17
+    18
    ],
    "house2": [
     4,
@@ -127,11 +130,11 @@ export const CITY = {
     25
    ],
    "cafeteria": [
-    31,
+    30,
     26
    ],
    "warehouse": [
-    27,
+    26,
     38
    ],
    "house3": [
@@ -139,12 +142,12 @@ export const CITY = {
     43
    ],
    "statue": [
-    31,
+    32,
     53
    ],
    "rollcall": [
-    21,
-    7
+    20,
+    9
    ],
    "lunch0": [
     32,
@@ -166,40 +169,48 @@ export const CITY = {
     36,
     28
    ],
+   "shop1": [
+    5,
+    42
+   ],
+   "shop2": [
+    11,
+    46
+   ],
+   "shop3": [
+    5,
+    50
+   ],
    "booth": [
     5,
     46
    ],
-   "seller": [
-    11,
-    42
-   ],
    "granny": [
-    8,
-    37
+    9,
+    36
    ],
    "fisher": [
-    30,
+    25,
     46
    ],
    "sailor": [
-    35,
+    36,
     40
    ],
    "kid": [
-    13,
-    16
+    19,
+    17
    ],
    "trainer1": [
-    10,
+    8,
     23
    ],
    "trainer2": [
-    24,
-    52
+    29,
+    51
    ],
    "giver1": [
-    12,
+    13,
     21
    ]
   },
@@ -211,37 +222,39 @@ export const CITY = {
   "zone": null,
   "art": "cityDown",
   "rows": [
-   "TTTTTTTTTTTTTTTTTpppTTTTTTTTTTTTTTTTTTTT",
-   "TTTTTTTTTTTTTTTTTpppTTTTTTTTTTTTTTTTTTTT",
-   "TT...............ppp..................TT",
-   "TT...............ppp..................TT",
+   "~~~~~~~~aaaaaaaaaaaaaaaaaaaaaaaaaaaaa~~~",
+   "~~~~~~~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa~~~",
+   "~~~~~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa~~",
+   "~~~aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa~",
+   "TTTTTTTTTTTTTTTT.hhh.TTTTTTTTTTTTTTTTTTT",
+   "TTTTTTTTTTTTTTTT.ppp.TTTTTTTTTTTTTTTTTTT",
    "TT.............L.ppp.L................TT",
    "TT...............ppp............fffff.TT",
    "TT.XXXXXXXXXXX...ppp............fffff.TT",
    "TT.XXXXXXXXXXX...ppp..................TT",
    "TT.XXXXXXXXXXX.L.ppp.L................TT",
    "TT.XXXXXXXXXXX...ppp............fffff.TT",
-   "TT.XXXXXXXXXXX...ppp....XXXXXX..fffff.TT",
-   "TT.XXXXXXXXXXX...ppp....XXXXXX........TT",
-   "TT.XXXXXXXXXXX.L.ppp.L..XXXXXX........TT",
-   "TT.XXXXXDDXXXXS..ppp...SXXXDXX........TT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TT........ppppppppppppppppp...........TT",
-   "TT........pLpppppppppppppLp...........TT",
-   "TT........ppppppppppppppppp...........TT",
-   "TT........pppbpppppppppbppp...........TT",
-   "TT........pppppppXXXppppppp...XXXXX...TT",
-   "TT.XXXXXXXXXpppppXXXppppppp...XXXXX...TT",
-   "TT.XXXXXXXXXpppppXXXppppppp...XXXXX...TT",
-   "TT.XXXXXXXXXpbpppppppppbppp...XXXXX...TT",
-   "TT.XXXXXXXXXppppppppppppppp...XXXXX...TT",
-   "TT.XXXXDXXXXpppppppppppppLp..SXXDXX...TT",
-   "TT....ppp.ppppppppppppppppp....ppp....TT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
+   "TT.XXXXXXXXXXX...ppp.....XXXXX..fffff.TT",
+   "TT.XXXXXXXXXXX...ppp....bXXXXXb.......TT",
+   "TT.XXXXXXXXXXX.L.ppp.L..bXXXXXb.......TT",
+   "TT.XXXXXDDXXXXS..ppp...SbXXDXXb.......TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT...........ppppppppppp..............TT",
+   "TT...........LpppppppppL..............TT",
+   "TT...........ppppppppppp..............TT",
+   "TT...........ppbpppppbpp..............TT",
+   "TT...........ppppXXXpppp......XXXXX...TT",
+   "TT.XXXXXXXXX.ppppXXXpppp......XXXXX...TT",
+   "TT.XXXXXXXXX.ppppXXXpppp......XXXXX...TT",
+   "TT.XXXXXXXXX.ppbpppppbpp......XXXXX...TT",
+   "TT.XXXXXXXXX.ppppppppppp......XXXXX...TT",
+   "TT.XXXXDXXXX.LpppppppppL.....SXXDXX...TT",
+   "TT....ppp....ppppppppppp.......ppp....TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
    "TT...............ppp..................TT",
    "TT...............ppp..................TT",
    "TT...............ppp..................TT",
@@ -250,15 +263,15 @@ export const CITY = {
    "TT.XXXXX.XXXXXX..ppp..XXXXX.XXXXXXXXX.TT",
    "TT.XXXXX.XXXXXX..ppp..XXXXX.XXXXXXXXX.TT",
    "TT.XXDXX.XXDXXX..ppp..XXDXX.XXDXXXDXX.TT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TTppppppppppppppppppppppppppppppppppppTT",
-   "TT...............pppS.................TT",
-   "TT.T...........T.ppp.XXXXXXXXXXXXXX...TT",
-   "TT..ffff........LpppL.................TT",
-   "TT..ffff.........ppp...ffff...........TT",
-   "TT.........ffff..ppp...ffff...ffff....TT",
-   "TT.........ffff..ppp..........ffff....TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT.pppppppppppppppppppppppppppppppppp.TT",
+   "TT...............ppp.S................TT",
+   "TT...............ppp..................TT",
+   "TT..ffff........LpppL........ffff.....TT",
+   "TT..ffff.........ppp.........ffff.....TT",
+   "TT.........ffff..ppp..ffff............TT",
+   "TT.........ffff..ppp..ffff............TT",
    "TT...............ppp..................TT",
    "TT...............ppp..................TT",
    "TTTTTTTTTTTTTTTTTpppTTTTTTTTTTTTTTTTTTTT",
@@ -268,105 +281,105 @@ export const CITY = {
    "17,0": "north",
    "18,0": "north",
    "19,0": "north",
-   "17,51": "south",
-   "18,51": "south",
-   "19,51": "south"
+   "17,53": "south",
+   "18,53": "south",
+   "19,53": "south"
   },
   "doors": {
-   "8,13": "cityhall",
-   "9,13": "cityhall",
-   "27,13": "gym3",
-   "7,26": "apart1",
-   "32,26": "morse",
-   "5,38": "house4",
-   "11,38": "house5",
-   "24,38": "center2",
-   "30,38": "house6",
-   "34,38": "house7"
+   "8,15": "cityhall",
+   "9,15": "cityhall",
+   "27,15": "gym2",
+   "7,28": "apart1",
+   "32,28": "morse",
+   "5,40": "house4",
+   "11,40": "house5",
+   "24,40": "center2",
+   "30,40": "house6",
+   "34,40": "house7"
   },
   "signs": {
-   "23,13": "gym3",
-   "14,13": "fr",
-   "29,26": "morse",
-   "20,42": "park"
+   "23,15": "gym2",
+   "14,15": "fr",
+   "29,28": "morse",
+   "21,44": "park"
   },
   "pts": {
    "cityhall": [
     8,
-    13
+    15
    ],
-   "gym3": [
+   "gym2": [
     27,
-    13
+    15
    ],
    "fountain": [
     17,
-    23
+    25
    ],
    "apart1": [
     7,
-    26
+    28
    ],
    "morse": [
     32,
-    26
+    28
    ],
    "house4": [
     5,
-    38
+    40
    ],
    "house5": [
     11,
-    38
+    40
    ],
    "center2": [
     24,
-    38
+    40
    ],
    "house6": [
     30,
-    38
+    40
    ],
    "house7": [
     34,
-    38
+    40
    ],
    "lore": [
     15,
-    25
+    27
    ],
    "oldman": [
-    21,
-    19
+    22,
+    21
    ],
    "girl": [
     12,
-    22
+    24
    ],
    "trainer3": [
     22,
-    29
+    31
    ],
    "trainer4": [
     8,
-    40
+    42
    ],
    "giver2": [
     27,
-    45
+    47
    ],
    "clerk": [
     10,
-    15
+    17
    ],
    "walker": [
     30,
-    16
+    18
    ]
   },
   "morse": {
    "x": 486,
-   "y": 305,
+   "y": 337,
    "wins": [
     [
      16,
@@ -431,10 +444,10 @@ export const CITY = {
    "TT...............ppp.ffffffffffffffff.TT",
    "TT...............ppp..................TT",
    "TT..............LpppL.................TT",
-   "TT....XXXXX......ppp..................TT",
-   "TT...bXXXXXb.....ppp..XXXX..XXXXX.....TT",
-   "TT...bXXXXXb.....ppp..XXXX..XXXXX.....TT",
-   "TT..SbXXDXXb.....ppp..XDXX..XXDXX.....TT",
+   "TT....XXXXX......ppp........XXXXX.....TT",
+   "TT...bXXXXXbXXXXXppp..XXXX.bXXXXXb....TT",
+   "TT...bXXXXXbXXXXXppp..XXXX.bXXXXXb....TT",
+   "TT..SbXXDXXbXXDXXppp..XDXX.bXXDXXbS...TT",
    "TT.pppppppppppppppppppppppppppppppppp.TT",
    "TT.pppppppppppppppppppppppppppppppppp.TT",
    "TT.pppppppppppppppppppppppppppppppppp.TT",
@@ -466,49 +479,51 @@ export const CITY = {
    "19,0": "north"
   },
   "doors": {
-   "8,9": "gym4",
-   "30,9": "gym5",
-   "8,21": "gym6",
-   "30,21": "gym7",
-   "8,33": "gym8",
-   "30,33": "center3",
+   "8,9": "gym3",
+   "30,9": "gym4",
+   "8,21": "gym5",
+   "30,21": "gym6",
+   "8,33": "gym7",
+   "30,33": "gym8",
    "14,9": "house8",
    "23,9": "house9",
    "13,21": "house10",
    "23,33": "house11",
+   "14,33": "house12",
    "19,45": "school"
   },
   "signs": {
-   "4,9": "gym4",
-   "34,9": "gym5",
-   "4,21": "gym6",
-   "34,21": "gym7",
-   "4,33": "gym8",
+   "4,9": "gym3",
+   "34,9": "gym4",
+   "4,21": "gym5",
+   "34,21": "gym6",
+   "4,33": "gym7",
+   "34,33": "gym8",
    "22,52": "school",
    "16,52": "letter"
   },
   "pts": {
-   "gym4": [
+   "gym3": [
     8,
+    9
+   ],
+   "gym4": [
+    30,
     9
    ],
    "gym5": [
-    30,
-    9
+    8,
+    21
    ],
    "gym6": [
-    8,
+    30,
     21
    ],
    "gym7": [
-    30,
-    21
-   ],
-   "gym8": [
     8,
     33
    ],
-   "center3": [
+   "gym8": [
     30,
     33
    ],
@@ -526,6 +541,10 @@ export const CITY = {
    ],
    "house11": [
     23,
+    33
+   ],
+   "house12": [
+    14,
     33
    ],
    "school": [

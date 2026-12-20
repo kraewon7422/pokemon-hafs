@@ -1134,11 +1134,13 @@ canvas.sprite.shiny { filter: drop-shadow(0 0 4px rgba(255, 240, 140, .9)); }
 .sf-cur { flex: none; width: 1em; color: #e04838; visibility: hidden; }
 .sf-mi.on .sf-cur { visibility: visible; }
 .sf-ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; }
+.sf-ic:empty { display: none; }
 .sf-ic canvas { width: 32px; height: 32px; image-rendering: pixelated; }
-.sf-mt { flex: 1; min-width: 0; display: grid; line-height: 1.25; word-break: keep-all; overflow-wrap: break-word; }
+.sf-mt { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); line-height: 1.25; word-break: keep-all; overflow-wrap: break-word; }
 .sf-mt b { font-size: var(--fs-m); }
+.sf-mi:has(.sf-mk) .sf-mt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf-mt small { font-size: var(--fs-s); color: #586078; }
-.sf-mk { flex: none; font-weight: bold; color: #2c8c4c; }
+.sf-mk { flex: none; font-weight: bold; color: #2c8c4c; white-space: nowrap; }
 .sf-info { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 10px; background: #fffbe8; border: 3px solid var(--ink); border-radius: 8px; }
 .sf-balls { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sf-bl { display: grid; line-height: 1.25; white-space: nowrap; }

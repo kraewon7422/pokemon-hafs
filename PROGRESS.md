@@ -3,7 +3,7 @@
 > 팀원(과 각자의 Claude)이 이어서 작업하기 위한 문서. **작업을 끝내면 이 파일의 해당 칸을 같이 고쳐서 PR에 포함한다.**
 > 규칙은 [CLAUDE.md](CLAUDE.md), 설계는 [docs/DESIGN.md](docs/DESIGN.md), 실행·테스트·배포는 [RUN.md](RUN.md).
 
-마지막 갱신: 2026-12-20 (0068: 합스 시티 — 도시 3장 · 체육관 8곳 · NPC 배틀 · 롤콜 · 괴담 · 밤낮 · 운영자 괴담 목록 / 0067: QR 인쇄 코드 없이 · 기능 스위치 카드 강조 · 사파리볼 둥근 도트 · 배경 v4 (용 석상 · 화산 다시 · 테슬라 코일 · 눈 산; 밤은 원래대로) · 동굴 덧그림. 0066: 기능 스위치 QR · 미니게임 · 레이드, 튜토리얼이 스위치를 따름, 소포에 선생님 버전. 0065: 진화의 돌 · 룰렛 · 레이드 끔, 레벨 진화, 선생님 포켓몬 진화형은 QR 로. 자세히는 [RUN.md](RUN.md) 맨 아래)
+마지막 갱신: 2026-12-20 (0070: 항구 마을 다시 짓기 · 시장 · 관장 레벨 / 0068: 합스 시티 — 도시 3장 · 체육관 8곳 · NPC 배틀 · 롤콜 · 괴담 · 밤낮 · 운영자 괴담 목록 / 0067: QR 인쇄 코드 없이 · 기능 스위치 카드 강조 · 사파리볼 둥근 도트 · 배경 v4 (용 석상 · 화산 다시 · 테슬라 코일 · 눈 산; 밤은 원래대로) · 동굴 덧그림. 0066: 기능 스위치 QR · 미니게임 · 레이드, 튜토리얼이 스위치를 따름, 소포에 선생님 버전. 0065: 진화의 돌 · 룰렛 · 레이드 끔, 레벨 진화, 선생님 포켓몬 진화형은 QR 로. 자세히는 [RUN.md](RUN.md) 맨 아래)
 
 ---
 
@@ -83,6 +83,7 @@
 | 0011 | **고유번호 계정**: 고유번호 하나 = 게임 계정 하나 (`<번호>@code.local`). 구글 계정 여러 개가 같은 번호에 연결(`link_number`, 비밀번호 필요), 학생이 비밀번호를 직접 정함(`create_number_account`), 학교 구글 계정은 자기 번호 비밀번호를 바로 재설정(`p_reset`), 비밀번호 초기화 요청(`request_password_reset`) → 운영자 **요청** 탭에서 허용/거절, 학생 문의함(`send_inquiry`). 이스터에그: 룰렛 777 칭호(`profiles.titles`, 설정 `roulette_777_per_mille`), 비밀 몬스터(`lines.secret`, 라인 37 + 지도에 없는 QR `S01`). 테스트용 `dev_fake_google` (dev_login 일 때만) |
 | 0010 | 참여 기수 제한: 설정 `allowed_gens` (기본 [20,21,22]). 다른 기수 학번은 가입·학번 코드·운영자 코드 생성 모두 `BAD_GEN`으로 거절 (profiles 트리거), TV 기수 대항전도 허용 기수만. 매년 설정에서 바꾸기 |
 | 0008 | 열린 로그인: 아무 구글 계정 + 등록 화면(`register_profile`), 학번 코드 자동 생성(`create_code_account`), 개발용 계정(`dev_create_account`), 이름 `강*원` |
+| 0070 | 합스 시티 2차: `city_npcs.lv` (관장 Lv44×4 → Lv60×6) · 항구 시장 `city_shop` · `city_buys` + `city_shop` / `city_buy` / `_city_coins` (합스 코인 = 번 것 − 쓴 것). 항구 마을을 원본 격자대로 다시 지음 (`tools/city_draw3.py`) |
 | 0068 | 합스 시티: `city_npcs` (팀 · 보상) · `city_wins` · `city_battles` · `city_lore` · `city_rollcall` + `city_battle_start` / `city_battle_claim` / `city_gift` / `city_state` / `city_rollcall` / `city_lore_tell` / `admin_city_lore`. 기존 배틀 함수는 안 건드림 |
 | `seed_pokemon.sql` | 진짜 포켓몬 자료 (종 · 기술 · 특성 · 도구 · 상성) — `tools/gen_pokemon.py` 가 만듦 |
 | `seed.sql` | 예전 데모 데이터 (임시 몬스터 시절의 선생님 · 샘플 퀴즈 · QR 24곳 + 전설 2곳) — 실전에는 안 씀 |

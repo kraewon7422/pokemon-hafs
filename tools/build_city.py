@@ -1,8 +1,10 @@
+# build_city v2 (2026-12-20) — v2: 항구 마을을 원본 (cityB) 칸 배치대로 다시 짬 (얇은 흙 둑 · 흰 부두 돌 · 회색 바위 · 계단 · 시장) · 체육관 8곳 = 돔 / v1: .work/old/build_city_v71.py
 # build_city v1 (2026-12-20) — 합스 시티 (사파리존 남쪽 출구 너머 도시) 지도 그림 + 칸 자료 만들기
 #   python tools/build_city.py           → web/img/city/<지도>-0.png · -1.png (물 · 꽃 2장) · -over.png (사람 위에 덮는 윗부분)
 #                                          web/img/city/npcs.png (사람 19명) · web/js/safari-city.js (칸 · 문 · 자리 이름)
 #   python tools/build_city.py --preview → .work/r70/prev-<지도>.png (칸 눈금 + 막힌 칸 표시) 도 같이
 # 땅 (풀 · 나무 · 물 · 모랫길 · 울타리 · 꽃) = 사파리존 타일 (web/img/safari-tiles.png) · 돌길 · 건물 · 사람 = tools/city_assets.py (직접 찍은 도트 + 도시 그림에서 정리한 조각)
+# 칸 글자 (v2 추가): P 부두 돌길 (흰 돌 테 없음)  Q 풀 + 물 쪽 흰 돌 테  h 돌계단  a 모래사장  (p 돌길은 물 · 모래와 닿는 변에 흰 돌 테가 생김)
 # 칸 글자: . 풀  p 돌길  s 모랫길 (광장)  a 바닷가 모래  ~ 물  T 나무  F 울타리  f 꽃  b 덤불  S 표지판  L 가로등  X 건물 (막힘)  D 문  o 소품 (막힘)  r 물속 바위
 import json, os, re, sys
 import numpy as np
@@ -10,6 +12,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import city_assets
 import city_draw
+import city_draw3
 import build_gyms
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +20,8 @@ TS = 16
 TI = json.loads(re.search(r'\{.*\}', open(os.path.join(ROOT, 'web', 'img', 'safari-tiles.js'), encoding='utf-8').read(), re.S).group(0))
 SHEET = Image.open(os.path.join(ROOT, 'web', 'img', 'safari-tiles.png')).convert('RGBA')
 TILES, SP = city_assets.gather()
+city_draw3.redraw(SP)
+city_draw.DOORX.update(city_draw3.DOORX)
 SP['brock'] = None  # 아래에서 채움
 SOLID = set('~TFbSLXDor')
 
@@ -166,6 +171,17 @@ def _searock(left, small=False):
 SP['searockL'], SP['searockR'] = _searock(True), _searock(False)
 SP['searockSL'], SP['searockSR'] = _searock(True, True), _searock(False, True)
 
+def beach_tile(x, y):
+    """모래사장 16×16 (원본 색): 밝은 노랑 바탕 + 드문 알갱이."""
+    im = Image.new('RGBA', (16, 16), (250, 227, 131, 255)); px = im.load()
+    h = (x * 73856093) ^ (y * 19349663)
+    for k in range(7):
+        h = (h * 1103515245 + 12345) & 0x7fffffff
+        i, j = h % 16, (h >> 8) % 16
+        px[i, j] = (240, 214, 118, 255) if k % 3 else (252, 238, 150, 255)
+    return im
+
+
 class Map:
     def __init__(self, id_, name, w, h, fill='.'):
         self.id, self.name, self.w, self.h = id_, name, w, h
@@ -187,7 +203,7 @@ class Map:
 
     def put(self, x, y, ch):
         old = self.g[y][x]
-        if ch in 'XDoLSbT' and old in 'psa':
+        if ch in 'XDoLSbT' and old in 'psaPQh':
             self.under[(x, y)] = old
         elif ch not in 'XDoLSbT':
             self.under.pop((x, y), None)
@@ -256,6 +272,7 @@ class Map:
             if (mk & 6) == 6 and not same(x + 1, y + 1, test, out): r.append('se')
             return r
         isW = lambda c: c in '~r'
+        STAIRS = city_draw3.stairs_tile()
         isS = lambda c: c in 's'
         isP = lambda c: c in 'pD'
         isF = lambda c: c == 'F'
@@ -268,16 +285,19 @@ class Map:
                     c = under[(x, y)]
                 if isW(c):
                     im.alpha_composite(city_draw.water_tile(f), (X, Y))
-                    self._bank(im, x, y, isW)
+                    self._bank(im, x, y)
                     continue
                 if c == 'a':
-                    im.alpha_composite(st('bsand1' if (x * 7 + y * 3) % 5 == 0 else 'bsand0'), (X, Y))
+                    im.alpha_composite(beach_tile(x, y), (X, Y))
+                    self._beach_edge(im, x, y)
                     continue
                 im.alpha_composite(TILES['grass%d' % ((x * 7 + y * 13 + (x * y) % 5) % 3)], (X, Y))
                 if c == 's':
                     self._sand(im, x, y, under)
-                elif c == 'p':
+                elif c in 'pPh':
                     self._cobble(im, x, y, under)
+                    if c == 'h':
+                        im.alpha_composite(STAIRS, (X, Y))
                 elif c == 'f':
                     im.alpha_composite(st(f"flower{'B' if (x + y) & 1 else 'A'}{(f + x) & 1}"), (X, Y))
                 elif c == 'F':
@@ -286,6 +306,10 @@ class Map:
                         im.alpha_composite(TILES['fenceV'], (X, Y))
                     if (mk & 10) or not (mk & 5):            # 좌 · 우로 이어짐 (또는 홀로) = 가로 조각
                         im.alpha_composite(TILES['fenceH'], (X, Y))
+        for y in range(self.h):                              # 부두의 흰 돌 테 (돌길 · Q 칸이 물 · 모래와 닿는 변)
+            for x in range(self.w):
+                if self.base(x, y) in ('p', 'Q'):
+                    self._quay(im, x, y)
         # 나무 (위 줄부터) · 덮개 층
         over = Image.new('RGBA', (W, H))
         # 숲: 원본의 침엽수 기둥 (pine) — 세로로 이어진 나무 칸마다 한 줄씩. 맨 아래 칸 위쪽은 사람 위로 그려짐
@@ -341,34 +365,88 @@ class Map:
                 for d in range(teeth(Y + j + 2)): px[X + 15 - d, Y + j] = G
                 px[X + 15 - teeth(Y + j + 2), Y + j] = GD
 
-    def _bank(self, im, x, y, isW):
-        """물 칸의 뭍 쪽 가장자리: 원본처럼 풀 끝 → 갈색 벼랑 (8px · 비스듬한 줄무늬) → 짙은 물 그림자 (3px)."""
+    def base(self, x, y):
+        """그 칸의 바닥 글자 (소품 · 가로등 · 표지판 밑은 원래 바닥). 지도 밖 = None."""
+        c = self.at(x, y)
+        if c is not None and c in 'oLSb' and (x, y) in self.under:
+            return self.under[(x, y)]
+        return c
+
+    def _edge_dist(self, x, y, test):
+        """칸 (x, y) 의 각 픽셀에서 test(이웃 바닥) 가 참인 이웃 칸까지의 거리 (px) 표 16×16 (없으면 99)."""
+        nb = {(dx, dy): (self.base(x + dx, y + dy) is not None and test(self.base(x + dx, y + dy))) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+        if not any(nb.values()):
+            return None
+        out = [[99] * 16 for _ in range(16)]
+        for j in range(16):
+            for i in range(16):
+                d = 99
+                if nb[(0, -1)]: d = min(d, j)
+                if nb[(0, 1)]: d = min(d, 15 - j)
+                if nb[(-1, 0)]: d = min(d, i)
+                if nb[(1, 0)]: d = min(d, 15 - i)
+                for (dx, dy, ci, cj) in ((-1, -1, 0, 0), (1, -1, 15, 0), (-1, 1, 0, 15), (1, 1, 15, 15)):
+                    if nb[(dx, dy)]:
+                        d = min(d, max(abs(i - ci), abs(j - cj)))
+                out[j][i] = d
+        return out
+
+    def _bank(self, im, x, y):
+        """물 칸의 뭍 쪽 가장자리: 원본처럼 얇은 갈색 흙 둑 (3px · 비스듬한 줄) → 짙은 선 → 짙은 파랑 물 그림자 (4px).
+        모래사장 쪽은 흙 둑 없이 모래 끝선 + 밝은 물결 한 줄."""
         px = im.load(); X, Y = x * TS, y * TS
-        land = lambda dx, dy: (self.at(x + dx, y + dy) is not None) and not isW(self.at(x + dx, y + dy))
-        N, E, S_, W_ = land(0, -1), land(1, 0), land(0, 1), land(-1, 0)
-        def dist(i, j):                       # 가장 가까운 뭍까지 (px) — 변 · 모서리
-            d = 99
-            if N: d = min(d, j)
-            if S_: d = min(d, 15 - j)
-            if W_: d = min(d, i)
-            if E: d = min(d, 15 - i)
-            for (dx, dy, ci, cj) in ((-1, -1, 0, 0), (1, -1, 15, 0), (-1, 1, 0, 15), (1, 1, 15, 15)):
-                if land(dx, dy):
-                    d = min(d, max(abs(i - ci), abs(j - cj)))
-            return d
-        if not (N or E or S_ or W_ or land(-1, -1) or land(1, -1) or land(-1, 1) or land(1, 1)):
-            return
+        dl = self._edge_dist(x, y, lambda c: c not in '~ra')
+        ds = self._edge_dist(x, y, lambda c: c == 'a')
         LINE, HI, MID, LO = city_draw.CLIFF
         for j in range(16):
             for i in range(16):
-                d = dist(i, j)
-                if d == 0 or d == 8:
-                    px[X + i, Y + j] = LINE
-                elif d < 8:
+                d = dl[j][i] if dl else 99
+                if d <= 2:
                     k = (X + i + Y + j) % 6
                     px[X + i, Y + j] = HI if k < 2 else LO if k == 5 else MID
-                elif d < 12:
+                elif d == 3:
+                    px[X + i, Y + j] = (65, 44, 60, 255)
+                elif d <= 7:
                     px[X + i, Y + j] = city_draw.SEA_SH
+                elif ds:
+                    e = ds[j][i]
+                    if e == 0:
+                        px[X + i, Y + j] = (236, 208, 112, 255)
+                    elif e == 1:
+                        px[X + i, Y + j] = city_draw.SEA_HI
+
+    def _beach_edge(self, im, x, y):
+        """모래 칸이 부두 (흰 돌 테가 있는 칸) 와 닿는 변: 흙 띠 없이, 돌 바로 밑에 모래색 그늘 한 줄만."""
+        d = self._edge_dist(x, y, lambda c: c in 'pQ')
+        if not d:
+            return
+        px = im.load(); X, Y = x * TS, y * TS
+        for j in range(16):
+            for i in range(16):
+                if d[j][i] == 1:
+                    px[X + i, Y + j] = (226, 200, 112, 255)
+
+    def _quay(self, im, x, y):
+        """흰 부두 돌 (16×8 한 덩이씩): 이 칸이 물 · 모래와 닿는 변을 따라. 모서리는 8×8 한 덩이."""
+        W = lambda dx, dy: self.base(x + dx, y + dy) is not None and self.base(x + dx, y + dy) in '~ra'
+        N, E, S_, W_ = W(0, -1), W(1, 0), W(0, 1), W(-1, 0)
+        X, Y = x * TS, y * TS
+        d = ImageDraw.Draw(im)
+
+        def blk(x0, y0, x1, y1):
+            d.rectangle([x0, y0, x1, y1], fill=(52, 64, 87, 255))
+            d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=(250, 250, 250, 255))
+            d.rectangle([x0 + 1, y1 - 2, x1 - 1, y1 - 1], fill=(165, 169, 180, 255))
+            d.rectangle([x0 + 1, y1 - 3, x1 - 1, y1 - 3], fill=(214, 222, 232, 255))
+        if N: blk(X, Y, X + 15, Y + 7)
+        if S_: blk(X, Y + 8, X + 15, Y + 15)
+        y0, y1 = (Y + 8 if N else Y), (Y + 7 if S_ else Y + 15)
+        if y1 > y0:
+            if W_: blk(X, y0, X + 7, y1)
+            if E: blk(X + 8, y0, X + 15, y1)
+        for (dx, dy, cx, cy) in ((-1, -1, 0, 0), (1, -1, 8, 0), (-1, 1, 0, 8), (1, 1, 8, 8)):      # 안쪽 모서리 (대각선만 물)
+            if W(dx, dy) and not W(dx, 0) and not W(0, dy) and self.base(x + dx, y) in ('p', 'Q') and self.base(x, y + dy) in ('p', 'Q'):
+                blk(X + cx, Y + cy, X + cx + 7, Y + cy + 7)
 
     @staticmethod
     def _paste(dst, s, px, py):
@@ -384,7 +462,7 @@ class Map:
                 return True
             if c in 'XDoLSbT':
                 c = under.get((xx, yy), '.')
-            return c == 'p'
+            return c in 'pPh'
         N, E, S_, W_ = P(x, y - 1), P(x + 1, y), P(x, y + 1), P(x - 1, y)
         quad = {
             'tl': (N, W_, P(x - 1, y - 1), 'pN', 'pW', 'pNW', 'pInNW', (0, 0)),
@@ -398,7 +476,8 @@ class Map:
             im.alpha_composite(PT[name].crop((ox, oy, ox + 8, oy + 8)), (x * TS + ox, y * TS + oy))
 
     def rows(self):
-        return [''.join(r) for r in self.g]
+        # 게임 엔진은 'Q' (웜홀) · 'P' (퍼즐 벽) 글자를 다른 뜻으로 쓰므로, 내보낼 때는 엔진이 안 쓰는 글자로 바꿈 (둘 다 걸을 수 있는 칸)
+        return [''.join(r).replace('Q', 'j').replace('P', 'k') for r in self.g]
 
     def check(self):
         for k in self.warps:
@@ -433,194 +512,226 @@ class Map:
         return seen
 
 
-# ───────────────────────── 1. 항구 마을 (도시 그림 B) ─────────────────────────
+# ───────────────────────── 1. 항구 마을 (도시 그림 B 의 칸 배치 그대로) ─────────────────────────
+# 시장 물건: (칸 x, 원본에서 잰 윗변 y (칸 단위), 종류) — 원본의 놓인 자리 그대로
+GOODS = [
+    (4, 32.4, 'crate'), (4, 33.4, 'crate'), (5, 33.4, 'veg'), (6, 33.4, 'pot'),
+    (3, 34.3, 'veg'), (4, 34.3, 'pot'), (5, 34.3, 'bkG'), (6, 34.3, 'pot'),
+    (3, 35.3, 'bkO'), (4, 35.3, 'pot'), (5, 35.3, 'bkG'), (6, 35.3, 'bkF'), (7, 35.3, 'wflower'),
+    (3, 36.4, 'bkG'), (4, 36.4, 'bkG'), (5, 36.4, 'bkO'), (6, 36.4, 'wflower'),
+    (4, 37.4, 'bkF'), (5, 37.4, 'bkF'), (4, 38.4, 'pot'), (5, 38.4, 'bkF'),
+    (13, 32.4, 'veg'), (12, 33.4, 'veg'), (11, 34.4, 'crate'), (12, 34.4, 'veg'), (10, 35.3, 'board'), (11, 35.3, 'bkF'), (12, 35.3, 'bkG'),
+    (12, 36.4, 'bkG'), (10, 37.4, 'bkO'), (11, 37.4, 'bkF'), (12, 37.4, 'bkO'), (9, 38.4, 'bkO'), (10, 38.4, 'crate'), (12, 38.4, 'wflower'),
+    (7, 39.9, 'bkO'), (8, 40.2, 'bkF'), (7, 41.3, 'veg'), (7, 42.4, 'bkG'),
+    (3, 42.3, 'bkG'), (4, 42.3, 'bkG'), (3, 43.4, 'bkG'), (11, 42.3, 'pot'), (12, 42.3, 'pot'), (12, 43.4, 'bkO'), (13, 43.4, 'crate'),
+    (7, 44.4, 'bkO'), (7, 45.4, 'crate'), (8, 45.4, 'bkO'), (7, 46.4, 'bkF'), (8, 46.4, 'pot'),
+    (3, 46.4, 'wflower'), (2, 47.4, 'crate'), (13, 47.4, 'veg'),
+    (3, 50.4, 'wflower'), (4, 50.4, 'wflower'), (3, 51.4, 'bkG'), (3, 52.3, 'bkO'), (4, 52.3, 'bkG'),
+    (8, 49.4, 'bkO'), (8, 50.5, 'bkO'), (12, 50.4, 'bkG'),
+    (6, 53.3, 'crate'), (7, 53.3, 'bkO'), (8, 53.3, 'wflower'), (9, 53.3, 'bkO'), (10, 53.3, 'bkF'), (11, 53.3, 'bkF'), (12, 53.3, 'bkF'),
+    (6, 54.3, 'bkO'), (7, 54.3, 'crate'), (8, 54.3, 'veg'), (9, 54.3, 'crate'), (8, 55.2, 'veg'), (9, 55.2, 'crate'),
+]
+# 바다 바위 · 요트: 원본에서 잰 가운데 (칸 단위)
+ROCKS = [(38.8, 4.3), (37.2, 6.0), (39.0, 14.6), (35.9, 17.2), (33.9, 18.3), (35.0, 19.9), (2.0, 58.1), (4.2, 58.0), (0.9, 59.4), (38.3, 57.9), (39.0, 59.3)]
+YACHTS = [(34.6, 36.4), (37.5, 37.3), (35.5, 44.8), (36.6, 47.6)]
+
+
 def harbor():
     m = Map('cityHarbor', '합스 시티 · 항구 마을', 40, 60)
     F = m.fill
-    # 바다: 왼쪽 가장자리 · 오른쪽 항구
-    F(0, 4, 0, 59, '~'); F(1, 9, 1, 19, '~')
-    F(35, 0, 39, 13, '~'); F(32, 9, 39, 11, '~')
-    F(23, 15, 39, 59, '~')
-    # 숲 (위쪽 · 사파리존에서 내려오는 길 양옆)
-    F(0, 0, 14, 4, 'T'); F(1, 5, 12, 5, 'T'); F(1, 6, 3, 8, 'T')
-    F(22, 0, 34, 4, 'T'); F(24, 5, 34, 5, 'T'); F(33, 6, 34, 8, 'T')
-    F(15, 0, 15, 3, 'T'); F(21, 0, 21, 3, 'T')
-    # 큰길
-    F(17, 0, 19, 59, 'p')
-    F(8, 12, 30, 14, 'p')
-    F(9, 15, 11, 27, 'p')
-    F(4, 19, 19, 20, 'p')
-    F(3, 26, 22, 27, 'p')
-    # 체육관 1 (돔) · 울타리 · 덤불
+    # 숲 (위쪽 · 사파리존에서 내려오는 풀밭 길 양옆)
+    F(0, 0, 14, 6, 'T'); F(15, 0, 15, 1, 'T'); F(1, 7, 1, 9, 'T'); F(2, 7, 2, 11, 'T')
+    F(20, 0, 34, 1, 'T'); F(22, 2, 34, 6, 'T'); F(32, 7, 34, 8, 'T')
+    # 모래사장 (아래)
+    F(2, 55, 7, 55, 'a'); F(3, 56, 36, 59, 'a'); F(21, 54, 27, 55, 'a'); F(38, 54, 38, 56, 'a'); m.put(37, 56, 'a')
+    # 바다
+    F(0, 4, 0, 59, '~'); F(1, 10, 1, 19, '~'); F(2, 12, 2, 16, '~')
+    F(35, 0, 39, 8, '~'); F(32, 9, 39, 11, '~'); F(38, 12, 39, 15, '~'); F(32, 16, 39, 16, '~'); F(24, 17, 39, 17, '~'); F(23, 18, 39, 21, '~')
+    F(23, 22, 24, 24, '~'); F(37, 22, 39, 29, '~'); F(23, 29, 24, 29, '~'); F(23, 30, 39, 30, '~'); m.put(23, 31, '~'); F(32, 31, 39, 31, '~')
+    F(39, 32, 39, 33, '~'); F(32, 34, 39, 38, '~'); F(39, 39, 39, 41, '~'); F(33, 42, 39, 46, '~'); F(21, 47, 39, 48, '~'); F(21, 49, 27, 49, '~')
+    F(38, 49, 39, 53, '~'); F(39, 54, 39, 56, '~'); F(37, 57, 39, 59, '~')
+    F(0, 55, 1, 55, '~'); F(0, 56, 2, 56, '~'); F(0, 57, 5, 57, '~'); F(0, 58, 7, 59, '~')
+    # 돌길
+    F(17, 9, 19, 11, 'p'); F(8, 12, 29, 14, 'p'); F(9, 15, 11, 18, 'p'); F(5, 19, 19, 20, 'p'); F(9, 21, 11, 31, 'p'); F(17, 21, 19, 56, 'p'); F(3, 26, 19, 27, 'p')
+    F(20, 25, 24, 28, 'p')                                                   # 급식실 섬으로 가는 다리
+    F(25, 22, 36, 29, 'p'); F(26, 23, 35, 27, '.'); F(27, 28, 34, 28, '.')   # 급식실 섬 (둘레 돌길 · 가운데 풀)
+    F(2, 32, 13, 54, 'p'); F(8, 55, 9, 55, 'p'); F(14, 51, 16, 52, 'p')      # 시장 마당 · 큰길로 나가는 길
+    F(32, 32, 38, 33, 'P')                                                   # 창고 옆 잔교
+    F(20, 39, 38, 41, 'p'); F(20, 42, 32, 46, 'p'); m.put(32, 38, 'p')       # 부두 광장
+    F(20, 47, 20, 49, 'Q')
+    F(32, 15, 36, 15, 'Q')                                                   # 동쪽 풀밭 끝의 흰 돌 턱
+    F(20, 50, 37, 53, 'p'); F(28, 49, 37, 49, 'p'); F(28, 54, 37, 55, 'p'); F(32, 56, 33, 56, 'p'); F(32, 57, 33, 57, 'h')      # 등대 광장 · 해변 계단
+    F(31, 51, 34, 53, '.')
+    F(17, 57, 19, 57, 'h'); F(20, 54, 20, 57, 'Q'); F(10, 55, 16, 55, 'Q'); F(15, 56, 16, 56, 'Q'); m.put(16, 57, 'Q')
+    # 울타리 (원본 자리)
+    F(4, 7, 7, 7, 'F'); F(3, 7, 3, 20, 'F'); F(1, 20, 2, 20, 'F'); F(1, 21, 1, 53, 'F')
+    F(13, 7, 15, 7, 'F'); F(15, 2, 15, 6, 'F'); F(21, 2, 21, 7, 'F'); F(22, 7, 24, 7, 'F')
+    F(22, 17, 22, 24, 'F'); F(22, 29, 22, 33, 'F'); m.put(23, 33, 'F')
+    F(2, 31, 7, 31, 'F'); F(13, 31, 14, 31, 'F'); F(14, 32, 14, 49, 'F')
+    # 체육관 1 (돔) · 덤불
     m.place('gym', 8, 11, door=10, name='gym1')
     for y in (9, 10, 11):
         m.prop('bush', 7, y, 'b'); m.prop('bush', 13, y, 'b')
-    F(4, 7, 6, 7, 'F'); F(4, 8, 4, 13, 'F'); F(14, 7, 16, 7, 'F')
     m.sign(7, 12, 'gym1')
-    # 롤콜 천막 (사파리존 쪽 입구) — 천막 밑은 돌길
-    F(20, 3, 25, 6, '.')
-    m.place('awning', 20, 6, wt=5, solid_rows=2, name='tent')
-    # 체육관 2 (주황 지붕 큰 건물)
-    m.place('hall', 24, 11, door=27, name='gym2', wt=8, dx=-5)
-    m.sign(23, 11, 'gym2')
-    F(31, 12, 34, 14, '.'); F(32, 12, 39, 14, '~', only='~')
-    # 센터 · 집
-    m.place('center', 20, 18, door=22, name='center1', wt=5, dx=-3)
-    m.place('house', 3, 17, door=5, name='house1', wt=5, dx=8)
-    m.sign(8, 17, 'ja')                     # 일본어 표지판
-    F(1, 19, 2, 20, 'F', only='.')
-    # 초록 지붕 집 · 마트
-    m.place('greenhouse', 2, 25, door=4, name='house2', wt=6)
-    m.place('mart', 12, 25, door=13, name='mart1', wt=5)
+    # 롤콜 천막: 사파리존에서 내려오는 길 (17~19칸) 바로 위 — 지붕은 덮개 층이라 밑으로 지나가면 가려짐. 다리 칸만 막힘
+    m.objs.append(('awning', 264, 101, -2)); m.put(16, 8, 'o'); m.put(20, 8, 'o'); m.pts['tent'] = [18, 8]
+    # 주황 지붕 큰 건물 (회관)
+    m.place('hall', 25, 11, door=28, name='hall1', wt=7)
+    m.sign(24, 11, 'hall')
+    # 포켓몬 센터 = 파란 지붕 가게 바로 위 빈 풀밭 · 집
+    m.place('center', 12, 18, door=14, name='center1', wt=5, dx=-3)
+    m.place('house', 4, 18, door=5, name='house1', wt=4, dx=1)
+    m.sign(8, 18, 'ja')                     # 일본어 표지판
+    # 초록 지붕 집 · 파란 지붕 가게
+    m.place('greenhouse', 2, 25, door=4, name='house2', wt=5)
+    m.place('mart', 12, 25, door=13, name='mart1', wt=4)
     m.sign(8, 25, 'zh')                     # 중국어
-    m.sign(15, 21, 'town')
-    # 급식실 섬 (청록 건물) — 다리 길 · 둘레 돌길
-    F(25, 20, 37, 29, 'p'); F(23, 26, 24, 27, 'p')
-    F(27, 22, 35, 27, '.')
-    m.place('teal', 28, 26, door=31, name='cafeteria', wt=7)
+    m.sign(16, 21, 'town')
+    # 급식실 (청록 건물) — 문 두 칸 (30 · 31)
+    m.place('teal', 28, 26, door=30, name='cafeteria', wt=6)
+    s_, px_, py_, top_ = m.objs[-1]; m.objs[-1] = (s_, px_ + 8, py_, top_)
+    m.put(31, 26, 'D'); m.doors['31,26'] = 'cafeteria'
     for y in (24, 25):
-        m.prop('bush', 27, y, 'b'); m.prop('bush', 35, y, 'b')
-    m.sign(26, 26, 'cafeteria')
-    F(30, 27, 32, 28, 'p')
-    # 창고 · 나룻배 · 부두
-    F(20, 30, 22, 38, '.'); F(20, 39, 36, 46, 'p'); F(33, 32, 38, 33, 'p')
-    F(23, 30, 32, 38, 'p')
-    F(33, 34, 34, 38, 'p')                  # 부두 잔교 (창고 오른쪽) 가 아래 부두와 이어지게
-    m.place('warehouse', 24, 38, door=27, name='warehouse', wt=9, dx=8)
-    m.place('boat', 20, 35, wt=3, solid_rows=2)
+        m.prop('bush', 27, y, 'b'); m.prop('bush', 34, y, 'b')
+    m.sign(26, 25, 'cafeteria')
+    # 창고 · 나룻배
+    m.place('warehouse', 24, 38, door=26, name='warehouse', wt=8, solid_rows=8)
+    m.place('boat', 21, 35, wt=3, solid_rows=2)
     m.sign(23, 38, 'de')                    # 독일어
-    F(22, 30, 22, 33, 'F')
-    # 부두 집 두 채
+    # 부두 집 (한 채짜리 + 옆으로 이어진 긴 채 — 문은 왼쪽 채에)
     m.place('houseS', 20, 43, door=21, name='house3', wt=4, solid_rows=3, dx=1)
     m.place('houseW', 24, 43, door=None, name=None, wt=6, solid_rows=3, dx=1)
-    # 돛단배 (물 위 · 그림만)
-    for (bx, by) in ((36, 8), (26, 16), (30, 16), (36, 35)):       # 사방이 물인 자리만 (tools 로 확인)
-        m.deco('sail', bx * TS + 2, by * TS + 1)
-    # 바다 바위 (학교 원본의 바위 그대로). 큰 것 (2×2칸) 은 둘레 한 칸까지 물인 넓은 곳에만, 좁은 물길에는 작은 것을 물길 가운데에
-    for i, (rx, ry) in enumerate(((37, 1), (36, 5), (35, 16), (37, 56))):
-        for dx in (-1, 0, 1, 2):
-            for dy in (-1, 0, 1, 2):
-                assert m.at(rx + dx, ry + dy) in ('~', 'r', None), (rx, ry, dx, dy, m.at(rx + dx, ry + dy))
-        for dx in (0, 1):
-            for dy in (0, 1):
-                m.put(rx + dx, ry + dy, 'r')
-        m.objs.append(('searockL' if i % 2 else 'searockR', rx * TS - 1, ry * TS - 3, -1))
-    # 작은 바위: (왼쪽 칸, 줄, 칸 안에서 오른쪽으로 민 px) — 둑 (물 쪽으로 8px) 에 닿지 않게 동쪽 물길은 오른쪽, 서쪽 물길은 왼쪽으로 붙임
-    for i, (rx, ry, off) in enumerate(((38, 22, 12), (38, 28, 12), (38, 41, 12), (38, 52, 12), (0, 12, 2), (0, 17, 2), (33, 10, 7), (33, 18, 7))):
-        assert m.at(rx, ry) in '~r' and m.at(rx + 1, ry) in '~r', (rx, ry)
-        m.put(rx, ry, 'r'); m.put(rx + 1, ry, 'r')
-        m.objs.append(('searockSL' if i % 2 else 'searockSR', rx * TS + off, ry * TS - 3, -1))
-    # 등대 조각상 광장
-    F(20, 47, 22, 49, 'p'); F(20, 50, 36, 54, 'p'); F(27, 48, 36, 49, 'p'); F(31, 55, 34, 56, 'p')
-    F(30, 51, 33, 53, '.')
-    m.place('statue', 31, 53, wt=2, solid_rows=2, name='statue')
-    m.sign(29, 52, 'es')                    # 스페인어
-    # 시장 (돌바닥 · 울타리 · 파란 천막 6 · 바구니 · 상자)
-    F(2, 32, 14, 54, 'p')
-    F(2, 31, 6, 31, 'F'); F(12, 31, 14, 31, 'F'); F(14, 32, 14, 49, 'F'); F(2, 32, 2, 54, 'F', only='p')
-    F(7, 28, 11, 31, 'p'); F(14, 50, 16, 51, 'p')
-    m.objs.append(('awning', 7 * TS + 8, 28 * TS + 4, 30 * TS)); m.put(7, 30, 'o'); m.put(11, 30, 'o')
-    for i, (sx, sy) in enumerate(((3, 40), (9, 40), (3, 44), (9, 44), (3, 48), (9, 48))):
-        m.objs.append(('stall', sx * TS + 8, sy * TS - 16, sy * TS)); F(sx, sy, sx + 4, sy + 1, 'X')
-    for (x, y, s) in ((4, 34, 'crate'), (5, 34, 'bkG'), (6, 35, 'bkF'), (5, 36, 'bkO'), (10, 34, 'crate'), (11, 35, 'bkG'), (10, 36, 'bkF'), (12, 36, 'bkO'),
-                      (5, 52, 'bkF'), (6, 52, 'bkO'), (7, 52, 'crate'), (10, 52, 'bkG'), (11, 52, 'bkF')):
-        m.prop(s, x, y, 'o')
-    m.sign(13, 51, 'market')
-    for y in range(29, 53, 2):
-        m.put(15, y, 'f'); m.put(16, y + 1 if y < 49 else y, 'f')
-    F(23, 28, 24, 29, '.')
-    # 아래 모래사장 · 남쪽 출구
-    F(1, 55, 16, 59, 'a'); F(20, 55, 30, 59, 'a'); F(20, 57, 36, 59, 'a'); F(31, 57, 34, 59, 'a')
-    F(0, 56, 2, 59, '~'); F(35, 55, 39, 59, '~', only='a')
+    # 부두 말뚝
+    for (x, y) in ((33, 33), (37, 33), (36, 39), (38, 40), (31, 46)):
+        m.prop('bollard', x, y, 'o', dy=-3)
+    # 요트 (물 위 · 그림만) · 바다 바위 (회색 바위 + 흰 물결 띠 + 짙은 파랑 띠)
+    for (cx, cy) in YACHTS:
+        m.deco('sail', round(cx * TS) - 22, round(cy * TS) - 22)
+    for i, (cx, cy) in enumerate(ROCKS):
+        tx, ty = min(39, int(cx)), min(59, int(cy))
+        assert m.at(tx, ty) in '~r', ('rock on land', cx, cy, m.at(tx, ty))
+        m.put(tx, ty, 'r')
+        m.objs.append(('searockF' if i % 3 == 1 else 'searock', round(cx * TS) - 12, round(cy * TS) - 10, -1))
+    # 등대
+    m.place('statue', 32, 53, wt=2, solid_rows=2, name='statue', dx=7)
+    for x in (32, 33):
+        m.put(x, 53, 'D'); m.doors[f'{x},53'] = 'lighthouse'
+    m.sign(30, 53, 'es')                    # 스페인어
+    # 시장: 주황 천막 문 (돌길 9~11칸 위) · 파란 천막 6 (왼쪽 4칸짜리 · 오른쪽 3칸짜리) · 물건
+    m.objs.append(('awning', 136, 469, -2)); m.put(8, 31, 'o'); m.put(12, 31, 'o')
+    for (r, py) in ((40, 643), (44, 709), (48, 773)):
+        m.objs.append(('stall', 37, py, py + 30)); F(2, r, 5, r + 1, 'X')
+        m.objs.append(('stallS', 166, py, py + 30)); F(10, r, 12, r + 1, 'X')
+    used = set()
+    for (x, yt, kind) in GOODS:
+        r = int(yt + 0.5)
+        assert (x, r) not in used and m.at(x, r) == 'p', ('goods', x, yt, m.at(x, r)); used.add((x, r))
+        m.prop(kind, x, r, 'o', dy=round((yt - r) * TS))
+    m.sign(14, 50, 'market')
+    for x in (2, 4, 6, 14):
+        m.deco('yflower', x * TS, 30 * TS)
+    for r in range(31, 50, 2):
+        m.deco('yflower', 15 * TS, r * TS + 6)
     # 자리
-    m.npc('rollcall', 21, 7)
+    m.npc('rollcall', 20, 9)
     for i, (x, y) in enumerate(((32, 27), (33, 28), (34, 28), (35, 28), (36, 28))):
         m.npc(f'lunch{i}', x, y)
-    m.npc('booth', 5, 46); m.npc('seller', 11, 42); m.npc('granny', 8, 37)
-    m.npc('fisher', 30, 46); m.npc('sailor', 35, 40); m.npc('kid', 13, 16)
-    m.npc('trainer1', 10, 23); m.npc('trainer2', 24, 52); m.npc('giver1', 12, 21)
+    m.npc('shop1', 5, 42); m.npc('shop2', 11, 46); m.npc('shop3', 5, 50); m.npc('booth', 5, 46); m.npc('granny', 9, 36)
+    m.npc('fisher', 25, 46); m.npc('sailor', 36, 40); m.npc('kid', 19, 17)
+    m.npc('trainer1', 8, 23); m.npc('trainer2', 29, 51); m.npc('giver1', 13, 21)
+    # 닿을 수 없는 빈 칸은 막아 둠 (그림은 그대로): 돔 뒤 · 울타리 바깥 물가 · 창고 옆 풀 · 창고에서만 나갈 수 있는 잔교
+    F(8, 7, 12, 7, 'X'); F(2, 17, 2, 19, 'X'); m.put(23, 32, 'X'); F(32, 32, 38, 33, 'X')
+    F(2, 42, 2, 43, 'X'); m.put(2, 46, 'X')          # 천막 밑 바구니 뒤
     m.warps = {'17,0': 'north', '18,0': 'north', '19,0': 'north', '17,59': 'south', '18,59': 'south', '19,59': 'south'}
     return m
 
 
 # ───────────────────────── 2. 시가지 (도시 그림 A 의 건물) ─────────────────────────
 def downtown():
-    m = Map('cityDown', '합스 시티 · 시가지', 40, 52)
-    F = m.fill
-    F(0, 0, 39, 1, 'T'); F(0, 2, 1, 51, 'T'); F(38, 2, 39, 51, 'T'); F(0, 50, 39, 51, 'T')
-    F(17, 0, 19, 51, 'p')
-    # 시청 (큰 건물) · 체육관 3
-    F(2, 14, 37, 16, 'p')
-    m.place('grand', 3, 13, door=8, name='cityhall', wt=11)
-    m.put(9, 13, 'D'); m.doors['9,13'] = 'cityhall'            # 아치 문이 둘 (한 칸 간격)
+    O = 2                                    # 맨 위에 바닷가 두 줄을 더 넣어, 아래 내용 전체를 2칸 내림
+    m = Map('cityDown', '합스 시티 · 시가지', 40, 52 + O)
+    F = lambda x0, y0, x1, y1, ch, only=None: m.fill(x0, y0 + O, x1, y1 + O, ch, only)
+    place = lambda sprite, tx, by, door=None, **kw: m.place(sprite, tx, by + O, door, **kw)
+    prop = lambda sprite, x, y, ch='o': m.prop(sprite, x, y + O, ch)
+    sign = lambda x, y, name: m.sign(x, y + O, name)
+    npc = lambda name, x, y: m.npc(name, x, y + O)
+    # 맨 위 네 줄 = 항구 마을 아래 모래사장이 그대로 이어짐 (양옆 바다가 안쪽으로 둥글게 잦아듦) → 돌계단 → 큰길
+    m.fill(0, 0, 39, 3, 'a')
+    for y, (l, r) in enumerate(((7, 37), (6, 37), (4, 38), (2, 39))):       # 항구 마을 맨 아랫줄: 바다 = 0~7칸 · 37~39칸
+        m.fill(0, y, l, y, '~'); m.fill(r, y, 39, y, '~')
+    m.fill(0, 4, 39, 5, 'T'); m.fill(16, 4, 20, 5, '.')
+    m.fill(0, 6, 1, 51 + O, 'T'); m.fill(38, 6, 39, 51 + O, 'T'); m.fill(0, 50 + O, 39, 51 + O, 'T')
+    m.fill(17, 4, 19, 51 + O, 'p'); m.fill(17, 4, 19, 4, 'h')
+    # 시청 (큰 건물) · 체육관 2 (돔). 옆으로 뻗은 길은 나무 벽에서 한 칸 띄움
+    F(3, 14, 36, 16, 'p')
+    place('grand', 3, 13, door=8, name='cityhall', wt=11)
+    m.put(9, 13 + O, 'D'); m.doors[f'9,{13 + O}'] = 'cityhall'            # 아치 문이 둘 (한 칸 간격)
     F(7, 14, 9, 14, 'p')
-    m.place('gymA', 24, 13, door=27, name='gym3', wt=6, dx=10)
-    m.sign(23, 13, 'gym3')
-    F(31, 4, 36, 12, '.'); F(32, 5, 36, 6, 'f'); F(32, 9, 36, 10, 'f')
+    place('gym', 25, 13, door=27, name='gym2')
+    for y in (11, 12, 13):
+        prop('bush', 24, y, 'b'); prop('bush', 30, y, 'b')
+    sign(23, 13, 'gym2')
+    F(32, 5, 36, 6, 'f'); F(32, 9, 36, 10, 'f')
     for x in (15, 21):
         for y in (4, 8, 12):
-            m.prop('lamp', x, y, 'L')
-    m.sign(14, 13, 'fr')                    # 프랑스어
-    # 분수 광장
-    F(10, 17, 26, 27, 'p')
-    m.place('fountain', 17, 23, wt=3, solid_rows=3, name='fountain')
-    for (x, y) in ((11, 18), (25, 18), (11, 26), (25, 26)):
-        m.prop('lamp', x, y, 'L')
-    for (x, y) in ((13, 20), (23, 20), (13, 24), (23, 24)):
-        m.prop('bush', x, y, 'b')
+            prop('lamp', x, y, 'L')
+    sign(14, 13, 'fr')                      # 프랑스어
+    # 분수 광장: 큰길 가운데 (18칸) 를 축으로 좌우 대칭 (13~23칸) — 왼쪽 큰 집과 한 칸 떨어짐
+    F(13, 17, 23, 27, 'p')
+    place('fountain', 17, 23, wt=3, solid_rows=3, name='fountain')
+    for (x, y) in ((13, 18), (23, 18), (13, 26), (23, 26)):
+        prop('lamp', x, y, 'L')
+    for (x, y) in ((15, 20), (21, 20), (15, 24), (21, 24)):
+        prop('bush', x, y, 'b')
     # 왼쪽 큰 집 · 오른쪽 창문 건물 (밤에 창이 깜빡임)
-    F(2, 28, 37, 30, 'p')
-    m.place('tanbig', 3, 26, door=7, name='apart1', wt=9, solid_rows=5)
+    F(3, 28, 36, 30, 'p')
+    place('tanbig', 3, 26, door=7, name='apart1', wt=9, solid_rows=5)
     F(6, 27, 8, 27, 'p')
-    px, py = m.place('greytall', 30, 26, door=32, name='morse', wt=5, solid_rows=6, dx=4)
+    px, py = place('greytall', 30, 26, door=32, name='morse', wt=5, solid_rows=6, dx=4)
     F(31, 27, 33, 27, 'p')
     m.morse = {'x': px, 'y': py, 'wins': city_draw.MORSE_WINS}
-    m.sign(29, 26, 'morse')
+    sign(29, 26, 'morse')
     # 아래 주택가
-    F(2, 39, 37, 41, 'p')
-    m.place('grey', 3, 38, door=5, name='house4', wt=5, solid_rows=4, dx=-1)
-    m.place('tansmall', 9, 38, door=11, name='house5', wt=6, solid_rows=4, dx=-4)
-    m.place('center', 22, 38, door=24, name='center2', wt=5, dx=-3)
-    m.place('house', 28, 38, door=30, name='house6', wt=5, dx=8)
-    m.place('houseS', 33, 38, door=34, name='house7', wt=4, solid_rows=3, dx=1)
-    F(2, 31, 16, 33, '.'); F(20, 31, 37, 33, '.')
-    # 공원 (아래 왼쪽) — 철 울타리 · 꽃
-    F(3, 43, 15, 48, '.'); F(4, 44, 7, 45, 'f'); F(11, 46, 14, 47, 'f')
-    for x in (3, 9, 15):
-        m.put(x, 43, 'T') if x != 9 else None
-    m.objs.append(('ifence', 21 * TS, 43 * TS - 4, 43 * TS)); F(21, 43, 34, 43, 'X')
-    F(21, 44, 36, 48, '.'); F(23, 45, 26, 46, 'f'); F(30, 46, 33, 47, 'f')
+    F(3, 39, 36, 41, 'p')
+    place('grey', 3, 38, door=5, name='house4', wt=5, solid_rows=4, dx=-1)
+    place('tansmall', 9, 38, door=11, name='house5', wt=6, solid_rows=4, dx=-4)
+    place('center', 22, 38, door=24, name='center2', wt=5, dx=-3)
+    place('house', 28, 38, door=30, name='house6', wt=5, dx=8)
+    place('houseS', 33, 38, door=34, name='house7', wt=4, solid_rows=3, dx=1)
+    # 공원 (아래) — 꽃밭 (큰길을 축으로 대칭)
+    F(4, 44, 7, 45, 'f'); F(11, 46, 14, 47, 'f'); F(22, 46, 25, 47, 'f'); F(29, 44, 32, 45, 'f')
     for (x, y) in ((16, 34), (20, 34), (16, 44), (20, 44)):
-        m.prop('lamp', x, y, 'L')
-    m.sign(20, 42, 'park')
+        prop('lamp', x, y, 'L')
+    sign(21, 42, 'park')
     # 사람
-    m.npc('lore', 15, 25); m.npc('oldman', 21, 19); m.npc('girl', 12, 22)
-    m.npc('trainer3', 22, 29); m.npc('trainer4', 8, 40); m.npc('giver2', 27, 45)
-    m.npc('clerk', 10, 15); m.npc('walker', 30, 16)
-    m.warps = {'17,0': 'north', '18,0': 'north', '19,0': 'north', '17,51': 'south', '18,51': 'south', '19,51': 'south'}
+    npc('lore', 15, 25); npc('oldman', 22, 19); npc('girl', 12, 22)
+    npc('trainer3', 22, 29); npc('trainer4', 8, 40); npc('giver2', 27, 45)
+    npc('clerk', 10, 15); npc('walker', 30, 16)
+    m.warps = {'17,0': 'north', '18,0': 'north', '19,0': 'north', f'17,{51 + O}': 'south', f'18,{51 + O}': 'south', f'19,{51 + O}': 'south'}
     return m
 
 
-# ───────────────────────── 3. 학교 앞 거리 (직접 찍은 도트: 체육관 · 집 · 센터 · 학교) ─────────────────────────
+# ───────────────────────── 3. 학교 앞 거리 (직접 찍은 도트: 체육관 · 집 · 학교) ─────────────────────────
 def school():
     m = Map('citySchool', '합스 시티 · 학교 앞 거리', 40, 58)
     F = m.fill
     F(0, 0, 39, 1, 'T'); F(0, 2, 1, 57, 'T'); F(38, 2, 39, 57, 'T'); F(0, 56, 39, 57, 'T')
     F(17, 0, 19, 36, 'p')
-    gyms = [('gym4', 6, 9), ('gym5', 28, 9), ('gym6', 6, 21), ('gym7', 28, 21), ('gym8', 6, 33)]
+    # 체육관 3~8: 왼쪽 → 오른쪽, 위 → 아래 순서 (갈수록 강함)
+    gyms = [('gym3', 6, 9), ('gym4', 28, 9), ('gym5', 6, 21), ('gym6', 28, 21), ('gym7', 6, 33), ('gym8', 28, 33)]
     for (name, x, by) in gyms:
         F(3, by + 1, 36, by + 3, 'p')
         m.place('gym', x, by, door=x + 2, name=name)
         for y in (by - 2, by - 1, by):
             m.prop('bush', x - 1, y, 'b'); m.prop('bush', x + 5, y, 'b')
         m.sign(x - 2 if x < 20 else x + 6, by, name)
-    m.place('center', 28, 33, door=30, name='center3', wt=5, dx=-3)
     # 집 (사이사이)
     m.place('house', 12, 9, door=14, name='house8', wt=5, dx=8)
     m.place('houseS', 22, 9, door=23, name='house9', wt=4, solid_rows=3, dx=1)
     m.place('houseW', 21, 21, door=None, wt=6, solid_rows=3, dx=1)
     m.place('house', 11, 21, door=13, name='house10', wt=5, dx=8)
     m.place('houseS', 22, 33, door=23, name='house11', wt=4, solid_rows=3, dx=1)
+    m.place('house', 12, 33, door=14, name='house12', wt=5, dx=8)
     for (x, y) in ((16, 5), (20, 5), (16, 17), (20, 17), (16, 29), (20, 29)):
         m.prop('lamp', x, y, 'L')
     F(3, 14, 15, 15, 'f', only='.'); F(21, 26, 36, 27, 'f', only='.')

@@ -943,8 +943,8 @@ for (const m of Object.values(MAPS)) {
 // ── 0068 합스 시티: 사파리존 남쪽 출구 (입구 아래 길 끝) → 항구 마을 → 시가지 → 학교 앞 거리 · 체육관 8곳 내부 ──
 //   지도 그림 · 칸 = tools/build_city.py (safari-city.js). 사람 · 대사 = city.js. kind 'city' (바깥) · 'gym' (체육관 안): 야생 포켓몬 없음
 const CITY_LINK = { cityHarbor: { north: ['safari', 0, 50, 'up'], south: ['cityDown', 0, 1, 'down'] },
-  cityDown: { north: ['cityHarbor', 0, 58, 'up'], south: ['citySchool', 0, 1, 'down'] }, citySchool: { north: ['cityDown', 0, 50, 'up'] } };
-const GYM_TOWN = { gym1: 'cityHarbor', gym2: 'cityHarbor', gym3: 'cityDown', gym4: 'citySchool', gym5: 'citySchool', gym6: 'citySchool', gym7: 'citySchool', gym8: 'citySchool' };
+  cityDown: { north: ['cityHarbor', 0, 58, 'up'], south: ['citySchool', 0, 1, 'down'] }, citySchool: { north: ['cityDown', 0, 52, 'up'] } };
+const GYM_TOWN = { gym1: 'cityHarbor', gym2: 'cityDown', gym3: 'citySchool', gym4: 'citySchool', gym5: 'citySchool', gym6: 'citySchool', gym7: 'citySchool', gym8: 'citySchool' };
 for (const [id, c] of Object.entries(CITY)) {
   const m = MAPS[id] = { name: c.name, kind: c.kind, zone: null, rows: c.rows, warps: {}, signs: {}, npcs: [], legends: [], art: c.art, doors: c.doors, citySigns: c.signs, pts: c.pts, morse: c.morse || null };
   for (const [k, side] of Object.entries(c.warps)) {

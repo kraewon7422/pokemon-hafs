@@ -1,3 +1,4 @@
+// city v2 (2026-12-20, 0070) — v2: 시장 상인 (합스 코인으로 사기) · 체육관 순서 (1 항구 · 2 시가지 · 3~8 학교 앞 거리) · 상대 레벨 / v1: .work/old/city_v70.js
 // city v1 (2026-12-20, 0068) — 합스 시티 (사파리존 남쪽 출구 너머 도시): 사람 · 문 · 표지판 · 트레이너/관장 배틀 · 롤콜 · 괴담 · 밤낮
 //   지도 그림 · 칸 = tools/build_city.py 가 만든 img/city/*.png + safari-city.js (safari-maps.js 가 MAPS 에 넣음)
 //   이 파일 = 누가 어디에 서서 무슨 말을 하는지 + 서버 함수 부르기. safari.js 가 api { talk, choose, ask, go } 를 넘겨 줌.
@@ -97,35 +98,35 @@ export async function refreshCity(force = false) {
 
 // ── 체육관 8곳: 타입 · 관장 (모두 '아래 트레이너 스쿨' 졸업생) ──
 const GYMS = {
-  gym1: { type: '물', map: 'cityHarbor', leader: '해나', spr: 11, tspr: [7, 8, 4],
+  gym1: { type: '물', map: 'cityHarbor', lv: 44, n: 4, leader: '해나', spr: 11, tspr: [7, 8, 4],
     before: ['어서 와! 나는 항구 체육관 관장 해나.', '저 아래 트레이너 스쿨 다닐 때는 새벽마다 수영장에서 살았지. 그때 익힌 물살, 한번 받아 볼래?'],
     win: ['후아… 시원하게 졌다! 파도를 타는 법을 아는구나.', '스쿨 후배들이 요즘 이렇게 강하다니, 선배로서 뿌듯한걸.'],
     after: ['다음 체육관도 힘내! 바다는 언제나 네 편이야.'] },
-  gym2: { type: '격투', map: 'cityHarbor', leader: '무진', spr: 3, tspr: [10, 13, 16],
+  gym2: { type: '격투', map: 'cityDown', lv: 46, n: 4, leader: '무진', spr: 3, tspr: [10, 13, 16],
     before: ['도장에 들어올 땐 인사부터! …좋아, 자세가 됐군.', '스쿨 체육대회 줄다리기에서 3년 내내 맨 앞에 섰던 무진이다. 온 힘으로 와라!'],
     win: ['크윽… 깨끗한 한 판이었다!', '힘만으로는 안 된다는 걸, 스쿨 시절 선생님께 배웠는데… 오늘 네게 다시 배웠다.'],
     after: ['수련은 매일 조금씩이다. 급식도 남기지 말고!'] },
-  gym3: { type: '고스트', map: 'cityDown', leader: '새벽', spr: 14, tspr: [9, 15, 12],
+  gym3: { type: '고스트', map: 'citySchool', lv: 48, n: 4, leader: '새벽', spr: 14, tspr: [9, 15, 12],
     before: ['…쉿. 여긴 영혼의 탑이야. 발소리를 줄여 줘.', '스쿨 기숙사에서 롤콜 뒤에 몰래 괴담을 모으던 게 나야. 밤의 포켓몬을 보여 줄게.'],
     win: ['…사라지는 건 내 쪽이었네.', '밤에 깜빡이는 창문 얘기, 들어 봤어? 그 소문… 꽤 오래된 거야.'],
     after: ['어두운 곳일수록 천천히 걸어. 그게 요령이야.'] },
-  gym4: { type: '불꽃', map: 'citySchool', leader: '노을', spr: 10, tspr: [4, 7, 13],
+  gym4: { type: '불꽃', map: 'citySchool', lv: 50, n: 5, leader: '노을', spr: 10, tspr: [4, 7, 13],
     before: ['뜨겁지? 여기 바닥은 식을 날이 없어!', '스쿨 축제 때 무대 조명 담당이었던 노을이야. 제일 뜨거운 순간을 만들어 보자!'],
     win: ['와, 다 타 버렸다… 완패야!', '축제 마지막 밤 불꽃놀이 같았어. 이런 배틀, 오랜만이야.'],
     after: ['열정은 꺼지지 않게, 가끔은 쉬어 가면서!'] },
-  gym5: { type: '풀', map: 'citySchool', leader: '이든', spr: 12, tspr: [6, 16, 10],
+  gym5: { type: '풀', map: 'citySchool', lv: 52, n: 5, leader: '이든', spr: 12, tspr: [6, 16, 10],
     before: ['온실에 온 걸 환영해. 꽃은 밟지 말아 줘.', '스쿨 뒷산 산책로를 매일 걷던 이든이야. 느긋해 보여도 뿌리는 깊단다.'],
     win: ['후후, 훌륭하게 꺾였네.', '시험 기간에 지치면 스쿨 뒷산에 가 보렴. 바람이 답을 알려 줄 때가 있어.'],
     after: ['천천히 자라는 나무가 오래 간단다.'] },
-  gym6: { type: '전기', map: 'citySchool', leader: '찬솔', spr: 13, tspr: [1, 5, 18],
+  gym6: { type: '전기', map: 'citySchool', lv: 54, n: 5, leader: '찬솔', spr: 13, tspr: [1, 5, 18],
     before: ['찌릿! 조심해, 울타리에 전기가 흘러.', '스쿨 과학 동아리에서 밤새 회로를 굽던 찬솔이야. 내 계산이 맞는지 볼까?'],
     win: ['계산 밖이야…! 완전히 감전됐어.', '동아리방에서 친구들이랑 뭔가 만들던 밤이 제일 재밌었지. 너도 그런 친구들 있지?'],
     after: ['실패한 실험도 기록해 둬. 그게 제일 큰 자산이야.'] },
-  gym7: { type: '페어리', map: 'citySchool', leader: '루나', spr: 15, tspr: [8, 9, 6],
+  gym7: { type: '페어리', map: 'citySchool', lv: 57, n: 6, leader: '루나', spr: 15, tspr: [8, 9, 6],
     before: ['어서 와, 별빛 정원에 온 걸 환영해.', '스쿨에서 외국어를 다섯 개나 배웠더니, 포켓몬의 속삭임까지 들리더라. 요정들의 춤, 따라올 수 있겠니?'],
     win: ['어머, 내 요정들이 네 편을 들고 싶어 하네.', '말이 달라도 마음은 통해. 도시 곳곳의 외국어 표지판, 다 읽어 봤니?'],
     after: ['반짝이는 건 별만이 아니야. 네가 방금 보여 줬잖아.'] },
-  gym8: { type: '드래곤', map: 'citySchool', leader: '용준', spr: 17, tspr: [3, 18, 11],
+  gym8: { type: '드래곤', map: 'citySchool', lv: 60, n: 6, leader: '용준', spr: 17, tspr: [3, 18, 11],
     before: ['마지막 체육관에 온 걸 환영한다.', '저 아래 스쿨의 1기 졸업생, 용준이다. 그 문을 나선 뒤로 진 적이 손에 꼽지.', '후배여, 네 모든 것을 보여 다오!'],
     win: ['…훌륭하다. 용의 포효도 네 앞에서는 잦아드는군.', '스쿨 정문 앞에 서 보았느냐? 지금도 안에서는 새 트레이너들이 자라고 있다. 너처럼 말이지.'],
     after: ['정상에 올라도 배움은 끝나지 않는다. 또 오너라.'] },
@@ -168,15 +169,17 @@ const NPCS = {
     { id: 'rollcall', pt: 'rollcall', spr: 2, role: 'rollcall' },
     ...[7, 8, 10, 4, 13].map((spr, i) => ({ id: `lunch${i}`, pt: `lunch${i}`, spr, role: 'say', lines: lunchLines(i) })),
     { id: 'booth', pt: 'booth', spr: 12, role: 'say', lines: ['어서 와! 여긴 축제의 왓슨과 덱피 부스를 본떠 만든 미니어처 부스야.', '파란 천막, 판매대, 바구니까지 똑같이 줄여 놨지. 진짜 부스는 축제장에 있으니 꼭 들러 줘!'] },
-    { id: 'seller', pt: 'seller', spr: 5, role: 'say', lines: ['싱싱한 나무열매 있어요! …아, 구경만 해도 괜찮아.'] },
+    { id: 'shop1', pt: 'shop1', spr: 5, role: 'shop', name: '약 상인', lines: ['어서 와! 상처약부터 회복약까지, 여행길에 필요한 약은 다 있어.'] },
+    { id: 'shop2', pt: 'shop2', spr: 8, role: 'shop', name: '열매 상인', lines: ['싱싱한 나무열매 있어요! 포켓몬에게 지니게 하면 배틀에서 든든하답니다.'] },
+    { id: 'shop3', pt: 'shop3', spr: 16, role: 'shop', name: '도구 상인', lines: ['귀한 물건만 골라 놨지. 값은 좀 나가도 제값을 한다고!'] },
     { id: 'granny', pt: 'granny', spr: 15, role: 'say', lines: ['이 시장은 항구가 생길 때부터 있었단다.', '밤에 배가 조용히 나가는 걸 보고 "항구의 그림자"라고들 하지. 호호.'] },
     { id: 'fisher', pt: 'fisher', spr: 0, role: 'say', lines: ['낚싯대를 드리우고 있으면 시간 가는 줄 몰라.', '사파리존 연못도 좋지만, 바다 냄새는 여기가 최고야.'] },
     { id: 'sailor', pt: 'sailor', spr: 5, role: 'say', lines: ['배는 해 지고 나서 떠나. 밤바다가 잔잔하거든.', '어두울 때 보면 그림자만 스르륵 움직이는 것 같대.'] },
-    { id: 'kid', pt: 'kid', spr: 7, role: 'say', lines: ['주황 지붕 건물은 전부 체육관이야! 이 도시에 여덟 개나 있대.', '다 이기면… 음, 엄청 대단한 사람이 되는 거야!'] },
+    { id: 'kid', pt: 'kid', spr: 7, role: 'say', lines: ['빨간 줄무늬 둥근 지붕 건물은 전부 체육관이야! 이 도시에 여덟 개나 있대.', '항구에 하나, 시가지에 하나, 학교 앞 거리에 여섯 개. 뒤로 갈수록 관장님이 강해진대.', '다 이기면… 음, 엄청 대단한 사람이 되는 거야!'] },
     { id: 'trainer1', pt: 'trainer1', spr: 11, role: 'trainer', name: '항구의 트레이너',
       before: ['바닷바람 맞으며 한 판 어때? 눈이 마주쳤으니 배틀이야!'], win: ['와, 파도처럼 밀렸네. 좋은 승부였어!'], after: ['항구 체육관은 바로 위쪽이야. 물 타입 조심해!'] },
     { id: 'trainer2', pt: 'trainer2', spr: 3, role: 'trainer', name: '등대지기',
-      before: ['등대 앞은 내 구역이지. 실력 좀 볼까?'], win: ['허허, 불빛보다 눈부신 실력이군.'], after: ['길을 잃으면 등대를 보렴. 남쪽으로 가면 시가지란다.'] },
+      before: ['등대 앞은 내 구역이지. 실력 좀 볼까?'], win: ['허허, 불빛보다 눈부신 실력이군.'], after: ['길을 잃으면 등대를 보렴. 모래사장을 지나 남쪽으로 가면 시가지란다.'] },
     { id: 'giver1', pt: 'giver1', spr: 6, role: 'gift', lines: ['처음 보는 얼굴이네! 합스 시티는 처음이지?', '이거 가져가. 체육관에 도전하려면 필요할 거야.'], again: ['상처약은 아껴 쓰지 말고, 필요할 때 바로 써!'] },
   ],
   cityDown: [
@@ -189,19 +192,19 @@ const NPCS = {
       before: ['우리 동네에 온 걸 환영해! 인사는 배틀로!'], win: ['환영 인사가 너무 과했나? 내가 졌네!'], after: ['아래로 내려가면 체육관 거리와 트레이너 스쿨이 나와.'] },
     { id: 'giver2', pt: 'giver2', spr: 8, role: 'gift', lines: ['공원에서 쉬는 중이야. 너도 좀 쉬어 가.', '이거, 포켓몬 기술이 바닥났을 때 써.'], again: ['공원 꽃이 예쁘지? 밤에는 가로등 아래가 명당이야.'] },
     { id: 'clerk', pt: 'clerk', spr: 1, role: 'say', lines: ['시청 직원입니다. 오늘 시청은 쉬는 날이에요.', '시청 문 옆 액자는 보셨나요? 옛날 등대지기들이 쓰던 모스 부호표랍니다.', '합스 시티 관광이라면 항구 시장, 분수 광장, 그리고 남쪽 체육관 거리를 추천합니다.'] },
-    { id: 'walker', pt: 'walker', spr: 13, role: 'say', lines: ['주황 지붕 체육관 관장님은 고스트 타입을 쓴대. 으스스해…'] },
+    { id: 'walker', pt: 'walker', spr: 13, role: 'say', lines: ['시가지 체육관 관장님은 격투 타입을 쓴대. 도장에서 기합 소리가 들려!'] },
   ],
   citySchool: [
     { id: 'grad', pt: 'grad', spr: 9, role: 'say', lines: ['오랜만에 모교에 와 봤어. 정문은 하나도 안 변했네.', '저기 왼쪽 표지판 옆에 내가 후배들한테 쓴 편지를 붙여 뒀어. 시간 나면 읽어 봐.'] },
     { id: 'freshman', pt: 'freshman', spr: 7, role: 'say', lines: ['나, 내년에 이 스쿨에 들어가는 게 꿈이야!', '체육관 관장님들이 전부 여기 졸업생이래. 멋지지 않아?'] },
     { id: 'guard', pt: 'guard', spr: 0, role: 'say', lines: ['여기는 트레이너 스쿨 정문이란다.', '지금은 안에서 신입생을 뽑는 중이라 외부인은 못 들어가. 미안하구나.'] },
     { id: 'trainer5', pt: 'trainer5', spr: 3, role: 'trainer', name: '체육관 거리의 도전자',
-      before: ['나도 체육관 도전 중이야. 몸풀기 상대가 되어 줘!'], win: ['몸풀기는커녕 완전히 풀려 버렸네…'], after: ['불꽃 체육관은 왼쪽 위, 풀 체육관은 오른쪽 위야.'] },
+      before: ['나도 체육관 도전 중이야. 몸풀기 상대가 되어 줘!'], win: ['몸풀기는커녕 완전히 풀려 버렸네…'], after: ['맨 위 왼쪽이 고스트, 오른쪽이 불꽃 체육관이야. 아래로 갈수록 강해지니 순서대로 도전해!'] },
     { id: 'trainer6', pt: 'trainer6', spr: 12, role: 'trainer', name: '스쿨 지망생',
-      before: ['스쿨 입학시험 대비 중이야. 실전 연습 부탁해!'], win: ['우와, 합격선이 이렇게 높은 거야…?'], after: ['전기 체육관은 울타리 틈을 잘 봐야 한대.'] },
+      before: ['스쿨 입학시험 대비 중이야. 실전 연습 부탁해!'], win: ['우와, 합격선이 이렇게 높은 거야…?'], after: ['가운데 줄 왼쪽이 풀, 오른쪽이 전기 체육관이야. 전기 체육관은 울타리 틈을 잘 봐야 한대.'] },
     { id: 'trainer7', pt: 'trainer7', spr: 16, role: 'trainer', name: '드래곤 조련사',
       before: ['마지막 체육관 앞을 그냥 지나갈 수는 없지. 나를 넘어 봐!'], win: ['대단해… 관장님께 도전할 자격이 충분해.'], after: ['용준 관장님은 스쿨 1기 졸업생이셔. 각오하고 들어가!'] },
-    { id: 'giver3', pt: 'giver3', spr: 15, role: 'gift', lines: ['체육관 다섯 곳이 한 거리에! 여긴 도전자들의 거리야.', '이거 받아. 연달아 도전하려면 든든해야지.'], again: ['센터는 오른쪽 아래에 있어. 무리하지 마!'] },
+    { id: 'giver3', pt: 'giver3', spr: 15, role: 'gift', lines: ['체육관 여섯 곳이 한 거리에! 여긴 도전자들의 거리야.', '이거 받아. 연달아 도전하려면 든든해야지.'], again: ['마지막 두 체육관은 만만치 않대. 약은 항구 시장에서 살 수 있어!'] },
     { id: 'jogger', pt: 'jogger', spr: 10, role: 'say', lines: ['헉, 헉… 스쿨 담장을 따라 한 바퀴 도는 중이야.', '정문은 남쪽이야. 이 길을 따라 쭉 내려가면 돼.'] },
     { id: 'artist', pt: 'artist', spr: 14, role: 'say', lines: ['스쿨 건물을 그리는 중이야. 주황빛 벽이 노을이랑 잘 어울리거든.', '해 질 무렵에 와 봐. 도시 전체가 물들어.'] },
   ],
@@ -215,7 +218,7 @@ for (const [gid, G] of Object.entries(GYMS)) {
     { id: `${gid}v`, pt: 'trainer3', spr: G.tspr[2], role: 'trainer', name: `${G.type} 체육관 트레이너`, before: ['관장님께 가려면 나부터 넘어야 해!'], win: ['졌다… 관장님은 바로 저 안쪽이야.'], after: [`${G.leader} 관장님은 스쿨 시절부터 유명했대. 마음 단단히 먹어!`] },
     { id: `${gid}g`, pt: 'guide', spr: 1, role: 'say', lines: () => (wins.has(gid)
       ? [`관장 ${G.leader}님을 이겼구나! 정말 대단해.`]
-      : [`여기는 ${G.type} 체육관! 관장 ${G.leader}님은 가장 안쪽에 계셔.`, `${G.type} 타입에 강한 포켓몬을 데려오면 한결 쉬울 거야. 배틀은 양쪽 모두 Lv.50으로 맞춰서 해.`]) },
+      : [`여기는 ${G.type} 체육관! 관장 ${G.leader}님은 가장 안쪽에 계셔.`, `${G.type} 타입에 강한 포켓몬을 데려오면 한결 쉬울 거야.`, `배틀에서 네 포켓몬은 모두 Lv.50으로 맞춰져. 관장님 포켓몬은 Lv.${G.lv}에 ${G.n}마리니까 준비 단단히 해!`]) },
   ];
 }
 for (const [id, list] of Object.entries(NPCS)) {
@@ -227,7 +230,8 @@ for (const [id, list] of Object.entries(NPCS)) {
 const gymSign = (gid) => { const G = GYMS[gid]; return [`합스 시티 ${G.type} 체육관`, `관장 ${G.leader} — "${{ 물: '파도를 타는 수영부 선배', 격투: '기합 넘치는 도장 사범', 고스트: '괴담을 모으는 밤의 길잡이', 불꽃: '축제의 무대를 달구던 사람', 풀: '뒷산을 걷는 느긋한 정원사', 전기: '밤샘 회로의 발명가', 페어리: '다섯 언어로 속삭이는 별빛 정원사', 드래곤: '스쿨의 첫 졸업생' }[G.type]}"`]; };
 const SIGNS = {
   town: ['합스 시티 · 항구 마을', '↑ 사파리존   ← 시장   → 급식실 · 부두   ↓ 시가지 · 트레이너 스쿨'],
-  market: ['항구 시장 — 왓슨과 덱피 부스 미니어처가 있는 곳'],
+  market: ['항구 시장 — 왓슨과 덱피 부스 미니어처가 있는 곳', '파란 천막의 상인들에게 말을 걸면 합스 코인으로 물건을 살 수 있습니다.'],
+  hall: ['합스 시티 회관 — 공연 · 전시 안내는 문 앞 게시판에'],
   cafeteria: ['급식실 — 식사 시간에는 한 줄로 서 주세요.', '금요일 저녁에는 가끔 특식이 나옵니다.'],
   morse: ['오래된 건물이다. 벽에 작은 글씨가 있다.', '"창문을 보시오. 짧은 빛과 긴 빛이 말을 건다."', '(시청 앞 액자에 빛을 읽는 방법이 적혀 있다고 한다.)'],
   park: ['시민 공원 — 꽃을 꺾지 마세요.   ↓ 체육관 거리 · 트레이너 스쿨'],
@@ -246,7 +250,9 @@ const LETTER = ['표지판 옆에 편지가 붙어 있다. 「후배들에게」
 const DOORS = {
   school: ['Hankuk Academy of Foreign Studies라고 써있다. 지금은 안에서 신입생을 뽑고 있는 듯하다... 들어가지 말자.'],
   center: ['포켓몬 센터다. 문에 쪽지가 붙어 있다.', '"점검 중입니다. 회복은 가방의 회복약을 써 주세요."'],
-  mart: ['프렌들리숍이다. "재고 정리 중"이라고 쓰여 있다.'],
+  mart: ['프렌들리숍이다. "재고 정리 중 — 물건은 아래 항구 시장에서 팝니다"라고 쓰여 있다.'],
+  hall: ['합스 시티 회관이다. 문에 "오늘 공연 없음"이라고 붙어 있다.', '안에서 누군가 악기 연습을 하는 소리가 들린다.'],
+  lighthouse: ['돌로 만든 작은 등대다. 밤이 되면 창에 불이 켜진다.', '"돌아오는 배들이 길을 잃지 않기를." 이라고 새겨져 있다.'],
   cafeteria: ['급식실 문이다. 줄을 서서 차례를 기다리자.'],
   warehouse: ['항구 창고다. 굳게 잠겨 있다.'],
   cityhall: ['합스 시티 시청이다. 오늘은 쉬는 날인 것 같다.', '문 옆에 액자가 걸려 있다. 「빛으로 말하는 법 — 모스 부호표」',
@@ -295,6 +301,7 @@ export async function cityTalk(n, api) {
     return api.talk(r ? d.again : ['(인터넷이 연결되면 다시 말을 걸어 보자.)']);
   }
   if (d.role === 'rollcall') return rollcall(api);
+  if (d.role === 'shop') return shop(d, api);
   if (d.role === 'lore') return lore(api);
   return battle(d, api);
 }
@@ -325,7 +332,33 @@ async function battle(d, api) {
       ? `${d.name}에게서 ${r.item_name}${r.move ? ` 「${r.move}」` : ''}${josa(r.move || r.item_name, '을', '를').slice(-1)} 받았다!`
       : `${r.item_name} ${r.qty}개를 받았다!`);
   }
+  if (r.first && r.coin > 0) lines.push(`합스 코인 ${r.coin}개를 받았다! (가진 코인 ${r.coins}개 — 항구 시장에서 쓸 수 있다)`);
   await api.talk(lines);
+}
+
+// 시장 상인: 합스 코인 (도시 승부에서 처음 이길 때 · 롤콜 출석으로 얻음) 으로 물건을 삼. 값 · 코인 셈 = 서버 (0070)
+async function shop(d, api) {
+  await api.talk(d.lines);
+  if (!S.online) return api.talk(['(인터넷이 연결되면 물건을 살 수 있다.)']);
+  let st = null;
+  try { st = await rpc('city_shop', { p_npc: d.id }, { retries: 1 }); } catch (e) { return api.talk([errorText(e.message)]); }
+  if (!st?.items?.length) return api.talk(['오늘은 물건이 다 떨어졌네. 다음에 또 와 줘!']);
+  for (;;) {
+    const items = [...st.items.map((it) => ({ name: it.name, sub: it.desc || '', mark: `${it.price}코인` })), { name: '그만두기' }];
+    const i = await api.choose(`무엇을 살까? (가진 합스 코인 ${st.coins}개)`, items);
+    if (i == null || i < 0 || i >= st.items.length) return api.talk(['또 와 줘!']);
+    const it = st.items[i];
+    if (st.coins < it.price) { sfx.error(); await api.talk([`코인이 모자라네. ${it.name}${josa(it.name, '은', '는').slice(-1)} ${it.price}코인이야.`, '트레이너나 관장과의 승부에서 처음 이기면 합스 코인을 받을 수 있어.']); continue; }
+    try {
+      const r = await rpc('city_buy', { p_npc: d.id, p_item: it.key, p_qty: 1 }, { retries: 0 });
+      st.coins = r.coins; sfx.select();
+      await api.talk([`${josa(r.item_name, '을', '를')} 샀다! (남은 코인 ${r.coins}개)`]);
+    } catch (e) {
+      sfx.error();
+      if (e.message === 'NO_COINS') { await api.talk(['코인이 모자라네. 승부에서 이기고 다시 와 줘!']); try { st = await rpc('city_shop', { p_npc: d.id }, { retries: 0 }); } catch { return; } }
+      else return api.talk([errorText(e.message)]);
+    }
+  }
 }
 
 // 롤콜: 사감 선생님 (도시 → 사파리존 입구). 밤 11:30~11:50 에만 출석 — 시각 판정은 서버
@@ -355,6 +388,6 @@ async function lore(api) {
   return api.talk(['흠, 뭔가 느낌이 부족한데... 더 알아내면 나에게 알려줘!']);
 }
 
-export const CITY_HINT = '합스 시티예요. 사람들에게 말을 걸고, 주황 지붕 체육관에 도전해 보세요!';
+export const CITY_HINT = '합스 시티예요. 사람들에게 말을 걸고, 둥근 지붕 체육관에 도전해 보세요!';
 export const GYM_HINT = '체육관이에요. 트레이너를 지나 가장 안쪽의 관장에게 도전하세요!';
 export const cityForTest = { state: () => cs, wins: () => [...wins], light: cityLight, NPCS, GYMS };
