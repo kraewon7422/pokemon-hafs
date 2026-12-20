@@ -87,6 +87,12 @@
 | 0071 | 합스 시티 3차: 트레이너 팀 2~4마리 (`city_npcs` 값만 바꿈) + 모래사장 · 사파리존 트레이너 11명 (`yadon` = 야돈 6마리). 새 함수 없음 |
 | 0072 | 대폭발 = 쓴 포켓몬 기절 (`moves.effect.self_ko` · `_bt_crash` + `_bt_move` · `_bt_ai` 에 한 줄씩 끼움) · `city_battle_start` 내 포켓몬 원래 레벨 (`fair` 끔) · 동굴/용의 굴 트레이너 `tcave` · `tden` |
 | 0073 | 대폭발 보완: 상대 특성 (불가사의부적 등) 에 막혀도 쓴 포켓몬 기절 (`_bt_move` 에 한 줄) |
+| 0074 | 합스 시티 이스터에그 서버 쪽: `city_egg` (밤의 배 그림자) · `city_lore_shadow` (두 번째 괴담 선물) · `_city_streak` (롤콜 연속) · 숨은 물건 hid1~4 · 운영자 `admin_clear_records` (괴담 · 오류 · 끝난 레이드 · 처리한 요청, "지우기" 입력) · `admin_record_counts` |
+| 0075 | 운영자 `admin_city_shop` · `admin_set_city_price` (합스 시티 시장 값) |
+| 0076 | 사파리존 숨은 물건 39곳 (`city_npcs` sh01~sh39, 동굴은 깊을수록 좋은 물건 · 더 많은 개수) |
+| 0077 | QR: 선생님 포켓몬을 다 모을 때까지 야생 안 나옴 (`_draw_line(q, uid)` · `_has_all_school` · 설정 `qr_teacher_first`) |
+| 0078 | 두 번째 괴담 선물은 계정당 한 번만 목록에 (`city_wins` 'eggprize') · 운영자 목록의 선물 수 계산 보완 |
+| 0078 | 두 번째 괴담 선물은 계정당 한 번만 운영자 목록에 (`city_wins` 'eggprize' 표시 · 기록을 지운 뒤에도 다시 안 올라옴) · 선물 수 계산 보완 |
 | 0068 | 합스 시티: `city_npcs` (팀 · 보상) · `city_wins` · `city_battles` · `city_lore` · `city_rollcall` + `city_battle_start` / `city_battle_claim` / `city_gift` / `city_state` / `city_rollcall` / `city_lore_tell` / `admin_city_lore`. 기존 배틀 함수는 안 건드림 |
 | `seed_pokemon.sql` | 진짜 포켓몬 자료 (종 · 기술 · 특성 · 도구 · 상성) — `tools/gen_pokemon.py` 가 만듦 |
 | `seed.sql` | 예전 데모 데이터 (임시 몬스터 시절의 선생님 · 샘플 퀴즈 · QR 24곳 + 전설 2곳) — 실전에는 안 씀 |

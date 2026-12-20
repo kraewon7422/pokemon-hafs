@@ -6,7 +6,7 @@
 import { MAPS } from './safari-maps.js';
 import { rpc, errorText } from './sb.js';
 import { sfx, bgmPush, bgmPreload } from './sfx.js';
-import { S } from './state.js';
+import { S, monById, monSp } from './state.js';
 import { josa } from './ui.js';
 
 const TS = 16;
@@ -63,6 +63,7 @@ const lampsOf = (m) => (m._lamps ||= m.rows.flatMap((r, y) => [...r].map((c, x) 
 // 도시 바깥 지도 위에: 하늘빛 + (밤) 가로등 불빛 + 깜빡이는 창문
 export function drawCityLight(g, m, camX, camY, VW, VH, now) {
   if (m.kind !== 'city') return;
+  drawShip(g, camX, camY, now); drawSparkles(g, m, camX, camY, now);
   const L = cityLight();
   if (L.a > 0.005) { g.fillStyle = `rgba(${L.rgb},${L.a.toFixed(3)})`; g.fillRect(0, 0, VW, VH); }
   if (m.morse) {            // 깜빡이는 창문: 낮에도 깜빡이고 (축제는 낮), 밤에는 더 환하게
@@ -96,39 +97,61 @@ export async function refreshCity(force = false) {
   try { cs = await rpc('city_state', {}); wins.clear(); for (const w of cs?.wins || []) wins.add(w); } catch { csAt = 0; }
 }
 
+// ── 0074 이스터에그: 이 기기에 남는 기억 (읽은 표지판 · 말 건 횟수) + 이번에 켠 동안의 횟수 ──
+const EGG_KEY = 'hafs.city.eggs';
+const egg = (() => { try { return JSON.parse(localStorage.getItem(EGG_KEY)) || {}; } catch { return {}; } })();
+const eggSave = () => { try { localStorage.setItem(EGG_KEY, JSON.stringify(egg)); } catch { /* 저장 못 해도 놀이는 계속 */ } };
+const seen = {};                                              // 이번에 켠 동안 사람마다 말 건 횟수
+const bump = (k) => (seen[k] = (seen[k] || 0) + 1);
+const SIGN5 = ['ja', 'zh', 'de', 'es', 'fr'];
+const kstDate = () => { const d = new Date(Date.now() + 9 * 3600e3); return { mo: d.getUTCMonth() + 1, day: d.getUTCDate() }; };
+const isNight = () => { const { h } = kstNow(); return h >= 19.4 || h < 6.2; };
+// 실제 시각에 따라 앞에 붙는 한마디 (없으면 null)
+function timeLine() {
+  const { h } = kstNow(), { mo, day } = kstDate();
+  if (h < 5) return '이 시간에 왜 밖에 있어? 약속의 글 받는다!';
+  if (h >= 23.25 && h < 23.5) return '빨리 들어가, 사감쌤 오신다!';
+  if (h >= 6 && h < 8) return '기상 음악 들었어? 아직도 귓가에 맴돌아…';
+  if (h >= 21 && h < 23.25) return '야자 끝났어? 오늘도 고생했다!';
+  if (mo === 12 && day === 22) return '오늘 축제래! 부스 다 돌았어?';
+  return null;
+}
+const timed = (lines) => () => [timeLine(), ...lines].filter(Boolean);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
 // ── 체육관 8곳: 타입 · 관장 (모두 '아래 트레이너 스쿨' 졸업생) ──
 const GYMS = {
   gym1: { type: '물', map: 'cityHarbor', lv: 44, n: 4, leader: '해나', spr: 11, tspr: [7, 8, 4],
     before: ['어서 와! 나는 항구 체육관 관장 해나.', '저 아래 트레이너 스쿨 다닐 때는 새벽마다 수영장에서 살았지. 그때 익힌 물살, 한번 받아 볼래?'],
-    win: ['후아… 시원하게 졌다! 파도를 타는 법을 아는구나.', '스쿨 후배들이 요즘 이렇게 강하다니, 선배로서 뿌듯한걸.'],
+    win: ['후아… 시원하게 졌다! 파도를 타는 법을 아는구나.', '스쿨 후배들이 요즘 이렇게 강하다니, 선배로서 뿌듯한걸.', '나 때는 롤콜이 11시였는데 말이야… 아, 선배 티 냈나?'],
     after: ['다음 체육관도 힘내! 바다는 언제나 네 편이야.'] },
   gym2: { type: '격투', map: 'cityDown', lv: 46, n: 4, leader: '무진', spr: 23, tspr: [10, 13, 16],
     before: ['도장에 들어올 땐 인사부터! …좋아, 자세가 됐군.', '스쿨 체육대회 줄다리기에서 3년 내내 맨 앞에 섰던 무진이다. 온 힘으로 와라!'],
-    win: ['크윽… 깨끗한 한 판이었다!', '힘만으로는 안 된다는 걸, 스쿨 시절 선생님께 배웠는데… 오늘 네게 다시 배웠다.'],
+    win: ['크윽… 깨끗한 한 판이었다!', '힘만으로는 안 된다는 걸, 스쿨 시절 선생님께 배웠는데… 오늘 네게 다시 배웠다.', '우리 기수 때는 체육대회가 끝나면 다 같이 급식실로 뛰었지. 요즘도 그러나?'],
     after: ['수련은 매일 조금씩이다. 급식도 남기지 말고!'] },
   gym3: { type: '고스트', map: 'citySchool', lv: 48, n: 4, leader: '새벽', spr: 14, tspr: [9, 15, 12],
     before: ['…쉿. 여긴 영혼의 탑이야. 발소리를 줄여 줘.', '스쿨 기숙사에서 롤콜 뒤에 몰래 괴담을 모으던 게 나야. 밤의 포켓몬을 보여 줄게.'],
-    win: ['…사라지는 건 내 쪽이었네.', '밤에 깜빡이는 창문 얘기, 들어 봤어? 그 소문… 꽤 오래된 거야.'],
+    win: ['…사라지는 건 내 쪽이었네.', '밤에 깜빡이는 창문 얘기, 들어 봤어? 그 소문… 꽤 오래된 거야.', '내가 다닐 땐 괴담이 일곱 개였는데, 요즘은 몇 개야?'],
     after: ['어두운 곳일수록 천천히 걸어. 그게 요령이야.'] },
   gym4: { type: '불꽃', map: 'citySchool', lv: 50, n: 5, leader: '노을', spr: 10, tspr: [4, 7, 13],
     before: ['뜨겁지? 여기 바닥은 식을 날이 없어!', '스쿨 축제 때 무대 조명 담당이었던 노을이야. 제일 뜨거운 순간을 만들어 보자!'],
-    win: ['와, 다 타 버렸다… 완패야!', '축제 마지막 밤 불꽃놀이 같았어. 이런 배틀, 오랜만이야.'],
+    win: ['와, 다 타 버렸다… 완패야!', '축제 마지막 밤 불꽃놀이 같았어. 이런 배틀, 오랜만이야.', '우리 때 축제는 운동장이 좁아 보일 정도였다니까. 라떼는 말이야… 미안, 미안.'],
     after: ['열정은 꺼지지 않게, 가끔은 쉬어 가면서!'] },
   gym5: { type: '풀', map: 'citySchool', lv: 52, n: 5, leader: '이든', spr: 12, tspr: [6, 16, 10],
     before: ['온실에 온 걸 환영해. 꽃은 밟지 말아 줘.', '스쿨 뒷산 산책로를 매일 걷던 이든이야. 느긋해 보여도 뿌리는 깊단다.'],
-    win: ['후후, 훌륭하게 꺾였네.', '시험 기간에 지치면 스쿨 뒷산에 가 보렴. 바람이 답을 알려 줄 때가 있어.'],
+    win: ['후후, 훌륭하게 꺾였네.', '시험 기간에 지치면 스쿨 뒷산에 가 보렴. 바람이 답을 알려 줄 때가 있어.', '선배들이 심은 나무가 아직 뒷산에 있을 거야. 우리 기수 나무는 제일 왼쪽!'],
     after: ['천천히 자라는 나무가 오래 간단다.'] },
   gym6: { type: '전기', map: 'citySchool', lv: 54, n: 5, leader: '찬솔', spr: 13, tspr: [1, 5, 18],
     before: ['찌릿! 조심해, 울타리에 전기가 흘러.', '스쿨 과학 동아리에서 밤새 회로를 굽던 찬솔이야. 내 계산이 맞는지 볼까?'],
-    win: ['계산 밖이야…! 완전히 감전됐어.', '동아리방에서 친구들이랑 뭔가 만들던 밤이 제일 재밌었지. 너도 그런 친구들 있지?'],
+    win: ['계산 밖이야…! 완전히 감전됐어.', '동아리방에서 친구들이랑 뭔가 만들던 밤이 제일 재밌었지. 너도 그런 친구들 있지?', '내 기수 동아리방 비밀번호, 아직 그대로려나….'],
     after: ['실패한 실험도 기록해 둬. 그게 제일 큰 자산이야.'] },
   gym7: { type: '페어리', map: 'citySchool', lv: 57, n: 6, leader: '루나', spr: 15, tspr: [8, 9, 6],
     before: ['어서 와, 별빛 정원에 온 걸 환영해.', '스쿨에서 외국어를 다섯 개나 배웠더니, 포켓몬의 속삭임까지 들리더라. 요정들의 춤, 따라올 수 있겠니?'],
-    win: ['어머, 내 요정들이 네 편을 들고 싶어 하네.', '말이 달라도 마음은 통해. 도시 곳곳의 외국어 표지판, 다 읽어 봤니?'],
+    win: ['어머, 내 요정들이 네 편을 들고 싶어 하네.', '말이 달라도 마음은 통해. 도시 곳곳의 외국어 표지판, 다 읽어 봤니?', '우리 기수는 전공어 시간마다 사전을 통째로 들고 다녔단다.'],
     after: ['반짝이는 건 별만이 아니야. 네가 방금 보여 줬잖아.'] },
   gym8: { type: '드래곤', map: 'citySchool', lv: 60, n: 6, leader: '용준', spr: 17, tspr: [3, 18, 11],
     before: ['마지막 체육관에 온 걸 환영한다.', '저 아래 스쿨의 1기 졸업생, 용준이다. 그 문을 나선 뒤로 진 적이 손에 꼽지.', '후배여, 네 모든 것을 보여 다오!'],
-    win: ['…훌륭하다. 용의 포효도 네 앞에서는 잦아드는군.', '스쿨 정문 앞에 서 보았느냐? 지금도 안에서는 새 트레이너들이 자라고 있다. 너처럼 말이지.'],
+    win: ['…훌륭하다. 용의 포효도 네 앞에서는 잦아드는군.', '스쿨 정문 앞에 서 보았느냐? 지금도 안에서는 새 트레이너들이 자라고 있다. 너처럼 말이지.', '1기 때는 건물이 하나뿐이었다. 지금 후배들은 복 받은 줄 알아라.'],
     after: ['정상에 올라도 배움은 끝나지 않는다. 또 오너라.'] },
 };
 const TR_LINE = {
@@ -169,36 +192,45 @@ const NPCS = {
     { id: 'rollcall', pt: 'rollcall', spr: 19, role: 'rollcall' },
     ...[7, 8, 10, 4, 13].map((spr, i) => ({ id: `lunch${i}`, pt: `lunch${i}`, spr, role: 'say', lines: lunchLines(i) })),
     { id: 'booth', pt: 'booth', spr: 12, role: 'say', lines: ['어서 와! 여긴 축제의 왓슨과 덱피 부스를 본떠 만든 미니어처 부스야.', '파란 천막, 판매대, 바구니까지 똑같이 줄여 놨지. 진짜 부스는 축제장에 있으니 꼭 들러 줘!'] },
-    { id: 'shop1', pt: 'shop1', spr: 2, role: 'shop', name: '약 상인', lines: ['어서 와! 상처약부터 회복약까지, 여행길에 필요한 약은 다 있어.'] },
+    { id: 'shop1', pt: 'shop1', spr: 2, role: 'shop', name: '약 상인', lines: ['어서 와! 상처약부터 회복약까지, 여행길에 필요한 약은 다 있어.', '쉬는 시간 10분 안에 매점을 다녀가는 게 기술이지. 줄은 종 치기 전에 서는 거야!'] },
     { id: 'shop2', pt: 'shop2', spr: 8, role: 'shop', name: '열매 상인', lines: ['싱싱한 나무열매 있어요! 포켓몬에게 지니게 하면 배틀에서 든든하답니다.'] },
-    { id: 'shop3', pt: 'shop3', spr: 16, role: 'shop', name: '도구 상인', lines: ['귀한 물건만 골라 놨지. 값은 좀 나가도 제값을 한다고!'] },
+    { id: 'shop3', pt: 'shop3', spr: 16, role: 'shop', name: '도구 상인', lines: ['귀한 물건만 골라 놨지. 값은 좀 나가도 제값을 한다고!', '손님, 특별히 500코인에 잉어킹을…', '…농담이야, 농담! 그런 건 안 팔아.'] },
     { id: 'granny', pt: 'granny', spr: 20, role: 'say', lines: ['이 시장은 항구가 생길 때부터 있었단다.', '밤에 배가 조용히 나가는 걸 보고 "항구의 그림자"라고들 하지. 호호.'] },
     { id: 'fisher', pt: 'fisher', spr: 1, role: 'say', lines: ['낚싯대를 드리우고 있으면 시간 가는 줄 몰라.', '사파리존 연못도 좋지만, 바다 냄새는 여기가 최고야.'] },
-    { id: 'sailor', pt: 'sailor', spr: 5, role: 'say', lines: ['배는 해 지고 나서 떠나. 밤바다가 잔잔하거든.', '어두울 때 보면 그림자만 스르륵 움직이는 것 같대.'] },
-    { id: 'kid', pt: 'kid', spr: 7, role: 'say', lines: ['빨간 줄무늬 둥근 지붕 건물은 전부 체육관이야! 이 도시에 여덟 개나 있대.', '항구에 하나, 시가지에 하나, 학교 앞 거리에 여섯 개. 뒤로 갈수록 관장님이 강해진대.', '다 이기면… 음, 엄청 대단한 사람이 되는 거야!'] },
+    { id: 'sailor', pt: 'sailor', spr: 5, role: 'say', lines: ['배는 해 지고 나서 떠나. 밤바다가 잔잔하거든.', '어두울 때 등대 광장 북쪽 끝에서 보면 그림자만 스르륵 움직이는 것 같대.'] },
+    { id: 'kid', pt: 'kid', spr: 7, role: 'say', lines: timed(['빨간 줄무늬 둥근 지붕 건물은 전부 체육관이야! 이 도시에 여덟 개나 있대.', '항구에 하나, 시가지에 하나, 학교 앞 거리에 여섯 개. 뒤로 갈수록 관장님이 강해진대.', '다 이기면… 음, 엄청 대단한 사람이 되는 거야!']) },
+    { id: 'club', pt: 'club', spr: 12, role: 'say', lines: ['축제 부스는 다 돌아봤어? 나는 왓슨이랑 덱피 부스가 제일 재밌더라.', '이 도시도 그 동아리 부원들이 한 땀 한 땀 찍어서 만들었대. 지나가다 보이면 꼭 들러 봐!'] },
     // 0071: 트레이너는 도시 길 위에 없음 — 모래사장에만 (자리 = tools/build_city.py 의 trainer1 · trainer2 · tbeach3)
     { id: 'trainer1', pt: 'trainer1', spr: 11, role: 'trainer', title: '물놀이 소년', name: '하준',
-      before: ['모래사장에서 눈이 마주쳤다? 그럼 배틀이지!'], win: ['으아, 파도처럼 밀렸네. 좋은 승부였어!'], after: ['항구 체육관은 마을 맨 위쪽이야. 물 타입 조심해!'] },
+      before: ['모래사장에서 눈이 마주쳤다? 그럼 배틀이지!'], win: ['으아, 파도처럼 밀렸네. 좋은 승부였어!'], after: ['모래사장에선 맨발이 최고야! 신발은 가방에 넣어 두라고.', '항구 체육관은 마을 맨 위쪽이야. 물 타입 조심해!'] },
     { id: 'trainer2', pt: 'trainer2', spr: 21, role: 'trainer', title: '낚시꾼', name: '동해',
       before: ['입질이 없어 심심하던 참이야. 한 판 어때?'], win: ['허허, 대어를 낚은 건 자네 쪽이구먼.'], after: ['모래사장을 지나 남쪽 돌계단으로 올라가면 시가지란다.'] },
     { id: 'tbeach3', pt: 'tbeach3', spr: 4, role: 'trainer', title: '모래성 장인', name: '소라',
-      before: ['내 모래성 밟지 마! …어, 트레이너네? 그럼 승부야!'], win: ['모래성도 배틀도 무너졌다…'], after: ['밤에 여기 서 있으면 배 그림자가 스르륵 지나가는 게 보여.'] },
+      before: ['내 모래성 밟지 마! …어, 트레이너네? 그럼 승부야!'], win: ['모래성도 배틀도 무너졌다…'], after: ['밤에 등대 광장 북쪽 끝, 바다 바로 앞에 서 있어 봐. 배 그림자가 스르륵 지나가는 게 보여.'] },
     { id: 'giver1', pt: 'giver1', spr: 6, role: 'gift', lines: ['처음 보는 얼굴이네! 합스 시티는 처음이지?', '이거 가져가. 체육관에 도전하려면 필요할 거야.'], again: ['상처약은 아껴 쓰지 말고, 필요할 때 바로 써!'] },
   ],
   cityDown: [
     { id: 'lore', pt: 'lore', spr: 14, role: 'lore' },
     { id: 'oldman', pt: 'oldman', spr: 0, role: 'say', lines: ['이 분수는 도시가 생길 때 세운 거라네.', '밤이 되면 가로등이 켜져서 더 근사하지. 한번 와서 보게.'] },
-    { id: 'girl', pt: 'girl', spr: 6, role: 'say', lines: ['시청 앞 표지판 봤어? 프랑스어로 쓰여 있더라.', '이 도시엔 일본어, 중국어, 독일어, 스페인어 표지판도 있대. 다 찾아볼 거야!'] },
+    { id: 'girl', pt: 'girl', spr: 6, role: 'say', lines: timed(['시청 앞 표지판 봤어? 프랑스어로 쓰여 있더라.', '이 도시엔 일본어, 중국어, 독일어, 스페인어 표지판도 있대. 다 찾아볼 거야!']) },
     { id: 'giver2', pt: 'giver2', spr: 8, role: 'gift', lines: ['공원에서 쉬는 중이야. 너도 좀 쉬어 가.', '이거, 포켓몬 기술이 바닥났을 때 써.'], again: ['공원 꽃이 예쁘지? 밤에는 가로등 아래가 명당이야.'] },
     { id: 'clerk', pt: 'clerk', spr: 1, role: 'say', lines: ['시청 직원입니다. 오늘 시청은 쉬는 날이에요.', '시청 문 옆 액자는 보셨나요? 옛날 등대지기들이 쓰던 모스 부호표랍니다.', '합스 시티 관광이라면 항구 시장, 분수 광장, 그리고 남쪽 체육관 거리를 추천합니다.'] },
-    { id: 'walker', pt: 'walker', spr: 13, role: 'say', lines: ['시가지 체육관 관장님은 격투 타입을 쓴대. 도장에서 기합 소리가 들려!'] },
+    { id: 'walker', pt: 'walker', spr: 13, role: 'say', lines: timed(['시가지 체육관 관장님은 격투 타입을 쓴대. 도장에서 기합 소리가 들려!']) },
+    { id: 'exam', pt: 'exam', spr: 9, role: 'say', lines: ['말 걸지 마… 내일 수학 시험이야.'] },
+    { id: 'tip', pt: 'tip', spr: 0, role: 'say', lines: () => [pick(['기술은 네 개까지 배울 수 있대!', '포켓몬이 쓰러지면 싸울 수 없대! 놀랍지?', '풀숲에 들어가면 야생 포켓몬이 나온대!', '가방에 든 물건은 꺼내서 쓸 수 있대!', '체육관 관장을 이기면 배지를 준대!']), '…다들 아는 얘기라고? 그래도 중요한 거란다.'] },
+    { id: 'lingo', pt: 'lingo', spr: 15, role: 'say', lines: () => [[
+      'こんにちは！ (일본어) 안녕하세요!', '你好！ (중국어) 안녕하세요!', 'Guten Tag! (독일어) 안녕하세요!', '¡Hola! (스페인어) 안녕!', 'Bonjour ! (프랑스어) 안녕하세요!',
+    ][(bump('lingoN') - 1) % 5], '말을 걸 때마다 다른 전공어로 인사하는 게 내 취미야.'] },
   ],
   citySchool: [
-    { id: 'grad', pt: 'grad', spr: 9, role: 'say', lines: ['오랜만에 모교에 와 봤어. 정문은 하나도 안 변했네.', '저기 왼쪽 표지판 옆에 내가 후배들한테 쓴 편지를 붙여 뒀어. 시간 나면 읽어 봐.'] },
+    { id: 'grad', pt: 'grad', spr: 9, role: 'say', lines: () => [...(cs?.gen ? [`오, ${cs.gen}기구나! 나는 한참 위 기수야. 반갑다, 후배!`] : []), '오랜만에 모교에 와 봤어. 정문은 하나도 안 변했네.', '저기 왼쪽 표지판 옆에 내가 후배들한테 쓴 편지를 붙여 뒀어. 시간 나면 읽어 봐.'] },
     { id: 'freshman', pt: 'freshman', spr: 7, role: 'say', lines: ['나, 내년에 이 스쿨에 들어가는 게 꿈이야!', '체육관 관장님들이 전부 여기 졸업생이래. 멋지지 않아?'] },
-    { id: 'guard', pt: 'guard', spr: 0, role: 'say', lines: ['여기는 트레이너 스쿨 정문이란다.', '지금은 안에서 신입생을 뽑는 중이라 외부인은 못 들어가. 미안하구나.'] },
+    { id: 'guard', pt: 'guard', spr: 0, role: 'say', lines: () => (SIGN5.every((k) => egg.signs?.[k])
+      ? ['도시의 외국어 표지판을 전부 읽고 왔다고?', '5개 국어를 다 읽었다고? 역시 이 스쿨 학생답네!']
+      : ['여기는 트레이너 스쿨 정문이란다.', '지금은 안에서 신입생을 뽑는 중이라 외부인은 못 들어가. 미안하구나.']) },
     { id: 'giver3', pt: 'giver3', spr: 15, role: 'gift', lines: ['체육관 여섯 곳이 한 거리에! 여긴 도전자들의 거리야.', '이거 받아. 연달아 도전하려면 든든해야지.'], again: ['맨 위 줄이 고스트 · 불꽃, 가운데 줄이 풀 · 전기, 아랫줄이 페어리 · 드래곤 체육관이야. 아래로 갈수록 강해져!', '마지막 두 체육관은 만만치 않대. 약은 항구 시장에서 살 수 있어!'] },
-    { id: 'jogger', pt: 'jogger', spr: 10, role: 'say', lines: ['헉, 헉… 스쿨 담장을 따라 한 바퀴 도는 중이야.', '정문은 남쪽이야. 이 길을 따라 쭉 내려가면 돼.'] },
+    { id: 'jogger', pt: 'jogger', spr: 10, role: 'say', lines: timed(['헉, 헉… 스쿨 담장을 따라 한 바퀴 도는 중이야.', '정문은 남쪽이야. 이 길을 따라 쭉 내려가면 돼.']) },
+    { id: 'parcel', pt: 'parcel', spr: 7, role: 'say', lines: ['택배 왔다는 문자 받았어? 나는 벌써 세 번째 확인하러 가는 중이야.', '세탁실 건조기는 지금 가면 자리 없을걸. 밤늦게 가는 게 요령이야.'] },
     { id: 'artist', pt: 'artist', spr: 14, role: 'say', lines: ['스쿨 건물을 그리는 중이야. 주황빛 벽이 노을이랑 잘 어울리거든.', '해 질 무렵에 와 봐. 도시 전체가 물들어.'] },
   ],
 };
@@ -316,10 +348,18 @@ const DOORS = {
 };
 const GYM_OF = Object.fromEntries(Object.keys(GYMS).map((g) => [g, [`${g}In`, ...MAPS[`${g}In`].pts.entry, 'up']]));
 
+let knocks = 0;                                              // 학교 문을 연달아 두드린 횟수
 export async function cityDoor(mapId, key, api) {
   const name = MAPS[mapId].doors?.[key]; if (!name) return;
   if (GYM_OF[name]) { sfx.select(); await api.go(GYM_OF[name]); return; }
-  await api.talk(DOORS[name.replace(/\d+$/, '')] || DOORS.house);
+  const kind = name.replace(/\d+$/, '');
+  knocks = kind === 'school' ? knocks + 1 : 0;
+  if (kind === 'school') {
+    const all8 = Object.keys(GYMS).every((g) => wins.has(g));
+    return api.talk([...DOORS.school, ...(all8 ? ['…문틈으로 누군가 박수를 치는 소리가 들린다.'] : knocks % 3 === 0 ? ["…안에서 '면접 중입니다' 하는 소리가 들린다."] : [])]);
+  }
+  if (kind === 'lighthouse') return api.talk([DOORS.lighthouse[0], isNight() ? '창의 불빛이 H… A… 처럼 깜빡이는 것 같다.' : '지금은 불이 꺼져 있다.', DOORS.lighthouse[1]]);
+  await api.talk(DOORS[kind] || DOORS.house);
 }
 export async function citySign(mapId, key, api) {
   const name = MAPS[mapId].citySigns?.[key]; if (!name) return;
@@ -329,6 +369,7 @@ export async function citySign(mapId, key, api) {
     if (r?.first && r.item_name) { sfx.select(); await api.talk([`편지 봉투 안에 ${josa(r.item_name, '이', '가')} 들어 있었다!`, `${josa(r.item_name, '을', '를')} 받았다!`]); }
     return;
   }
+  if (SIGN5.includes(name)) { (egg.signs ||= {})[name] = 1; eggSave(); }       // 외국어 표지판 5개를 다 읽으면 정문 수위 아저씨가 알아봄
   await api.talk(GYMS[name] ? gymSign(name) : SIGNS[name] || ['아무것도 쓰여 있지 않다.']);
 }
 async function gift(id) {
@@ -339,7 +380,13 @@ async function gift(id) {
 // ── 말 걸기 ──
 export async function cityTalk(n, api) {
   const d = n.city;
-  if (d.role === 'say') return api.talk(typeof d.lines === 'function' ? d.lines() : d.lines);
+  knocks = 0;
+  if (d.role === 'say') {
+    if (bump(`t:${d.id}`) === 20) return api.talk(['…할 말 다 했어.']);
+    await api.talk(typeof d.lines === 'function' ? d.lines() : d.lines);
+    if (d.id === 'lunch0') { await api.talk(['"야, 줄 서!"', '맨 뒤로 보내졌다…']); await api.go(['cityHarbor', 36, 27, 'left']); }   // 급식 줄 맨 앞 사람 = 새치기 금지
+    return;
+  }
   if (d.role === 'gift') {
     if (wins.has(d.id)) return api.talk(d.again);
     await api.talk(d.lines);
@@ -364,7 +411,9 @@ async function battle(d, api, n) {
   if (!cs && S.online) await refreshCity();                           // 도시에 들르기 전 (사파리존 트레이너) 에도 이긴 기록을 알고 있게
   bgmPreload('battle');                                                // 대화하는 동안 배틀 곡을 미리 풀어 둠 (화면이 바뀌자마자 나오게)
   if (wins.has(d.id)) {
-    await api.talk(d.after);
+    const extra = d.role === 'leader' ? ['…후배한테 졌다고 소문내지는 마.'] : [];
+    if (d.id === 'yadon') { egg.yadon = (egg.yadon || 0) + 1; eggSave(); if (egg.yadon % 10 === 0) extra.push('…사실 야도란은 무서워.'); }
+    await api.talk([...d.after, ...extra]);
     const i = await api.choose('한 번 더 배틀할까?', [{ name: '다시 배틀' }, { name: '그만두기' }]);
     if (i !== 0) return;
   } else {
@@ -375,12 +424,13 @@ async function battle(d, api, n) {
   const { openBattle, myTeam } = await import('./battle.js');
   const team = myTeam();
   if (!team.length) return api.talk([TEAM_NEED]);
+  if (d.id === 'yadon' && team.every((id) => monSp(monById(id))?.name === '야돈')) await api.talk(['어머, 네 포켓몬도 전부 야돈이잖아…!', '…너, 내 사람이구나.']);
   const music = bgmPush('battle');                                     // 0071: 대화가 끝나는 순간 (서버 답을 기다리지 않고) 배틀 음악부터
   let b; const out = {};
   try {
     try { b = await rpc('city_battle_start', { p_npc: d.id, p_mons: team }, { retries: 0 }); }
     catch (e) { sfx.error(); music.pop(); return api.talk([errorText(e.message)]); }
-    await openBattle(b, { foeName: fullName(d), bg: fieldOf(d), out });   // 배틀 화면 — 닫으면 돌아옴
+    await openBattle(b, { foeName: fullName(d), bg: fieldOf(d), out, noRun: !!GYMS[d.id.slice(0, 4)] });   // 체육관 승부는 도망 불가   // 배틀 화면 — 닫으면 돌아옴
   } finally { music.pop(); }
   if (out.wiped) {                                                     // 남은 포켓몬이 없음 → 눈앞이 캄캄 → 포켓몬센터 앞
     return api.whiteout(['눈앞이 캄캄해졌다...']);                     // 진 판은 받을 보상이 없음 (서버는 다음 배틀을 시작할 때 정리)
@@ -410,7 +460,7 @@ async function shop(d, api) {
   if (!st?.items?.length) return api.talk(['오늘은 물건이 다 떨어졌네. 다음에 또 와 줘!']);
   for (;;) {
     const items = [...st.items.map((it) => ({ name: it.name, sub: it.desc || '', mark: `${it.price}코인` })), { name: '그만두기' }];
-    const i = await api.choose(`무엇을 살까? (가진 합스 코인 ${st.coins}개)`, items);
+    const i = await api.choose('무엇을 살까?', items, `가진 합스 코인  ${st.coins}개`);
     if (i == null || i < 0 || i >= st.items.length) return api.talk(['또 와 줘!']);
     const it = st.items[i];
     if (st.coins < it.price) { sfx.error(); await api.talk([`코인이 모자라네. ${it.name}${josa(it.name, '은', '는').slice(-1)} ${it.price}코인이야.`, '트레이너나 관장과의 승부에서 처음 이기면 합스 코인을 받을 수 있어.']); continue; }
@@ -431,8 +481,11 @@ async function rollcall(api) {
   if (!S.online) return api.talk(['나는 사감이란다. (인터넷이 연결되면 다시 말을 걸어 보자.)']);
   let r = null;
   try { r = await rpc('city_rollcall', {}, { retries: 0 }); } catch (e) { return api.talk([errorText(e.message)]); }
-  if (r?.ok) { sfx.select(); return api.talk(['롤콜 시간이다! …응, 왔구나. 출석 확인!', '늦지 않고 와서 기특하구나. 이건 상이란다.', `${r.item_name} ${r.qty}개를 받았다!`, '자, 이제 방에 들어가서 푹 자렴.']); }
-  if (r?.why === 'done') return api.talk(['오늘 롤콜은 이미 했단다. 어서 들어가서 자렴!']);
+  const k = r?.streak || 0;
+  const streak = k >= 3 ? [`${k}일 연속 출석이구나! 사감 생활 중에 이런 학생은 드물단다.`] : k === 2 ? ['이틀 연속으로 제시간에 왔구나. 내일도 기대하마.'] : [];
+  if (r?.ok) { sfx.select(); return api.talk(['롤콜 시간이다! …응, 왔구나. 출석 확인!', ...streak, '늦지 않고 와서 기특하구나. 이건 상이란다.', `${r.item_name} ${r.qty}개를 받았다!`, '자, 이제 방에 들어가서 푹 자렴.']); }
+  if (r?.why === 'done') return api.talk(['오늘 롤콜은 이미 했단다. 어서 들어가서 자렴!', ...streak]);
+  if (bump('rollcallNag') % 5 === 0) return api.talk(['…자꾸 말 걸면 약속의 글이다.']);
   return api.talk(['나는 사감이란다. 밤이 되면 여기서 롤콜을 하지.', `롤콜은 밤 11시 30분부터 11시 50분까지란다. 지금은 ${r?.kst || '아직 이른 시간'}이구나.`, '시간 맞춰 오면 작은 상을 주마. 늦으면 안 된다!']);
 }
 
@@ -440,7 +493,12 @@ async function rollcall(api) {
 async function lore(api) {
   await api.talk(['안녕! 난 이 도시에서 괴담을 수집하며 행복하게 살고있는 사람이란다!', '혹시 이 도시의 괴담... 너희도 들어보았니? 나에게 몇 개 알려주지 않을래?']);
   const i = await api.choose('어떤 괴담을 알려 줄까?', [{ name: '깜빡이는 밤의 창문' }, { name: '항구의 그림자' }, { name: '딱히 없음' }]);
-  if (i === 1) return api.talk(['항구의 그림자? 음... 그건 아마 밤에 출항하는 선박이지 않았을까?']);
+  if (i === 1) {
+    let r = null;
+    if (S.online && wins.has('eggshadow')) { try { r = await rpc('city_lore_shadow', {}, { retries: 0 }); } catch { /* 아래 평소 대사 */ } }
+    if (r?.ok) { sfx.select(); return api.talk(['항구의 그림자? 음... 그건 아마 밤에 출항하는 선박이지 않았을까?', '…뭐? 밤에 등대 광장에서 그 그림자를 직접 봤다고?!', '소문이 아니라 진짜였구나! 이건 대단한 수집이야!', '축하합니다! 왓슨과 덱피 부스로 와서 두 번째 선물을 받으세요!']); }
+    return api.talk(['항구의 그림자? 음... 그건 아마 밤에 출항하는 선박이지 않았을까?', '직접 본 사람이 있다면 꼭 만나 보고 싶은데 말이야.']);
+  }
   if (i !== 0) return api.talk(['그렇구나. 재미있는 이야기를 들으면 꼭 알려 주렴!']);
   await api.talk(['밤에 창문이 깜빡인다고?? 흥미로운데, 귀신이 뭔가 메세지라도 보내는 걸까? 더 알려줘!']);
   const text = await api.ask('창문이 보낸 메세지는?', { max: 30 });
@@ -452,6 +510,102 @@ async function lore(api) {
   if (r?.ok) { sfx.select(); if (cs) cs.lore_ok = true; return api.talk(['축하합니다! 왓슨과 덱피 부스로 와서 선물을 받으세요!']); }
   return api.talk(['흠, 뭔가 느낌이 부족한데... 더 알아내면 나에게 알려줘!']);
 }
+
+// ── 0074 숨은 곳: A 로 살펴보기 (숨은 물건 4곳 · 분수 동전 · 낙서 · 야돈 연못) ──
+const HIDDEN = {                                              // 숨은 물건: 계정당 한 번 (서버 city_gift) · 안 받았으면 가끔 반짝임
+  cityHarbor: [{ id: 'hid1', x: 33, y: 51, where: '등대 뒤 풀숲' }, { id: 'hid4', x: 38, y: 57, where: '바위 틈' }],
+  cityDown: [{ id: 'hid2', x: 21, y: 26, where: '덤불 속' }],
+  citySchool: [{ id: 'hid3', x: 6, y: 52, where: '울타리 끝' }],
+  // 0076 사파리존 39곳 (걸어서 밟을 수 있는 막다른 칸). 동굴은 깊을수록 좋은 물건 · 더 많은 개수 — 무엇을 주는지는 서버 (city_npcs sh01~sh39) 만 앎
+  safari: [{ id: 'sh01', x: 44, y: 47 }, { id: 'sh02', x: 60, y: 22 }, { id: 'sh03', x: 20, y: 10 }],
+  beach: [{ id: 'sh04', x: 61, y: 8 }],
+  beach2: [{ id: 'sh05', x: 55, y: 6 }],
+  flowerIsle: [{ id: 'sh06', x: 24, y: 8 }],
+  desert: [{ id: 'sh07', x: 6, y: 19 }],
+  snow: [{ id: 'sh08', x: 41, y: 25 }],
+  lava: [{ id: 'sh09', x: 20, y: 29 }],
+  shoal1: [{ id: 'sh10', x: 17, y: 5 }],
+  maze1: [{ id: 'sh11', x: 19, y: 4 }],
+  deep1: [{ id: 'sh12', x: 6, y: 8 }],
+  dragon: [{ id: 'sh13', x: 32, y: 17 }],
+  plant1: [{ id: 'sh14', x: 13, y: 6 }],
+  shoal2: [{ id: 'sh15', x: 4, y: 17 }, { id: 'sh16', x: 23, y: 14 }],
+  maze2: [{ id: 'sh17', x: 31, y: 7 }, { id: 'sh18', x: 16, y: 1 }],
+  deep2: [{ id: 'sh19', x: 27, y: 17 }, { id: 'sh20', x: 22, y: 4 }],
+  dragon2: [{ id: 'sh21', x: 6, y: 4 }, { id: 'sh22', x: 10, y: 10 }],
+  plant2: [{ id: 'sh23', x: 20, y: 5 }, { id: 'sh24', x: 5, y: 8 }],
+  shoal3: [{ id: 'sh25', x: 31, y: 23 }, { id: 'sh26', x: 4, y: 13 }],
+  maze3: [{ id: 'sh27', x: 20, y: 19 }, { id: 'sh28', x: 19, y: 11 }],
+  deep3: [{ id: 'sh29', x: 29, y: 23 }, { id: 'sh30', x: 31, y: 1 }],
+  plant3: [{ id: 'sh31', x: 8, y: 19 }],
+  dragonDeep: [{ id: 'sh32', x: 12, y: 3 }, { id: 'sh33', x: 3, y: 6 }],
+  shoal4: [{ id: 'sh34', x: 16, y: 13 }, { id: 'sh35', x: 26, y: 1 }, { id: 'sh36', x: 20, y: 20 }],
+  maze4: [{ id: 'sh37', x: 22, y: 14 }, { id: 'sh38', x: 17, y: 20 }, { id: 'sh39', x: 35, y: 4 }],
+};
+const WISHES = ['동전을 던졌다. 소원: 내신 1등급.', '동전을 던졌다. 소원: 오늘 급식에 치킨.', '동전을 던졌다. 소원: 롤콜 지각하지 않기.', '동전을 던졌다. 소원: 전설의 포켓몬을 만나게 해 주세요.', '동전을 던졌다. …퐁당. 물결만 조용히 퍼진다.'];
+export function cityPoke(mapId, x, y, tile) {
+  const hid = HIDDEN[mapId]?.find((p) => p.x === x && p.y === y);
+  if (hid && !hid.where && wins.has(hid.id)) return null;      // 사파리존: 이미 주운 칸은 그냥 바닥
+  if (hid) return async (api) => {
+    if (wins.has(hid.id)) return api.talk(['이제 아무것도 없다.']);
+    const r = await gift(hid.id);
+    if (r?.first && r.item_name) {
+      sfx.select();
+      const what = r.qty > 1 ? `${r.item_name} ${r.qty}개를` : josa(r.item_name, '을', '를');
+      return api.talk([hid.where ? `${hid.where}에서 무언가 반짝인다…` : '발밑에서 무언가 반짝인다…', `${what} 찾았다!`]);
+    }
+    return api.talk([r ? '이제 아무것도 없다.' : '(인터넷이 연결되면 다시 살펴보자.)']);
+  };
+  if (mapId === 'cityDown') {
+    const f = MAPS.cityDown.pts?.fountain;                    // 분수 = 그 자리 위쪽 3×3 칸
+    if (f && x >= f[0] && x <= f[0] + 2 && y >= f[1] - 2 && y <= f[1]) return (api) => api.talk([pick(WISHES)]);
+    if (x === 3 && y === 28) return (api) => api.talk(['벽 구석에 작은 낙서가 있다.', '「왓덱이 한 땀 한 땀 찍음」']);
+  }
+  if (mapId === 'safari' && tile === '~' && x >= 52 && x <= 60 && y >= 29 && y <= 34) return (api) => api.talk(['연못에 낚싯줄을 드리워 보았다…', '…아무 일도 일어나지 않았다. 야돈이 하품을 했다.']);
+  return null;
+}
+// 걸음마다: 밤에 등대 광장 북쪽 끝 (바다 앞) 에 서면 배 그림자가 지나감 → 본 기록은 서버가 밤일 때만 남김
+let ship = 0;                                                 // 그림자가 지나가기 시작한 시각 (performance.now)
+const SHIP_MS = 9000;
+export function cityStep(mapId, x, y) {
+  if (mapId !== 'cityHarbor' || y < 49 || y > 50 || x < 28 || x > 37 || !isNight()) return;
+  if (ship && performance.now() - ship < SHIP_MS + 20000) return;         // 한 번 지나가면 잠깐 쉼
+  ship = performance.now();
+  if (S.online && !wins.has('eggshadow')) rpc('city_egg', { p_key: 'shadow' }, { retries: 0 }).then((r) => { if (r?.ok) wins.add('eggshadow'); }, () => {});
+}
+// 배 그림자 (어두운 실루엣: 선체 · 돛대 · 돛) — 바다 47~48줄을 동쪽에서 서쪽으로
+function drawShip(g, camX, camY, now) {
+  if (!ship) return;
+  const k = (now - ship) / SHIP_MS;
+  if (k < 0 || k > 1) return;
+  const X = Math.round((41 - 22 * k) * TS - camX), Y = 47 * TS + 4 - camY + Math.round(Math.sin(now / 600));
+  g.fillStyle = 'rgba(6,10,28,.62)';
+  g.fillRect(X + 2, Y + 16, 28, 5); g.fillRect(X + 4, Y + 21, 24, 2); g.fillRect(X, Y + 14, 32, 2);        // 선체
+  g.fillRect(X + 15, Y, 2, 14);                                                                            // 돛대
+  for (let i = 0; i < 10; i++) g.fillRect(X + 17, Y + 2 + i, 2 + i, 1);                                    // 앞 돛
+  for (let i = 0; i < 8; i++) g.fillRect(X + 14 - i, Y + 4 + i, 1 + i, 1);                                 // 뒤 돛
+  g.fillStyle = 'rgba(6,10,28,.25)'; g.fillRect(X + 4, Y + 24, 24, 1); g.fillRect(X + 8, Y + 26, 16, 1);   // 물에 비친 그림자
+}
+// 숨은 물건 반짝임: 2.8초마다 0.5초
+// 사파리존 (도시가 아닌 지도): 아직 안 주운 숨은 물건 칸을 밟으면 줍기
+export function cityFind(mapId, x, y) {
+  const hid = HIDDEN[mapId]?.find((p) => p.x === x && p.y === y);
+  return hid && !hid.where && !wins.has(hid.id) && S.online ? cityPoke(mapId, x, y, '') : null;
+}
+export function drawSparkles(g, m, camX, camY, now) {
+  const list = m._hid; if (!list) return;
+  const t = now % 2800; if (t > 520) return;
+  const f = Math.floor(t / 130);                               // 0..3
+  for (const p of list) {
+    if (wins.has(p.id)) continue;
+    const cx = p.x * TS + 8 - camX, cy = p.y * TS + 6 - camY;
+    g.fillStyle = '#fffbe0';
+    const r = f === 0 || f === 3 ? 1 : 2;
+    g.fillRect(cx, cy - r, 1, r * 2 + 1); g.fillRect(cx - r, cy, r * 2 + 1, 1);
+    if (f === 1 || f === 2) { g.fillStyle = '#ffffff'; g.fillRect(cx, cy, 1, 1); }
+  }
+}
+for (const [id, list] of Object.entries(HIDDEN)) if (MAPS[id]) MAPS[id]._hid = list;
 
 export const CITY_HINT = '합스 시티예요. 사람들에게 말을 걸고, 둥근 지붕 체육관에 도전해 보세요!';
 export const GYM_HINT = '체육관이에요. 트레이너를 지나 가장 안쪽의 관장에게 도전하세요!';

@@ -907,7 +907,7 @@ export function openBattle(b0, opts = {}) {
       h('button.bt-cmd', { onclick: () => { sfx.blip(); menu.mode = 'switch'; renderMenu(); } }, '포켓몬'),
       menu.k > 0 && slots.slice(0, menu.k).some((s) => s.m?.hp > 0)
         ? h('button.bt-cmd', { onclick: back }, '◀ 앞 자리')
-        : h('button.bt-cmd', { onclick: giveUp }, b.mode === 'pvp' ? '기권' : '도망')),
+        : h('button.bt-cmd', { onclick: opts.noRun ? () => { sfx.error(); el.text.textContent = '체육관 승부에서는 도망칠 수 없다!'; } : giveUp }, b.mode === 'pvp' ? '기권' : '도망')),   // 0074: 체육관 트레이너 · 관장
     ...(opts.foeName ? [] : [h('button.btn.small.bt-later', { onclick: () => { sfx.blip(); closeOverlay(); } }, b.mode === 'pvp' ? '잠시 나가기' : '나중에 이어 하기')]));   // 0071: 트레이너 · 관장 승부는 끝까지 (나중에 이어 하기 없음)
   };
   const partyList = (mine, ok, pick, fainted = false) => h('div.bt-party', mine.mons.map((x, i) => h('button.bt-pmon', {
