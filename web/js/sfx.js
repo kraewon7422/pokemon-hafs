@@ -325,6 +325,22 @@ async function applyBgm() {
   if (target === 'main') setTimeout(() => { fetchBytes('battle').catch(() => {}); }, 8000);
 }
 
+// 0071: 녹음된 효과음 (포켓몬센터 회복음) 을 한 번 재생. 돌려주는 약속은 소리가 끝나면 (소리가 꺼져 있거나 못 받으면 바로) 풀림 — 값 = 길이 (초)
+const SAMPLES = { recovery: new URL('../audio/recovery.mp3', import.meta.url).href };
+const sampleBuf = {};
+export function playSample(name, vol = 0.55) {
+  if (!sfxOn || !ctx || ctx.state !== 'running' || !SAMPLES[name]) return Promise.resolve(0);
+  sampleBuf[name] ||= fetch(SAMPLES[name]).then((r) => { if (!r.ok) throw new Error(`audio ${r.status}`); return r.arrayBuffer(); })
+    .then((ab) => decodeWith(ctx, ab)).catch((e) => { delete sampleBuf[name]; throw e; });
+  return sampleBuf[name].then((buf) => new Promise((res) => {
+    let done = false; const end = () => { if (!done) { done = true; res(buf.duration); } };
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const g = ctx.createGain(); g.gain.value = vol;
+    src.connect(g).connect(ctx.destination); src.onended = end; src.start();
+    setTimeout(end, buf.duration * 1000 + 400);          // onended 가 안 오는 기기 대비
+  })).catch(() => 0);
+}
+
 // 미리 풀어 두기 (사파리존을 열 때 등): 처음 터치 뒤 · 음악이 켜져 있을 때만
 // 미리 푼 곡은 10분 동안 (만날 때마다 다시 10분) 메모리에 남김 → 만남마다 다시 풀지 않음
 export function bgmPreload(name) { if (ctx && bgmOn && TRACKS[name]) { pinUntil[name] = performance.now() + 600000; decode(name).catch(() => {}); } }

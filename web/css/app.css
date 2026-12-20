@@ -512,7 +512,8 @@ details.box[open] > summary::after { content: ' ▴'; }
 /* 배틀 화면: 글자를 길게 누르거나 빨리 눌러도 파랗게 선택되지 않게 (HP 숫자 등) */
 .battle-overlay .bt-stage { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .bt-stage { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); box-sizing: border-box; }
-.bt-top { display: flex; justify-content: space-between; align-items: center; color: #fff; }
+.bt-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #fff; }
+.bt-top b { min-width: 0; word-break: keep-all; }
 .bt-timer { font-weight: bold; color: #fff; }
 .bt-timer.hot { color: #ff7060; }
 .warn-txt { color: #b04020; }
@@ -533,6 +534,17 @@ details.box[open] > summary::after { content: ' ▴'; }
 .bt-field.bg-psychic { background-image: url(../img/battle/bt2-psychic.png); }
 .bt-field.bg-grassy { background-image: url(../img/battle/bt2-grassy.png); }
 .bt-field.bg-misty { background-image: url(../img/battle/bt2-misty.png); }
+/* 0071: 트레이너 · 관장 승부 배경 (tools/build_battle_fields.py — 477×402 = 배경 칸과 같은 비율). 체육관 8곳은 타입별, 야외는 흙 운동장 */
+.bt-field.fld { background-size: 100% 100%; }
+.bt-field.bg-fld-outdoor { background-image: url(../img/battle/fld-outdoor.png); }
+.bt-field.bg-fld-water { background-image: url(../img/battle/fld-water.png); }
+.bt-field.bg-fld-fighting { background-image: url(../img/battle/fld-fighting.png); }
+.bt-field.bg-fld-ghost { background-image: url(../img/battle/fld-ghost.png); }
+.bt-field.bg-fld-fire { background-image: url(../img/battle/fld-fire.png); }
+.bt-field.bg-fld-grass { background-image: url(../img/battle/fld-grass.png); }
+.bt-field.bg-fld-electric { background-image: url(../img/battle/fld-electric.png); }
+.bt-field.bg-fld-fairy { background-image: url(../img/battle/fld-fairy.png); }
+.bt-field.bg-fld-dragon { background-image: url(../img/battle/fld-dragon.png); }
 
 /* 몬스터: 발이 발판 가운데에 닿게 (translate = 자리, transform = 애니메이션 — 둘이 겹치지 않음) */
 /* 0068: 전기 필드 번개 층 (battle.js zapLayer) — 배경 바로 위, 포켓몬 뒤 */
