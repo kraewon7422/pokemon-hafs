@@ -249,10 +249,18 @@ Object.assign(NPCS, {
   beach: [
     { id: 'trainer6', at: [18, 6], spr: 22, role: 'trainer', title: '수영 선수', name: '바다',
       before: ['준비 운동은 끝났어? 그럼 승부다!'], win: ['어푸푸… 완전히 물 먹었네!'], after: ['바닷길 끝에는 신기한 섬들이 있대.'] },
+    // 0079 추가 (길 가장자리 — 막아도 길이 모두 이어지는 칸)
+    { id: 'tbeach4', at: [39, 2], spr: 22, role: 'trainer', title: '튜브 소년', name: '물결',
+      before: ['튜브만 있으면 어디든 갈 수 있어! 승부도 둥둥!'], win: ['어어, 튜브에 바람이 빠졌어…'], after: ['파도가 높은 날엔 모래사장에서만 놀아야 해.'] },
   ],
   beach2: [
     { id: 'trainer7', at: [21, 6], spr: 5, role: 'trainer', title: '뱃사람', name: '선우',
       before: ['바다 사나이는 승부를 피하지 않는다!'], win: ['크하하, 시원하게 졌다!'], after: ['항구 마을에 가면 내 배도 구경해 봐.'] },
+    // 0079 추가 (길 가장자리 — 막아도 길이 모두 이어지는 칸)
+    { id: 'tbeach5', at: [52, 6], spr: 0, role: 'trainer', title: '낚시꾼', name: '강태',
+      before: ['오늘은 대어를 낚았지! …잉어킹이긴 하지만.'], win: ['튀어오르기만 하다 끝났구먼.'], after: ['잉어킹도 끈기 있게 키우면 무시무시해진다네.'] },
+    { id: 'tbeach6', at: [39, 2], spr: 16, role: 'trainer', title: '서퍼', name: '파랑',
+      before: ['큰 파도가 오기 전에 한 판 타 볼까!'], win: ['완전히 휩쓸렸어. 좋은 파도였다!'], after: ['바닷길 끝 섬들은 파도가 잔잔한 날에만 보여.'] },
   ],
   flowerIsle: [
     { id: 'tflower', at: [7, 10], spr: 15, role: 'trainer', title: '꽃집 아가씨', name: '다인',
@@ -261,14 +269,31 @@ Object.assign(NPCS, {
   desert: [
     { id: 'tdesert', at: [47, 12], spr: 1, role: 'trainer', title: '유적 탐험가', name: '지후',
       before: ['모래바람 속에서 만나다니 인연이군. 한 판 하세!'], win: ['허허, 유적보다 놀라운 실력이야.'], after: ['모래 밑 어딘가에 고대 유적 입구가 있다네.'] },
+    // 0079 추가 (길 가장자리 — 막아도 길이 모두 이어지는 칸)
+    { id: 'tdesert2', at: [2, 14], spr: 21, role: 'trainer', title: '사막 여행자', name: '모래',
+      before: ['물통은 비었지만 승부욕은 가득이야!'], win: ['으, 목마른 데다 지기까지…'], after: ['선인장 그늘에서 쉬면 조금은 시원해.'] },
+    { id: 'tdesert3', at: [24, 3], spr: 19, role: 'trainer', title: '고고학자', name: '유물',
+      before: ['쉿, 화석이 깨어나는 소리가 들리나? 한 수 보여 주지.'], win: ['내 화석들이 다시 잠들어 버렸군.'], after: ['이 모래 밑에는 아주 오래된 포켓몬의 흔적이 묻혀 있다네.'] },
+    { id: 'tdesert4', at: [30, 19], spr: 18, role: 'trainer', title: '오아시스 지킴이', name: '샘',
+      before: ['오아시스 물은 이긴 사람만 마실 수 있어. 농담이야, 그래도 한 판!'], win: ['졌으니 물은 네가 먼저 마셔.'], after: ['모래바람이 심한 날엔 고글이 필수야.'] },
   ],
   snow: [
     { id: 'tsnow', at: [20, 22], spr: 13, role: 'trainer', title: '스키 선수', name: '하얀',
       before: ['추울 땐 움직여야지! 배틀로 몸 좀 녹이자!'], win: ['으으, 졌더니 더 춥다…'], after: ['저 얼음판 위에서는 미끄러지니까 조심해!'] },
+    // 0079 추가 (길 가장자리 — 막아도 길이 모두 이어지는 칸)
+    { id: 'tsnow2', at: [32, 17], spr: 11, role: 'trainer', title: '눈사람 장인', name: '송이',
+      before: ['눈사람 만들다 손이 꽁꽁… 배틀로 녹이자!'], win: ['내 눈사람처럼 와르르 무너졌네.'], after: ['눈사람 코는 당근이 최고야. 포켓몬이 자꾸 먹어서 문제지만.'] },
+    { id: 'tsnow3', at: [5, 10], spr: 14, role: 'trainer', title: '스노보더', name: '겨울',
+      before: ['이 슬로프는 내 구역이야. 내려가려면 한 판 붙자!'], win: ['완전히 미끄러졌네… 멋진 승부였어.'], after: ['얼음판에서는 멈추고 싶은 곳 앞에 바위가 있는지 먼저 봐.'] },
   ],
   lava: [
     { id: 'tlava', at: [16, 20], spr: 10, role: 'trainer', title: '불꽃 곡예사', name: '태양',
       before: ['뜨거운 무대에 온 걸 환영해! 쇼 타임!'], win: ['앗 뜨거, 오늘 주인공은 너였네!'], after: ['용암 가까이는 가지 마. 신발 밑창이 녹아!'] },
+    // 0079 추가 (길 가장자리 — 막아도 길이 모두 이어지는 칸)
+    { id: 'tlava2', at: [36, 10], spr: 23, role: 'trainer', title: '대장장이', name: '무쇠',
+      before: ['쇠는 뜨거울 때 두드려라! 승부도 마찬가지!'], win: ['크으, 내가 두드려 맞았군.'], after: ['여기 돌은 열을 오래 품어서 대장간에 딱이야.'] },
+    { id: 'tlava3', at: [37, 26], spr: 2, role: 'trainer', title: '화산 연구원', name: '마그',
+      before: ['용암 온도를 재던 중인데… 네 실력도 재 볼까?'], win: ['측정 불가! 기록해 둬야겠어.'], after: ['굳은 지 얼마 안 된 돌은 밟으면 가라앉으니 조심해.'] },
   ],
   maze1: [
     { id: 'tcave', at: [9, 24], spr: 1, role: 'trainer', title: '등산가', name: '바위',
@@ -421,7 +446,8 @@ async function battle(d, api, n) {
     await api.talk(d.before);
   }
   if (!S.online) return api.talk(['배틀은 인터넷이 필요해요. 와이파이나 데이터를 켜 주세요.']);
-  const { openBattle, myTeam } = await import('./battle.js');
+  const { openBattle, myTeam, ensureTeam } = await import('./battle.js');
+  await ensureTeam();                                          // 0080: 저장한 배틀 팀을 먼저 불러옴 (안 그러면 자동 팀)
   const team = myTeam();
   if (!team.length) return api.talk([TEAM_NEED]);
   if (d.id === 'yadon' && team.every((id) => monSp(monById(id))?.name === '야돈')) await api.talk(['어머, 네 포켓몬도 전부 야돈이잖아…!', '…너, 내 사람이구나.']);

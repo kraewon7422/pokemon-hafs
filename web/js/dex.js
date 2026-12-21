@@ -1,5 +1,5 @@
 // 지도 · 도감 · 요약 화면 · 진화.
-import { rpc, errorText } from './sb.js';
+import { rpc, errorText, sb } from './sb.js';
 import { kv } from './db.js';
 import { spriteCanvas, paint, monSprite, dexPic as dexPicRaw, portraitURL } from './sprites.js';
 import { sfx, unlockAudio } from './sfx.js';
@@ -52,7 +52,19 @@ function safariLocked() {
     h('button.btn.big.primary', { onclick: () => { sfx.select(); S.dexScope = 'school'; go('dex'); } }, pix('book'), '학교 포켓몬 보기'));
 }
 
+// 0079: 지도를 열 때마다 핀 (QR 이름 · 위치) 을 새로 받음 — 운영자가 핀을 옮기거나 지우면 바로 보이게 (20초에 한 번만)
+let pinsAt = 0;
+function refreshPins() {
+  if (!S.online || Date.now() - pinsAt < 20000) return;
+  pinsAt = Date.now();
+  sb.from('qr_points').select('id,name,hint,map_x,map_y,daily_cap').order('id').then(({ data, error }) => {
+    if (error || !data || !S.catalog || JSON.stringify(data) === JSON.stringify(S.catalog.qrs)) return;
+    S.catalog.qrs = data; kv.set('catalog', S.catalog);
+    if (!S.overlay && document.querySelector('.map-scroll')) renderTab();
+  }, () => {});
+}
 function viewQrMap() {
+  refreshPins();
   const today = S.snap.today || {};
   const inBag = new Set(bag().map((t) => t.qr_id));
   const capOf = (q) => q.daily_cap || rules().qr_daily_cap;
