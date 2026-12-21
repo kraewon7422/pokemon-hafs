@@ -72,6 +72,8 @@ nav.tabs.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .sound-row { display: contents; }   /* 두 줄이 같은 칸을 써서 켜기/끄기 폭이 같게 */
 .sound-lbl { display: flex; align-items: center; gap: 6px; min-width: 0; word-break: keep-all; white-space: nowrap; }
 .sound-row .seg button { font-size: var(--fs-m); min-height: 40px; }
+.setting-theme { gap: 8px; }
+.theme-warn { color: var(--red); font-weight: bold; }
 
 .next-action { justify-content: flex-start; text-align: left; gap: 12px; font-size: var(--fs-m); }
 .next-action span { font-size: var(--fs-xl); }
