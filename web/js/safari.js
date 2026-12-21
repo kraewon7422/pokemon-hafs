@@ -470,7 +470,7 @@ function build() {
   const joyEl = h('div.sf-joy', { role: 'group', 'aria-label': '이동: 이 칸을 누른 채로 끌면 그쪽으로 걸어요' }, joyBase, h('small.sf-jt', '끌어서 걷기'));
   const joyCentre = () => { joyBase.style.left = ''; joyBase.style.top = ''; joyKnob.style.transform = ''; joyEl.classList.remove('on'); };
   const joyClear = () => { joy.id = null; joy.vx = joy.vy = 0; joy.axis = null; joy.menuDir = null; joyCentre(); };
-  const clearPad = () => { keys.length = 0; joyClear(); };
+  const clearPad = () => { keys.length = 0; joyClear(); pad.id = null; pad.d = null; padEl.querySelectorAll('.sf-pb.on').forEach((b) => b.classList.remove('on')); };
   joyEl.addEventListener('pointerdown', (e) => {
     if (joy.id != null) return;
     e.preventDefault();
@@ -495,6 +495,40 @@ function build() {
   const joyUp = (e) => { if (e.pointerId === joy.id) joyClear(); };
   joyEl.addEventListener('pointerup', joyUp); joyEl.addEventListener('pointercancel', joyUp); joyEl.addEventListener('lostpointercapture', joyUp);
   joyEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  // ── 방향키 (v107): 설정에서 '방향키' 를 고르면 조이스틱 칸 대신 십자 버튼. 누르고 있는 동안 그쪽으로 걷고, 누른 채 미끄러지면 방향이 바뀜 ──
+  //   키보드와 같은 길 (keys) 을 씀: 먼저 그쪽으로 돌고, 계속 누르면 걷기
+  const padBtn = (d, t) => h(`i.sf-pb.${d}`, { 'data-d': d }, t);
+  const padEl = h('div.sf-pad', { role: 'group', 'aria-label': '이동: 방향키를 누르고 있으면 그쪽으로 걸어요' },
+    h('span.sf-px', padBtn('up', '▲'), padBtn('left', '◀'), h('i.sf-pc'), padBtn('right', '▶'), padBtn('down', '▼')));
+  const pad = { id: null, d: null };
+  const padSet = (d) => {
+    if (d === pad.d) return;
+    if (pad.d) { const i = keys.indexOf(pad.d); if (i >= 0) keys.splice(i, 1); }
+    padEl.querySelectorAll('.sf-pb').forEach((b) => b.classList.toggle('on', b.dataset.d === d));
+    pad.d = d;
+    if (!d) return;
+    if (menuQ) { menuMove(d); return; }
+    if (!keys.includes(d)) keys.push(d);
+    kick(d);
+  };
+  const padDirAt = (e) => {
+    const r = padEl.querySelector('.sf-px').getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(x, y) < r.width * 0.12) return pad.d;               // 가운데 근처: 방금 방향 유지
+    return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up');
+  };
+  padEl.addEventListener('pointerdown', (e) => {
+    if (pad.id != null) return;
+    e.preventDefault(); pad.id = e.pointerId;
+    try { padEl.setPointerCapture(e.pointerId); } catch { /* */ }
+    if (talkQ && !menuQ) { advance(); return; }
+    padSet(padDirAt(e));
+  });
+  padEl.addEventListener('pointermove', (e) => { if (e.pointerId === pad.id && !(talkQ && !menuQ)) padSet(padDirAt(e)); });
+  const padUp = (e) => { if (e.pointerId === pad.id) { pad.id = null; padSet(null); } };
+  padEl.addEventListener('pointerup', padUp); padEl.addEventListener('pointercancel', padUp); padEl.addEventListener('lostpointercapture', padUp);
+  const moveMode = () => { try { return localStorage.getItem('hafs.move') === 'pad' ? 'pad' : 'joy'; } catch { return 'joy'; } };
+  const applyMove = () => { const p = moveMode() === 'pad'; padEl.hidden = !p; joyEl.hidden = p; keys.length = 0; pad.id = null; pad.d = null; joyClear(); };
+  window.addEventListener('hafs-move', applyMove);
   // 조이스틱이 가리키는 걸음 방향 (먼저 해 볼 쪽부터)
   function joyDirs() {
     const ax = Math.abs(joy.vx), ay = Math.abs(joy.vy), mx = Math.max(ax, ay);
@@ -543,8 +577,11 @@ function build() {
     badgeEl.setAttribute('aria-label', `체육관 배지 ${got.filter(Boolean).length}개 / 8개`);
     badgeEl.replaceChildren(h('small', '배지'), ...got.map((on, i) => h(`i.sf-badge${on ? '.on' : ''}`, { style: `background-position:${-i * 28}px 0`, title: BADGE_NAMES[i] })));
   };
-  const ctl = h('div.sf-ctl', info, h('div.sf-btns', joyEl, actWrap));
+  const ctl = h('div.sf-ctl', info, h('div.sf-btns', joyEl, padEl, actWrap));
   const root = h('div.sf', stage, ctl);
+  applyMove();
+  // v107: 길게 누르거나 끌 때 브라우저의 '복사 · 붙여넣기' 풍선 · 글자 선택 · 오른쪽 메뉴가 뜨지 않게 (입력 칸은 그대로)
+  for (const ev of ['contextmenu', 'selectstart', 'dragstart']) root.addEventListener(ev, (e) => { if (!e.target?.closest?.('input,textarea')) e.preventDefault(); });
   paintSpray();
 
   const KEY = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };

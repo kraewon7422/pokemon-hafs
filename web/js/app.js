@@ -665,6 +665,17 @@ function themeRow() {
   return row;
 }
 
+// 사파리존 · 도시 이동 방식 (v107): 조이스틱 (기본) / 방향키. 이 폰에 기억, 바꾸면 바로 적용
+const getMove = () => { try { return localStorage.getItem('hafs.move') === 'pad' ? 'pad' : 'joy'; } catch { return 'joy'; } };
+function moveRow() {
+  const row = h('div.sound-row');
+  const draw = () => row.replaceChildren(h('span.sound-lbl', pix('door'), h('b', '이동 방식')),
+    h('div.seg', { role: 'group', 'aria-label': '이동 방식' }, [['joy', '조이스틱'], ['pad', '방향키']].map(([v, t]) =>
+      h('button', { 'aria-pressed': String(getMove() === v), onclick: () => { if (getMove() === v) return; try { localStorage.setItem('hafs.move', v); } catch { /* */ } window.dispatchEvent(new Event('hafs-move')); sfx.blip(); draw(); } }, t))));
+  draw();
+  return row;
+}
+
 // 소리 설정: 효과음 · 배경 음악 따로 켜고 끄기 (이 폰에 기억)
 function soundRow(icon, label, get, set) {
   const row = h('div.sound-row');
@@ -703,6 +714,8 @@ export function openSettings() {
     h('section.box.setting-sound', { 'aria-label': '소리' },
       soundRow('sound', '효과음', isSfxOn, setSfxOn),
       soundRow('music', '배경 음악', isBgmOn, setBgmOn)),
+    h('section.box.stack.setting-sound', { 'aria-label': '이동 방식' }, moveRow(),
+      h('small', '사파리존과 합스 시티에서 걷는 방법이에요. 조이스틱은 누른 채 끌고, 방향키는 ▲▼◀▶ 를 누르고 있으면 걸어요.')),
     h('section.box.stack.setting-theme', { 'aria-label': '화면 색 설정' },
       h('div.setting-sound', themeRow()),
       forcedDark() && h('small.theme-warn', '지금 브라우저가 화면을 억지로 어둡게 바꾸고 있어요. 색이 이상하면 브라우저 설정에서 "사이트 어둡게 보기"를 꺼 주세요.'),
