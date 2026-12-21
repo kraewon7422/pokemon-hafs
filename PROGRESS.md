@@ -98,6 +98,7 @@
 | 0082 | 운영자가 학생 이름 고치기 (`admin_set_name`) |
 | 0083 | 소포: 받을 때마다 바뀌는 코드 (`gift_codes.rotate`, `_gift_rotate`) · 소포 수에서 빼기 (`counted`) · `admin_set_gift_opts` |
 | 0084 | 만든 소포의 제한 고치기 (`admin_edit_gift`: 최대 인원 · 시작 · 끝) |
+| 0085 | 사파리존 전설 하루 도전 횟수 제한 스위치 (`legend_tries_limit`, 축제용으로 꺼 둠) |
 | 0078 | 두 번째 괴담 선물은 계정당 한 번만 운영자 목록에 (`city_wins` 'eggprize' 표시 · 기록을 지운 뒤에도 다시 안 올라옴) · 선물 수 계산 보완 |
 | 0068 | 합스 시티: `city_npcs` (팀 · 보상) · `city_wins` · `city_battles` · `city_lore` · `city_rollcall` + `city_battle_start` / `city_battle_claim` / `city_gift` / `city_state` / `city_rollcall` / `city_lore_tell` / `admin_city_lore`. 기존 배틀 함수는 안 건드림 |
 | `seed_pokemon.sql` | 진짜 포켓몬 자료 (종 · 기술 · 특성 · 도구 · 상성) — `tools/gen_pokemon.py` 가 만듦 |
