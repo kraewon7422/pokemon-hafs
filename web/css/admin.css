@@ -256,8 +256,13 @@ ol.steps { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }
 }
 
 /* 학생 탭: 기록 삭제 */
-.tbl th.chk, .tbl td.chk { width: 34px; text-align: center; }
-.tbl td.chk input, .tbl th.chk input { width: 18px; height: 18px; }
+.tbl th.chk, .tbl td.chk { display: table-cell; width: 34px; min-height: 0; text-align: center; vertical-align: middle; padding-left: 6px; padding-right: 6px; cursor: default; }   /* .chk (라벨용 inline-flex) 가 표 칸을 깨지 않게 */
+.tbl td.chk input, .tbl th.chk input { width: 18px; height: 18px; margin: 0; vertical-align: middle; flex: none; }
+.tbl th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
+.tbl th.sortable:hover, .tbl th.sortable:focus-visible { text-decoration: underline; }
+.sort-mark { color: var(--muted, #7a8194); font-size: 11px; }
+.sort-pick { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+.sort-pick select { width: auto; min-width: 0; }
 .danger-zone { border-color: var(--red); }
 .danger-zone h2 { color: var(--red); }
 

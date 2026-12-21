@@ -1610,7 +1610,16 @@ async function tabStu() {
     dex: ['도감 많은 순', 'dex_count', false], seen: ['최근 접속 순', 'last_seen', false], new: ['최근 가입 순', 'created_at', false] };
   if (!SORTS[S.stuSort]) { try { S.stuSort = localStorage.getItem('hafs.admin.stuSort'); } catch { /* */ } if (!SORTS[S.stuSort]) S.stuSort = 'sid'; }
   const sortSel = h('select.inp', { 'aria-label': '정렬', style: { flex: '0 1 150px' } }, Object.entries(SORTS).map(([k, [t]]) => h('option', { value: k, selected: k === S.stuSort }, t)));
-  sortSel.onchange = () => { S.stuSort = sortSel.value; try { localStorage.setItem('hafs.admin.stuSort', S.stuSort); } catch { /* */ } search(); };
+  const setSort = (k, flip) => {   // 표 머리글을 누르면 그 칸으로 정렬, 같은 칸을 또 누르면 순서 뒤집기
+    S.stuRev = flip && S.stuSort === k ? !S.stuRev : false;
+    S.stuSort = k; sortSel.value = k;
+    try { localStorage.setItem('hafs.admin.stuSort', k); } catch { /* */ }
+    search();
+  };
+  sortSel.onchange = () => setSort(sortSel.value, false);
+  const sortTh = (label, k, cls = '') => h('th.sortable' + cls, { tabindex: 0, role: 'button', 'aria-label': `${label} 순으로 정렬`,
+    onclick: () => setSort(k, true), onkeydown: (e) => { if (e.key === 'Enter') setSort(k, true); } },
+    label, h('span.sort-mark', S.stuSort === k ? ((SORTS[k][2] !== !!S.stuRev) ? ' ▲' : ' ▼') : ' ↕'));
   const search = async () => {
     S.stuQuery = input.value.trim();
     results.replaceChildren(h('p.loading', '검색 중…'));
@@ -1618,7 +1627,7 @@ async function tabStu() {
       const q = S.stuQuery.replace(/[%_*,()\\."]/g, '');
       const [, col, asc] = SORTS[S.stuSort];
       let b = sb.from('profiles').select('user_id,student_id,name,gen,role,evo_tickets,score,dex_count,last_seen,created_at', { count: 'exact' })
-        .order(col, { ascending: asc, nullsFirst: false }).order('student_id').limit(STU_MAX);
+        .order(col, { ascending: asc !== !!S.stuRev, nullsFirst: false }).order('student_id').limit(STU_MAX);
       if (q && /^([0-9]|staff|g:)/i.test(q)) b = b.like('student_id', q.toLowerCase() + '%');
       // name, or a guest/teacher login-code id typed without the 'g:' prefix (t01 → g:t01)
       else if (q) b = b.or(`name.ilike.*${q}*,student_id.like.g:${q.toLowerCase()}*`);
@@ -1636,7 +1645,7 @@ async function tabStu() {
       results.replaceChildren(h('div.box',
         h('div.row', h('h2', { style: { flex: 1 } }, `검색 결과 (${total}명${total > rows.length ? ` · 앞 ${rows.length}명만 표시` : ''})`), rows.length ? delBtn : null),
         rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl',
-          h('thead', h('tr', h('th.chk', all), h('th', '학번'), h('th', '이름'), h('th', '역할'), h('th.num', '점수'), h('th.num', '도감'), h('th', '접속'))),
+          h('thead', h('tr', h('th.chk', all), sortTh('학번', 'sid'), sortTh('이름', 'name'), h('th', '역할'), sortTh('점수', 'score', '.num'), sortTh('도감', 'dex', '.num'), sortTh('접속', 'seen'))),
           h('tbody', rows.map((p) => {
             const chk = p.role === 'student'
               ? h('input', { type: 'checkbox', 'data-sid': p.student_id, checked: S.stuChecked.has(p.student_id), 'aria-label': `${p.student_id} 체크`,
@@ -1659,7 +1668,7 @@ async function tabStu() {
     try { detail.replaceChildren(...await studentDetail(sid, async () => { await search(); await open(sid); })); } catch (e) { detail.replaceChildren(h('div.box', h('p.warn-txt', msgOf(e)))); }
   };
   const form = h('form.box.row', { onsubmit: (e) => { e.preventDefault(); search(); } },
-    h('div', { style: { flex: '1 1 240px' } }, input), sortSel, h('button.btn.go', { type: 'submit' }, '검색'),
+    h('div', { style: { flex: '1 1 240px' } }, input), h('label.sort-pick', h('span', '정렬'), sortSel), h('button.btn.go', { type: 'submit' }, '검색'),
     h('button.btn', { type: 'button', onclick: () => { input.value = 'g:'; search(); } }, '손님·선생님만'));
   search().then(() => { if (S.stuSel) open(S.stuSel); });
   const wipe = h('div.box.stack.danger-zone',
@@ -1813,35 +1822,70 @@ async function studentDetail(sid, reload) {
       h('button.btn.small', { type: 'button', onclick: () => { email.value = codeEmail; } }, '코드 계정 넣기'), relinkBtn),
     h('p.small-txt.muted', '오류 안내: "로그인한 적이 없어요" = 그 이메일 계정이 아직 없음 · "이미 게임 기록이 있어요" = 그 로그인으로 이미 따로 게임을 했음 (옮길 수 없어요).'));
 
-  // dispute fix: give a monster directly
-  const lineSel = lineSelect(S.lines.filter((l) => !l.withdrawn));
+  // 0086: 포켓몬 직접 주기 (선물 · 분쟁 해결). 이름으로 찾기 · 단계 · 레벨 · 반짝이는 색 · 메시지
+  const grantLines = S.lines.filter((l) => !l.withdrawn);
+  const lineSel = lineSelect(grantLines);
+  const lineFind = h('input.inp', { type: 'search', placeholder: '포켓몬 이름으로 찾기 (예: 잠만보)', 'aria-label': '포켓몬 찾기' });
   const stageSel = h('select.inp', { style: { width: 'auto' }, 'aria-label': '단계' });
+  const grantLv = h('input.inp.w-num', { type: 'number', min: 1, max: 100, value: 5, 'aria-label': '레벨' });
+  const grantShiny = h('input', { type: 'checkbox' });
+  const grantMsg = h('input.inp', { maxlength: 100, placeholder: '(선택) 예: 퍼즐 1등 축하해요! — 학생 앱에 선물 알림으로 떠요', 'aria-label': '선물 메시지' });
+  const grantPic = h('span.gift-pic');
+  const grantSp = () => { const l = S.lineById.get(Number(lineSel.value)); return l ? spOfLine(l).find((x) => x.stage === Number(stageSel.value)) : null; };
+  const showGrantPic = () => { const sp = grantSp(); grantPic.replaceChildren(...(sp ? [spriteCanvas(sp.id, 64, grantShiny.checked ? 'shiny' : 'normal')] : [])); };
   const fillStages = () => {
     const l = S.lineById.get(Number(lineSel.value));
-    stageSel.replaceChildren(...Array.from({ length: maxStage(l) }, (_, i) => h('option', { value: i + 1 }, `${i + 1}단계 · ${spOfLine(S.lineById.get(Number(lineSel.value))).find((x) => x.stage === i + 1)?.name || '?'}`)));
+    stageSel.replaceChildren(...(l ? Array.from({ length: maxStage(l) }, (_, i) => h('option', { value: i + 1 }, `${i + 1}단계 · ${spOfLine(l).find((x) => x.stage === i + 1)?.name || '?'}`)) : []));
+    showGrantPic();
   };
+  const fillLines = () => {
+    const q = lineFind.value.replace(/\s+/g, '').toLowerCase();
+    const hit = (l) => !q || [lineName(l.id), ...spOfLine(l).map((x) => x.name)].some((n) => String(n || '').replace(/\s+/g, '').toLowerCase().includes(q));
+    const list = grantLines.filter(hit);
+    const prev = lineSel.value;
+    lineSel.replaceChildren(...(list.length ? lineSelect(list).children : [h('option', { value: '', disabled: true, selected: true }, '찾는 포켓몬이 없어요')]));
+    if ([...lineSel.options].some((o) => o.value === prev)) lineSel.value = prev;
+    else if (q && list.length) {   // 찾은 이름이 2 · 3단계면 그 단계를 바로 고름
+      lineSel.value = String(list[0].id); fillStages();
+      const st = spOfLine(list[0]).find((x) => String(x.name || '').replace(/\s+/g, '').toLowerCase().includes(q))?.stage;
+      if (st) stageSel.value = String(st);
+      showGrantPic(); return;
+    }
+    fillStages();
+  };
+  lineFind.oninput = fillLines;
   lineSel.addEventListener('change', fillStages);
+  stageSel.addEventListener('change', showGrantPic);
+  grantShiny.onchange = showGrantPic;
   fillStages();
-  const grantBtn = h('button.btn.go', '지급');
+  const grantBtn = h('button.btn.go', '주기');
   grantBtn.onclick = async () => {
     const line = Number(lineSel.value), stage = Number(stageSel.value);
-    if (!line) return;
-    const dex = (spOfLine(S.lineById.get(line)).filter((x) => x.stage === stage)[0] || {}).id ?? (line - 1) * 3 + stage;   // 0052: 폼 계열
-    const ok = await confirmBox('포켓몬 직접 지급', [
-      `${sid}에게 ${S.spById.get(dex)?.name || `#${dex}`} (${lineName(line)}, ${stage}단계)을(를) 줄까요?`,
+    if (!line) { toast('줄 포켓몬을 고르세요.'); return; }
+    const lv = Math.floor(Number(grantLv.value));
+    if (!(lv >= 1 && lv <= 100)) { toast('레벨은 1~100 사이로 넣으세요.'); return; }
+    const sp = grantSp();
+    const msg = grantMsg.value.trim();
+    const ok = await confirmBox('포켓몬 직접 주기', [
+      `${sid}에게 ${grantShiny.checked ? '✦ 반짝이는 ' : ''}${sp?.name || lineName(line)} (Lv.${lv}, ${stage}단계)을(를) 줄까요?`,
+      msg ? `학생 앱에 선물 알림으로 뜨는 글: "${msg}"` : '메시지가 없어서 알림 없이 박스에 바로 들어가요.',
       '같은 포켓몬을 이미 가지고 있어도 박스에 새로 한 마리가 더 생겨요 (박스가 꽉 차면 안 돼요). 기록에 남아요.',
-    ], { ok: '지급' });
+    ], { ok: '주기' });
     if (!ok) return;
     busy(grantBtn, async () => {
-      await rpc('admin_grant_monster', { p_student_id: sid, p_line: line, p_stage: stage });
-      toast('포켓몬을 지급했어요.');
+      await rpc('admin_gift_monster', { p_student_id: sid, p_line: line, p_stage: stage, p_level: lv, p_shiny: grantShiny.checked, p_message: msg || null });
+      toast(msg ? '포켓몬을 줬어요. 학생 앱에 선물 알림이 떠요.' : '포켓몬을 줬어요.');
       await reload();
     });
   };
   const grantBox = h('div.box.stack',
-    h('h3', '포켓몬 직접 지급 (분쟁 해결용)'),
-    h('p.small-txt.muted', '부스 오류 등으로 포켓몬을 못 받았을 때만 쓰세요.'),
-    h('div.row', h('div', { style: { flex: '1 1 220px' } }, lineSel), stageSel, grantBtn));
+    h('h3', '포켓몬 직접 주기 (선물 · 분쟁 해결)'),
+    h('p.small-txt.muted', '상품 선물이나, 부스 오류로 포켓몬을 못 받았을 때 써요. 메시지를 적으면 학생 앱에 "선물이 도착했다!" 알림과 함께 그 글이 떠요.'),
+    h('label.stack', '포켓몬 찾기', lineFind),
+    h('div.row', h('div', { style: { flex: '1 1 220px' } }, lineSel), stageSel, grantPic),
+    h('div.row', h('label', '레벨 ', grantLv), h('label.chk', grantShiny, h('span', h('b', '✦ 반짝이는 (이로치)')))),
+    h('label.stack', '선물 메시지', grantMsg),
+    h('div.row.end', grantBtn));
 
   const dangerBox = h('div.box.stack',
     h('h3', '기록까지 삭제'),
