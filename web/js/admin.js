@@ -2882,7 +2882,7 @@ const GROUPS = {
       P('exp_battle_mul', '배틀 한 판 경험치 배수', 'num', { min: 0, max: 100, help: '이 값 × 상대 평균 레벨.' }),
       P('exp_practice', '연습 배틀 경험치 배율', 'num', { unit: '배', min: 0, max: 2 }),
       P('exp_lose', '졌을 때 경험치 배율', 'num', { unit: '배', min: 0, max: 2 }),
-      P('practice_exp_daily', '연습 배틀: 경험치·물건 받는 판 수 (하루)', 'int', { unit: '판', min: 0, max: 100 }),
+      P('practice_exp_daily', '연습 배틀: 경험치·물건 받는 판 수 (하루, 100000 = 사실상 제한 없음)', 'int', { unit: '판', min: 0, max: 100000 }),
     ],
   },
   drops: {

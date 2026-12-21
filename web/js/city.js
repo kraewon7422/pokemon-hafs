@@ -245,6 +245,8 @@ Object.assign(NPCS, {
       before: ['사파리존 한복판을 지나가려면 나부터 이겨야지.', '실력을 보여 줘!'], win: ['훌륭해. 합스 시티 체육관에도 도전해 볼 만하겠어.'], after: ['맨 아래 출구로 나가면 합스 시티야. 체육관이 여덟 곳이나 있지.'] },
     { id: 'yadon', at: [60, 35], spr: 6, role: 'trainer', title: '야돈 애호가', name: '분홍',
       before: ['야돈... 정말 사랑스럽지 않니?', '이 멍한 얼굴, 느긋한 꼬리… 우리 야돈들 좀 볼래?'], win: ['야돈들이… 지고도 눈치를 못 챘어. 그래서 더 사랑스러워!'], after: ['야돈은 연못가에서 꼬리로 낚시를 한대. 하루 종일 봐도 안 질려…'] },
+    { id: 'ditto', at: [3, 27], spr: 24, role: 'trainer', title: '메타몽 마니아', name: '보라',
+      before: ['메타몽… 뭐든지 될 수 있다는 거, 멋지지 않니?', '말랑말랑 보랏빛… 우리 메타몽 여섯 마리를 소개할게!'], win: ['내 메타몽들이 네 포켓몬으로 변신했는데도 졌어… 진짜가 더 세구나!'], after: ['메타몽은 웃는 얼굴까지는 못 바꾼대. 점 두 개랑 선 하나… 그게 제일 귀여워.'] },
   ],
   beach: [
     { id: 'trainer6', at: [18, 6], spr: 22, role: 'trainer', title: '수영 선수', name: '바다',
@@ -451,6 +453,7 @@ async function battle(d, api, n) {
   const team = myTeam();
   if (!team.length) return api.talk([TEAM_NEED]);
   if (d.id === 'yadon' && team.every((id) => monSp(monById(id))?.name === '야돈')) await api.talk(['어머, 네 포켓몬도 전부 야돈이잖아…!', '…너, 내 사람이구나.']);
+  if (d.id === 'ditto' && team.every((id) => monSp(monById(id))?.name === '메타몽')) await api.talk(['어…? 네 포켓몬도 전부 메타몽이야…?', '…누가 누구로 변신해야 하는 거지?']);
   const music = bgmPush('battle');                                     // 0071: 대화가 끝나는 순간 (서버 답을 기다리지 않고) 배틀 음악부터
   let b; const out = {};
   try {
