@@ -123,6 +123,7 @@ const SETTING_HELP = {
   legend_quests: '전설 퀘스트 목록 [{dex, kind, n, reward}] — n = 채울 숫자, reward "ticket" = 특별 티켓 · "map" = 깨어나서 사파리존 전설 자리에서 도전',
   legend_balls: '사파리존 전설: 도전 한 번에 받는 HAFS 볼 개수 (기본 10)',
   legend_daily_tries: '사파리존 전설: 같은 전설에게 하루에 도전할 수 있는 횟수 (기본 3)',
+  legend_tries_limit: '사파리존 전설: 하루 도전 횟수를 제한할지 (꺼짐 = 제한 없음)',
   roam_chance: '방랑 전설: 그 시간의 장소 QR을 찍으면 만날 확률 (0~1, 기본 0.3)',
   roam_balls: '방랑 전설: 받는 몬스터볼 개수 (기본 8, 다 빗나가면 도망)',
   roam_seed: '방랑 전설이 옮겨 가는 장소를 섞는 값 (글자, 바꾸면 위치 순서가 바뀜, 보통 그대로)',
@@ -2626,7 +2627,7 @@ const DEFAULTS = {
   // 0030_catch_raid_class.sql
   catch_flee: 0.05, raid_reward_mode: 'ticket', raid_catch_balls: 10, raid_catch_flee: true,
   // 0038_legends.sql
-  ditto_disguise_chance: 0.005, roam_chance: 0.3, roam_balls: 8, legend_balls: 10, legend_daily_tries: 3, gift_fail_limit: 8, safari_cave_type_mult: 4,
+  ditto_disguise_chance: 0.005, roam_chance: 0.3, roam_balls: 8, legend_balls: 10, legend_daily_tries: 3, legend_tries_limit: true, gift_fail_limit: 8, safari_cave_type_mult: 4,
   // 0055_legend_battle.sql
   legend_battle_on: true, legend_boss_level: 55, legend_boss_level_plus: 8, legend_boss_level_max: 80, legend_boss_hp_mult: 1.5, legend_boss_stage: 2, legend_win_catch_bonus: 1.5,
   catch_rate_tier: { green: 0.7, yellow: 0.5, orange: 0.33, red: 0.18 }, catch_rate_max: { green: 0.95, yellow: 0.8, orange: 0.6, red: 0.45 },
@@ -2741,7 +2742,8 @@ const GROUPS = {
       P('roam_chance', '방랑 전설: 그 장소 QR을 찍으면 만날 확률', 'pct', { max: 100, help: '라이코 · 앤테이 · 스이쿤은 한 시간마다 지도의 장소 QR 하나로 옮겨 가요. 그 시간에 그 QR을 찍으면 이 확률로 만나요 (한 시간에 한 번 기회, 한 사람에 한 마리씩만 잡음). 0% = 끔.' }),
       P('roam_balls', '방랑 전설: 몬스터볼 개수', 'int', { unit: '개', min: 1, max: 30, help: '다 빗나가면 도망가요 (다음 시간에 다른 곳에서 다시).' }),
       P('legend_balls', '사파리존 전설: HAFS 볼 개수', 'int', { unit: '개', min: 1, max: 30, help: '조건을 채운 학생이 사파리존의 전설 자리에서 말을 걸면 이 개수로 잡아요 (포켓몬 GO 처럼). 다 빗나가면 도망 — 자리에 그대로 남아 다시 도전할 수 있어요.' }),
-      P('legend_daily_tries', '사파리존 전설: 하루 도전 횟수', 'int', { unit: '번', min: 1, max: 20, help: '같은 전설에게 하루에 도전할 수 있는 횟수 (한 사람마다).' }),
+      P('legend_tries_limit', '사파리존 전설: 하루 도전 횟수 제한하기', 'bool', { help: '꺼짐 = 제한 없음 (몇 번이든 다시 도전). 켜짐 = 아래 횟수만큼만 도전하고 "내일 다시 와 보자" 가 떠요.' }),
+      P('legend_daily_tries', '사파리존 전설: 하루 도전 횟수 (제한을 켰을 때)', 'int', { unit: '번', min: 1, max: 20, help: '같은 전설에게 하루에 도전할 수 있는 횟수 (한 사람마다).' }),
       P('safari_cave_type_mult', '사파리존 동굴 · 깊은 곳: 바위 · 땅 · 고스트 · 악 · 강철 · 물 타입 배수', 'num', { min: 1, max: 20, help: '기본 4 = 동굴 · 깊은 곳에서는 이 타입들이 4배 자주 나와요. 울트라 스페이스에서는 울트라비스트만 나와요 (다른 곳에서는 절대 안 나옴).' }),
       P('gift_fail_limit', '이상한 소포: 10분에 틀릴 수 있는 횟수', 'int', { unit: '번', min: 1, max: 100, help: '코드를 이만큼 틀리면 10분 동안 소포를 열 수 없어요 (코드 맞히기 장난 막기).' }),
     ],
