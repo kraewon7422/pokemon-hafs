@@ -791,6 +791,13 @@ function dashBody() {
         h('td', q.last_scan ? timeAgo(q.last_scan) : '없음'),
         h('td', alerts(q))))))));
 
+  // QR별 오늘 찍힌 횟수 — 위쪽에 작게 (자세한 표는 아래 'QR 상태')
+  const realQrs = qrs.filter((q) => !/^(LEGEND|QUEST|SAFARI|GIFT|RAID)$/.test(q.id));   // 게임이 내부에서 쓰는 가짜 QR 은 뺌
+  const scanStrip = h('div.box', { style: { padding: '8px 12px' } },
+    h('div.small-txt', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'baseline' } },
+      h('b', `QR 오늘 찍힌 횟수 (합 ${realQrs.reduce((a, q) => a + (Number(q.scans_today) || 0), 0)})`),
+      realQrs.filter((q) => q.active || q.scans_today > 0).map((q) => h('span', { title: q.name, style: { whiteSpace: 'nowrap', color: q.scans_today ? 'inherit' : '#b0b4bc' } }, `${q.id} `, h('b', q.scans_today)))));
+
   const staff = s.staff || [];
   const staffBox = h('div.box',
     h('h2', '스태프 기기'),
@@ -832,7 +839,7 @@ function dashBody() {
         `잡기 ${g.tickets.catch || 0} · 룰렛 ${g.tickets.roulette} · 배틀 ${g.tickets.battle}`),
       tile('오늘 진화', g.evolve.success, `${g.evolve.tries}번 시도`)));
 
-  return [...notices, legendCard(), tiles, game, newsCard(), leagueCard(), loreCard(), chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
+  return [...notices, legendCard(), tiles, scanStrip, game, newsCard(), leagueCard(), loreCard(), chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
 }
 
 function chartSVG(series) {
@@ -901,17 +908,20 @@ function createQrForm(refresh) {
 
 function qrList(onSelect) {
   const poolCount = (id) => S.rewards.filter((r) => r.qr_id === id).length;
+  const scanOf = (id) => (S.stats?.qrs || []).find((x) => x.id === id)?.scans_today ?? '–';
+  if (Date.now() - (S.scanAt || 0) > 30000) { S.scanAt = Date.now(); rpc('admin_stats').then((r) => { S.stats = r; document.querySelectorAll('td[data-scan]').forEach((td) => { td.textContent = scanOf(td.dataset.scan); }); }).catch(() => {}); }   // 30초보다 오래됐으면 새로 읽어 숫자만 바꿈 (고치던 칸은 그대로)
   return h('div.box',
     h('h2', `QR 목록 (${S.qrs.length}개)`),
     h('p.small-txt.muted', '줄을 누르면 옆(또는 아래)에서 고칠 수 있어요.'),
     h('div.tbl-wrap.scroll-y', h('table.tbl',
-      h('thead', h('tr', h('th', 'ID'), h('th', '이름'), h('th', '상태'), h('th', '수동 코드'), h('th.num', '풀'), h('th.num', { title: '한 학생이 하루에 찍을 수 있는 횟수' }, '하루'), h('th', '지도'))),
+      h('thead', h('tr', h('th', 'ID'), h('th', '이름'), h('th', '상태'), h('th', '수동 코드'), h('th.num', { title: '오늘 찍힌 횟수 (현황 탭을 열 때 갱신)' }, '오늘'), h('th.num', '풀'), h('th.num', { title: '한 학생이 하루에 찍을 수 있는 횟수' }, '하루'), h('th', '지도'))),
       h('tbody', S.qrs.map((q) => {
         const sec = S.secrets.get(q.id);
         const tr = h('tr.click', { tabindex: 0, onclick: () => { S.selQr = q.id; onSelect(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.selQr = q.id; onSelect(); } } },
           h('td.mono', q.id), h('td', q.name),
           h('td', q.active ? chip('활성', 'ok') : chip('꺼짐', 'off'), q.kind === 'rotating' ? chip('대형화면', 'blue') : null, q.visible_on_map ? null : chip('지도숨김', 'off')),
           h('td.mono', sec ? sec.manual_code : h('span.warn-txt', '없음')),
+          h('td.num', { 'data-scan': q.id }, scanOf(q.id)),
           h('td.num', poolCount(q.id) || h('span.warn-txt', '0')),
           h('td.num', q.daily_cap != null ? h('b', q.daily_cap) : h('span.muted', { title: '기본값 (설정 qr_daily_cap)' }, `기본 ${S.dailyCap}`)),
           h('td', q.map_x != null ? '✓' : '–'));
@@ -2101,26 +2111,31 @@ function rankingSection() {
           h('span', { style: { flex: 1 } }),
           h('button.btn.small', { onclick: load }, '새로 고침'),
           h('button.btn.small.go', { onclick: () => downloadRankingCsv(rows) }, 'CSV 다운로드')),
-        h('p.notice', '동점은 먼저 도달한 사람이 위(score_at). ', h('b', '실명이 보여요'), ' — 화면 공유·대형 화면에 띄우지 마세요. CSV에는 랭킹 제외(선생님·손님 등)와 0점 학생도 들어 있어요.'),
+        h('p.notice', `동점은 먼저 도달한 사람이 위(score_at). 카드 점수 = 첫날 점수 ÷ 2 (버림) + 오늘 점수, ${CARD_PER}점마다 카드 1장. `, h('b', '실명이 보여요'), ' — 화면 공유·대형 화면에 띄우지 마세요. CSV에는 랭킹 제외(선생님·손님 등)와 0점 학생도 들어 있어요.'),
         top.length ? h('div.tbl-wrap.scroll-y', h('table.tbl',
-          h('thead', h('tr', h('th.num', '순위'), h('th', '학번'), h('th', '이름'), h('th.num', '기수'), h('th.num', '점수'),
+          h('thead', h('tr', h('th.num', '순위'), h('th', '학번'), h('th', '이름'), h('th.num', '기수'), h('th.num', '점수'), h('th.num', { title: '첫날 점수 ÷ 2 (버림) + 오늘 점수' }, '카드 점수'), h('th.num', { title: `카드 점수 ${CARD_PER}점마다 1장` }, '카드'),
             h('th.num', '도감'), h('th.num', '최종 진화'), h('th.num', '희귀'), h('th.num', '포획'), h('th', '점수 도달'))),
           h('tbody', top.map((r) => h('tr',
             h('td.num', h('b', r.rank)), h('td.mono', r.student_id), h('td', r.name || '–'), h('td.num', r.gen ?? '–'),
-            h('td.num', h('b', r.score), r.score_prev != null && h('div.small-txt', { style: { color: '#8a8f9a' } }, `첫날 ${r.score_prev} · 합 ${r.score_total}`)), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
+            h('td.num', h('b', r.score), r.score_prev != null && h('div.small-txt', { style: { color: '#8a8f9a' } }, `첫날 ${r.score_prev} · 합 ${r.score_total}`)), h('td.num', cardScore(r)), h('td.num', h('b', `${cardCount(r)}장`)), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
             h('td', { style: { whiteSpace: 'nowrap' } }, r.score_at ? fmtSec(r.score_at) : '–')))))) : h('p.muted', '아직 점수가 있는 학생이 없어요.'));
     } catch (e) { body.replaceChildren(h('p.warn-txt', msgOf(e)), h('button.btn.small', { onclick: load }, '다시 시도')); }
   };
   det.addEventListener('toggle', () => { if (det.open) load(); });
   return det;
 }
+// 카드 기준 (2026-12-22): 첫날 점수의 절반 (버림) + 오늘 점수, 75점마다 카드 1장
+const CARD_PER = 75;
+//   점수가 아직 나뉘기 전 (둘째 날 09:00 전 — score_prev 없음) 에는 지금 점수가 전부 첫날 점수이므로 절반만 침
+const cardScore = (r) => (r.score_prev == null ? Math.floor((Number(r.score) || 0) / 2) : Math.floor((Number(r.score_prev) || 0) / 2) + (Number(r.score) || 0));
+const cardCount = (r) => Math.floor(cardScore(r) / CARD_PER);
 const fmtSec = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 function downloadRankingCsv(rows) {
   const yes = (v) => (v ? 'O' : 'X');
   downloadCsv(`final_ranking_${toLocalInput(new Date().toISOString()).replace(/[-:]/g, '').replace('T', '_')}.csv`,
-    [['순위', '학번', '이름', '기수', '점수', '첫날 점수', '전체 점수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
-      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_prev ?? '', r.score_total ?? r.score, r.score_at ? fmtSec(r.score_at) : '',
+    [['순위', '학번', '이름', '기수', '점수', '첫날 점수', '전체 점수', '카드 점수', '카드 장수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
+      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_prev ?? '', r.score_total ?? r.score, cardScore(r), cardCount(r), r.score_at ? fmtSec(r.score_at) : '',
         r.dex, r.final_lines, r.rare, r.catches, yes(r.in_ranking), yes(r.show_on_board)])]);
 }
 

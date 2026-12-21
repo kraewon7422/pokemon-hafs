@@ -245,6 +245,8 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
   - 방 그림 · 배틀 배경: `python tools/build_league.py` (원본 `art/league-src/`, `--preview` 로 확인 그림). 사람 그림: `python tools/city_npcs2.py --append` (npcs.png 25~29번).
 - 공지사항: 학생 앱 위쪽 확성기 단추 (소포 단추 왼쪽). 운영자 페이지 현황 탭 "📢 공지사항" 에서 쓰기 · 고치기 · 지우기. "폰 알림으로도" 를 켜면 모든 학생에게 전체 화면 알림 1번.
 - 운영자 현황 탭 "🏆 포켓몬 리그 챔피언": 챔피언을 이긴 학생 목록 (새로 생기면 알림).
+- 카드 기준 (운영자 · 학생 탭 최종 랭킹 표 + CSV): 카드 점수 = 첫날 점수 ÷ 2 (버림) + 오늘 점수, 75점마다 1장 (`admin.js` 의 `CARD_PER` · `cardScore`). 둘째 날 09:00 전에는 지금 점수 전체를 첫날로 보고 절반.
+- 현황 탭 위쪽 한 줄 "QR 오늘 찍힌 횟수" + QR 탭 목록의 '오늘' 칸 (게임 내부용 QR 은 뺌).
 - 시험: 임시 학생 (0205xx~0209xx) 에게 `city_wins` gym1~gym8 을 넣고 `node .work/r76/t-league.mjs 390 elite` (로컬 서버 8170). 끝나면 임시 학생 삭제.
 
 ## 0098 · 0099 (2026-12-22, v105)
