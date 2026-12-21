@@ -239,7 +239,7 @@ HAFS 볼 ${enc.balls || 10}개를 던져서 잡아 봐요. 나중에 홈에서 �
   // 이 화면의 타이머만 멈춤 (예전엔 S.raidTimer 를 같이 써서, 다시 들어갈 때 앞 화면이 닫히며 새 화면 타이머까지 꺼 → 탭이 안 보내졌음)
   let tickT = 0, flushT = 0;
   const stopTimers = () => { clearInterval(tickT); clearInterval(flushT); if (S.raidTimer === tickT) S.raidTimer = 0; if (S.raidFlush === flushT) S.raidFlush = 0; };
-  ov.onclose = () => { over = true; stopTimers(); if (pending) rpc('raid_attack', { p_raid: r.id, p_taps: pending, p_mon: mon }, { retries: 0 }).catch(() => {}); loadMyRaids(); };
+  ov.onclose = () => { over = true; stopTimers(); if (pending) rpc('raid_attack', { p_raid: r.id, p_taps: pending, p_mon: mon }, { retries: 0 }).catch(() => {}); loadMyRaids(); sync({ force: true }).catch(() => {}); };   // 레이드 참가 조건 (전설) 알림이 바로 뜨게
   clearInterval(S.raidTimer); clearInterval(S.raidFlush);
   S.raidTimer = tickT = setInterval(tick, 1000);
   S.raidFlush = flushT = setInterval(flush, 4000);
