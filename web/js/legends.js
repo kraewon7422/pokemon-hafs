@@ -68,7 +68,7 @@ export async function fanfare(n) {
   const bang = h('div.ff-bang', '!');
   const shadow = sp ? spriteCanvas(sp.id, 160, 'silhouette') : null;
   const mon = sp ? spriteCanvas(sp.id, 160, shiny ? 'shiny' : 'normal')
-    : h('span.ff-parcel', { html: n.data?.item === 'shiny_charm' ? CHARM_SVG : PARCEL_SVG });
+    : h('span.ff-parcel', { html: n.data?.item === 'shiny_charm' ? CHARM_SVG : n.data?.item === 'news' ? NEWS_SVG : PARCEL_SVG });
   if (shadow) shadow.classList.add('ff-shadow');
   mon.classList.add('ff-mon');
   const sparks = h('div.ff-sparks', Array.from({ length: 10 }, (_, i) => h('i', { style: { '--a': `${i * 36}deg`, '--d': `${(i % 3) * 60}ms` } })));
@@ -90,6 +90,52 @@ export async function fanfare(n) {
   await new Promise((res) => setTimeout(() => ov.addEventListener('click', res, { once: true }), 300));
   sfx.blip();
   closeOverlay();
+  if (n.kind === 'news') { newsAt = 0; openNews(); }                // 0100: 새 공지 알림을 닫으면 바로 공지 목록
+}
+
+// ─────────────────────── 공지사항 (0100) ───────────────────────
+//   newsButton(): 위 막대, 소포 단추 바로 왼쪽. 아직 안 읽은 공지가 있으면 ★.  openNews(): 공지 목록 + 명예의 전당 (챔피언을 이긴 사람)
+export const NEWS_SVG = '<svg class="icon news-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">'
+  + '<path fill="currentColor" d="M8 1h1v10H8v-1H7V9H5V8H1V4h4V3h2V2h1z"/>'
+  + '<path fill="#fff8e0" d="M2 5h3v2H2z"/><path fill="currentColor" d="M2 8h2v3H2zM10 4h1v1h-1zM10 7h1v1h-1zM11 5h1v2h-1z"/></svg>';
+let news = null, newsAt = 0;
+const NEWS_KEY = 'hafs_news_seen';
+const newsSeen = () => { try { return Number(localStorage.getItem(NEWS_KEY)) || 0; } catch { return 0; } };
+const newsTop = () => Math.max(0, ...((news?.items || []).map((a) => Number(a.id))));
+const paintNews = () => { document.getElementById('news-slot')?.replaceChildren(newsButton()); };
+export async function refreshNews(force = false) {
+  if (!S.online || !S.snap?.profile || (!force && Date.now() - newsAt < 180000)) return news;
+  newsAt = Date.now();
+  try { news = await rpc('announce_list', {}, { retries: 1 }); paintNews(); } catch { newsAt = 0; }
+  return news;
+}
+export function newsButton() {
+  if (!news) refreshNews();
+  const fresh = newsTop() > newsSeen();
+  return h('button.gear.news-btn', { 'aria-label': fresh ? '공지사항 (새 공지 있음)' : '공지사항', onclick: () => { sfx.select(); openNews(); } },
+    h('span', { html: NEWS_SVG }), fresh ? h('span.gift-dot', '★') : null);
+}
+const newsDate = (iso) => { try { return new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+export async function openNews() {
+  const list = h('div.news-list', h('p.muted', '공지를 불러오는 중…'));
+  sheet([
+    h('div.grab'),
+    h('div.box.gift-head', h('span.gift-big.news-big', { html: NEWS_SVG }), h('div', h('b', '공지사항'), h('p', '게임에 새로 생긴 것과 바뀐 것을 여기에서 알려 드려요.'))),
+    list,
+  ]);
+  const r = await refreshNews(true);
+  if (!r) { list.replaceChildren(h('p.muted', S.online ? '공지를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' : '공지를 보려면 인터넷이 필요해요.')); return; }
+  const seen = newsSeen();
+  const items = (r.items || []).map((a) => h('article.box.news-item',
+    h('div.news-top', h('b', a.title), Number(a.id) > seen ? h('span.news-new', 'NEW') : null),
+    h('p.news-body', a.body), h('span.small-txt.muted', newsDate(a.at))));
+  const hall = (r.hall || []).length
+    ? h('div.box.news-hall', h('b', '🏆 명예의 전당'), h('p.small-txt.muted', '챔피언 민호를 이긴 트레이너'),
+      h('ol', r.hall.map((x) => h('li', `${x.gen ? `${x.gen}기 ` : ''}${x.name || '트레이너'}`))))
+    : null;
+  list.replaceChildren(...(items.length ? items : [h('p.muted', '아직 올라온 공지가 없어요.')]), ...(hall ? [hall] : []));
+  try { localStorage.setItem(NEWS_KEY, String(newsTop())); } catch { /* 저장 못 해도 보는 데는 지장 없음 */ }
+  paintNews();
 }
 
 // ─────────────────────── 이상한 소포 ───────────────────────

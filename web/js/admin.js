@@ -617,6 +617,8 @@ async function refreshStats(redraw = true) {
     S.stats = await rpc('admin_stats');
     S.game = await rpc('admin_game_stats').catch(() => S.game);   // 오늘 배틀·레이드·진화의 돌 (0019)
     S.lore = await rpc('admin_city_lore', { p_limit: 100 }).catch(() => S.lore);   // 합스 시티 괴담 답변 (0068)
+    S.league = await rpc('admin_league_hall').catch(() => S.league);               // 0100 챔피언을 이긴 학생
+    if (!S.news) S.news = await rpc('admin_announce_list').catch(() => S.news);     // 0100 공지사항 (고칠 때만 다시 읽음)
     S.safariOpen = await tq(sb.from('settings').select('value').eq('key', 'safari_open')).then((r) => (r?.[0] ? isOn(r[0].value) : null)).catch(() => S.safariOpen);   // 0048
     S.statsFailed = false;
   } catch (e) {
@@ -670,6 +672,67 @@ function loreCard() {
         async () => { S.lore = null; S.loreSeen = null; S.loreToasted = null; await refreshStats(); })),
     h('details', { open: !!S.loreOpen, ontoggle: (e) => { S.loreOpen = e.target.open; } }, h('summary', `최근 답변 ${rows.length}건 모두 보기`),
       rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', head(), h('tbody', rows.map((r) => row(r, false))))) : h('p.muted', '아직 답변이 없어요.')));
+}
+
+// 0100 포켓몬 리그: 챔피언을 이긴 학생 (괴담 정답자처럼 새로 생기면 알림)
+function leagueCard() {
+  const L = S.league;
+  if (!L) return null;
+  const champs = L.champs || [];
+  const key = (c) => `${c.student_id}|${c.clears}`;
+  const seen = S.leagueSeen || (S.leagueSeen = new Set(champs.map(key)));
+  const fresh = champs.filter((c) => !seen.has(key(c)));
+  const told = S.leagueToasted || (S.leagueToasted = new Set());
+  const untold = fresh.filter((c) => !told.has(key(c)));
+  if (untold.length) { untold.forEach((c) => told.add(key(c))); toast(`🏆 챔피언 탄생: ${untold.map((c) => `${c.student_id} ${c.name || ''}`).join(', ')}`, 6000); }
+  const nw = { style: { whiteSpace: 'nowrap' } };
+  const mark = h('button.btn.small', '새로 표시 지우기');
+  mark.onclick = () => { fresh.forEach((c) => seen.add(key(c))); refreshStats(); };
+  return h('div.box.stack',
+    h('h2', '🏆 포켓몬 리그 챔피언'),
+    h('p.small-txt.muted', `체육관 8곳을 모두 이긴 학생 ${L.open}명 · 사천왕 도전 중 ${L.trying}명 · 챔피언을 이긴 학생 ${champs.length}명 (10초마다 자동 갱신)`),
+    champs.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', h('thead', h('tr', h('th', '학번'), h('th', '이름'), h('th', '이긴 횟수'), h('th', '처음 이긴 시각'))),
+      h('tbody', champs.map((c) => h('tr' + (seen.has(key(c)) ? '' : '.lore-win'), h('td', nw, c.student_id || '–'), h('td', nw, c.name || '–'),
+        h('td', nw, `${c.clears}번`, seen.has(key(c)) ? null : chip('새로', 'hot')), h('td', nw, fmtTime(c.at)))))))
+      : h('p.muted', '아직 챔피언을 이긴 학생이 없어요.'),
+    fresh.length ? h('div.row', mark) : null);
+}
+// 0100 공지사항: 학생 앱 위쪽 확성기 단추에 보이는 글. 쓰기 · 고치기는 창에서 (10초 자동 갱신에 글이 날아가지 않게)
+async function editNews(a) {
+  const title = h('input', { type: 'text', maxlength: 60, value: a?.title || '', placeholder: '제목 (60자까지)', style: { width: '100%' } });
+  const body = h('textarea', { rows: 8, maxlength: 1500, placeholder: '내용 (1500자까지)', style: { width: '100%' } }); body.value = a?.body || '';
+  const active = h('input', { type: 'checkbox' }); active.checked = a ? !!a.active : true;
+  const push = h('input', { type: 'checkbox' });
+  const lab = { display: 'flex', gap: '8px', alignItems: 'flex-start', flexWrap: 'nowrap' };
+  const r = await modal(a ? '공지 고치기' : '새 공지 쓰기', h('div.stack', title, body,
+    h('label', { style: lab }, active, h('span', '학생에게 보이기')),
+    h('label', { style: lab }, push, h('span', { style: { flex: 1 } }, '모든 학생 폰에 전체 화면 알림으로도 띄우기 (한 번만 · 되돌릴 수 없음)')),
+    h('p.small-txt.muted', '< > { } \\ 기호는 쓸 수 없어요.')),
+  [{ label: '취소', value: null }, { label: '저장', cls: 'primary', onClick: async () => {
+    if (!title.value.trim() || !body.value.trim()) { toast('제목과 내용을 모두 적어 주세요.'); return false; }
+    const res = await rpc('admin_announce_save', { p_id: a?.id ?? null, p_title: title.value, p_body: body.value, p_active: active.checked, p_push: push.checked });
+    toast(res.pushed ? `저장했어요. 학생 ${res.pushed}명에게 알림을 보냈어요.` : '저장했어요.');
+    return true;
+  } }]);
+  if (r) { S.news = await rpc('admin_announce_list').catch(() => S.news); refreshStats(); }
+}
+function newsCard() {
+  const list = S.news;
+  if (!list) return null;
+  const add = h('button.btn.primary', '＋ 새 공지 쓰기'); add.onclick = () => editNews(null);
+  return h('div.box.stack',
+    h('h2', '📢 공지사항'),
+    h('p.small-txt.muted', '학생 앱 위쪽 확성기 단추에 보이는 글이에요. 새로 생긴 것 · 바뀐 것을 적어 주세요.'),
+    h('div.row', add),
+    list.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', h('thead', h('tr', h('th', '제목'), h('th', '상태'), h('th', '올린 시각'), h('th', ''))),
+      h('tbody', list.map((a) => {
+        const ed = h('button.btn.small', '고치기'); ed.onclick = () => editNews(a);
+        const del = h('button.btn.small.danger', '지우기');
+        del.onclick = async () => { if (!(await confirmBox('공지 지우기', [`"${a.title}" 공지를 지워요. 되돌릴 수 없어요.`], { ok: '지우기', danger: true }))) return;
+          try { await rpc('admin_announce_delete', { p_id: a.id }); S.news = await rpc('admin_announce_list'); refreshStats(); } catch (e) { fail(e); } };
+        return h('tr', h('td.lore-body', a.title), h('td', { style: { whiteSpace: 'nowrap' } }, a.active ? chip('보임', 'ok') : chip('숨김')),
+          h('td', { style: { whiteSpace: 'nowrap' } }, fmtTime(a.at)), h('td', { style: { whiteSpace: 'nowrap' } }, ed, ' ', del));
+      })))) : h('p.muted', '아직 공지가 없어요.'));
 }
 
 function tile(label, value, sub = '', cls = '') {
@@ -728,6 +791,13 @@ function dashBody() {
         h('td', q.last_scan ? timeAgo(q.last_scan) : '없음'),
         h('td', alerts(q))))))));
 
+  // QR별 오늘 찍힌 횟수 — 위쪽에 작게 (자세한 표는 아래 'QR 상태')
+  const realQrs = qrs.filter((q) => !/^(LEGEND|QUEST|SAFARI|GIFT|RAID)$/.test(q.id));   // 게임이 내부에서 쓰는 가짜 QR 은 뺌
+  const scanStrip = h('div.box', { style: { padding: '8px 12px' } },
+    h('div.small-txt', { style: { display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'baseline' } },
+      h('b', `QR 오늘 찍힌 횟수 (합 ${realQrs.reduce((a, q) => a + (Number(q.scans_today) || 0), 0)})`),
+      realQrs.filter((q) => q.active || q.scans_today > 0).map((q) => h('span', { title: q.name, style: { whiteSpace: 'nowrap', color: q.scans_today ? 'inherit' : '#b0b4bc' } }, `${q.id} `, h('b', q.scans_today)))));
+
   const staff = s.staff || [];
   const staffBox = h('div.box',
     h('h2', '스태프 기기'),
@@ -769,7 +839,7 @@ function dashBody() {
         `잡기 ${g.tickets.catch || 0} · 룰렛 ${g.tickets.roulette} · 배틀 ${g.tickets.battle}`),
       tile('오늘 진화', g.evolve.success, `${g.evolve.tries}번 시도`)));
 
-  return [...notices, legendCard(), tiles, game, loreCard(), chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
+  return [...notices, legendCard(), tiles, scanStrip, game, newsCard(), leagueCard(), loreCard(), chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
 }
 
 function chartSVG(series) {
@@ -838,17 +908,20 @@ function createQrForm(refresh) {
 
 function qrList(onSelect) {
   const poolCount = (id) => S.rewards.filter((r) => r.qr_id === id).length;
+  const scanOf = (id) => (S.stats?.qrs || []).find((x) => x.id === id)?.scans_today ?? '–';
+  if (Date.now() - (S.scanAt || 0) > 30000) { S.scanAt = Date.now(); rpc('admin_stats').then((r) => { S.stats = r; document.querySelectorAll('td[data-scan]').forEach((td) => { td.textContent = scanOf(td.dataset.scan); }); }).catch(() => {}); }   // 30초보다 오래됐으면 새로 읽어 숫자만 바꿈 (고치던 칸은 그대로)
   return h('div.box',
     h('h2', `QR 목록 (${S.qrs.length}개)`),
     h('p.small-txt.muted', '줄을 누르면 옆(또는 아래)에서 고칠 수 있어요.'),
     h('div.tbl-wrap.scroll-y', h('table.tbl',
-      h('thead', h('tr', h('th', 'ID'), h('th', '이름'), h('th', '상태'), h('th', '수동 코드'), h('th.num', '풀'), h('th.num', { title: '한 학생이 하루에 찍을 수 있는 횟수' }, '하루'), h('th', '지도'))),
+      h('thead', h('tr', h('th', 'ID'), h('th', '이름'), h('th', '상태'), h('th', '수동 코드'), h('th.num', { title: '오늘 찍힌 횟수 (현황 탭을 열 때 갱신)' }, '오늘'), h('th.num', '풀'), h('th.num', { title: '한 학생이 하루에 찍을 수 있는 횟수' }, '하루'), h('th', '지도'))),
       h('tbody', S.qrs.map((q) => {
         const sec = S.secrets.get(q.id);
         const tr = h('tr.click', { tabindex: 0, onclick: () => { S.selQr = q.id; onSelect(); }, onkeydown: (e) => { if (e.key === 'Enter') { S.selQr = q.id; onSelect(); } } },
           h('td.mono', q.id), h('td', q.name),
           h('td', q.active ? chip('활성', 'ok') : chip('꺼짐', 'off'), q.kind === 'rotating' ? chip('대형화면', 'blue') : null, q.visible_on_map ? null : chip('지도숨김', 'off')),
           h('td.mono', sec ? sec.manual_code : h('span.warn-txt', '없음')),
+          h('td.num', { 'data-scan': q.id }, scanOf(q.id)),
           h('td.num', poolCount(q.id) || h('span.warn-txt', '0')),
           h('td.num', q.daily_cap != null ? h('b', q.daily_cap) : h('span.muted', { title: '기본값 (설정 qr_daily_cap)' }, `기본 ${S.dailyCap}`)),
           h('td', q.map_x != null ? '✓' : '–'));
@@ -1837,7 +1910,7 @@ async function studentDetail(sid, reload) {
   const stageSel = h('select.inp', { style: { width: 'auto' }, 'aria-label': '단계' });
   const grantLv = h('input.inp.w-num', { type: 'number', min: 1, max: 100, value: 5, 'aria-label': '레벨' });
   const grantShiny = h('input', { type: 'checkbox' });
-  const grantMsg = h('input.inp', { maxlength: 100, placeholder: '(선택) 예: 퍼즐 1등 축하해요! — 학생 앱에 선물 알림으로 떠요', 'aria-label': '선물 메시지' });
+  const grantMsg = h('input.inp', { maxlength: 100, placeholder: '(선택) 예: 퍼즐 1등 축하해요! — 선물 알림에 이 글이 떠요', 'aria-label': '선물 메시지' });
   const grantPic = h('span.gift-pic');
   const grantSp = () => { const l = S.lineById.get(Number(lineSel.value)); return l ? spOfLine(l).find((x) => x.stage === Number(stageSel.value)) : null; };
   const showGrantPic = () => { const sp = grantSp(); grantPic.replaceChildren(...(sp ? [spriteCanvas(sp.id, 64, grantShiny.checked ? 'shiny' : 'normal')] : [])); };
@@ -1876,19 +1949,19 @@ async function studentDetail(sid, reload) {
     const msg = grantMsg.value.trim();
     const ok = await confirmBox('포켓몬 직접 주기', [
       `${sid}에게 ${grantShiny.checked ? '✦ 반짝이는 ' : ''}${sp?.name || lineName(line)} (Lv.${lv}, ${stage}단계)을(를) 줄까요?`,
-      msg ? `학생 앱에 선물 알림으로 뜨는 글: "${msg}"` : '메시지가 없어서 알림 없이 박스에 바로 들어가요.',
+      msg ? `학생 앱에 선물 알림으로 뜨는 글: "${msg}"` : '메시지가 없어도 학생 앱에 "선물이 도착했다!" 알림이 떠요 (기본 글).',
       '같은 포켓몬을 이미 가지고 있어도 박스에 새로 한 마리가 더 생겨요 (박스가 꽉 차면 안 돼요). 기록에 남아요.',
     ], { ok: '주기' });
     if (!ok) return;
     busy(grantBtn, async () => {
       await rpc('admin_gift_monster', { p_student_id: sid, p_line: line, p_stage: stage, p_level: lv, p_shiny: grantShiny.checked, p_message: msg || null });
-      toast(msg ? '포켓몬을 줬어요. 학생 앱에 선물 알림이 떠요.' : '포켓몬을 줬어요.');
+      toast('포켓몬을 줬어요. 학생 앱에 선물 알림이 떠요.');
       await reload();
     });
   };
   const grantBox = h('div.box.stack',
     h('h3', '포켓몬 직접 주기 (선물 · 분쟁 해결)'),
-    h('p.small-txt.muted', '상품 선물이나, 부스 오류로 포켓몬을 못 받았을 때 써요. 메시지를 적으면 학생 앱에 "선물이 도착했다!" 알림과 함께 그 글이 떠요.'),
+    h('p.small-txt.muted', '상품 선물이나, 부스 오류로 포켓몬을 못 받았을 때 써요. 학생 앱에 "선물이 도착했다!" 알림이 전체 화면으로 뜨고, 메시지를 적으면 그 글이 같이 떠요.'),
     h('label.stack', '포켓몬 찾기', lineFind),
     h('div.row', h('div', { style: { flex: '1 1 220px' } }, lineSel), stageSel, grantPic),
     h('div.row', h('label', '레벨 ', grantLv), h('label.chk', grantShiny, h('span', h('b', '✦ 반짝이는 (이로치)')))),
@@ -2038,26 +2111,31 @@ function rankingSection() {
           h('span', { style: { flex: 1 } }),
           h('button.btn.small', { onclick: load }, '새로 고침'),
           h('button.btn.small.go', { onclick: () => downloadRankingCsv(rows) }, 'CSV 다운로드')),
-        h('p.notice', '동점은 먼저 도달한 사람이 위(score_at). ', h('b', '실명이 보여요'), ' — 화면 공유·대형 화면에 띄우지 마세요. CSV에는 랭킹 제외(선생님·손님 등)와 0점 학생도 들어 있어요.'),
+        h('p.notice', `동점은 먼저 도달한 사람이 위(score_at). 카드 점수 = 첫날 점수 ÷ 2 (버림) + 오늘 점수, ${CARD_PER}점마다 카드 1장. `, h('b', '실명이 보여요'), ' — 화면 공유·대형 화면에 띄우지 마세요. CSV에는 랭킹 제외(선생님·손님 등)와 0점 학생도 들어 있어요.'),
         top.length ? h('div.tbl-wrap.scroll-y', h('table.tbl',
-          h('thead', h('tr', h('th.num', '순위'), h('th', '학번'), h('th', '이름'), h('th.num', '기수'), h('th.num', '점수'),
+          h('thead', h('tr', h('th.num', '순위'), h('th', '학번'), h('th', '이름'), h('th.num', '기수'), h('th.num', '점수'), h('th.num', { title: '첫날 점수 ÷ 2 (버림) + 오늘 점수' }, '카드 점수'), h('th.num', { title: `카드 점수 ${CARD_PER}점마다 1장` }, '카드'),
             h('th.num', '도감'), h('th.num', '최종 진화'), h('th.num', '희귀'), h('th.num', '포획'), h('th', '점수 도달'))),
           h('tbody', top.map((r) => h('tr',
             h('td.num', h('b', r.rank)), h('td.mono', r.student_id), h('td', r.name || '–'), h('td.num', r.gen ?? '–'),
-            h('td.num', h('b', r.score), r.score_prev != null && h('div.small-txt', { style: { color: '#8a8f9a' } }, `첫날 ${r.score_prev} · 합 ${r.score_total}`)), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
+            h('td.num', h('b', r.score), r.score_prev != null && h('div.small-txt', { style: { color: '#8a8f9a' } }, `첫날 ${r.score_prev} · 합 ${r.score_total}`)), h('td.num', cardScore(r)), h('td.num', h('b', `${cardCount(r)}장`)), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
             h('td', { style: { whiteSpace: 'nowrap' } }, r.score_at ? fmtSec(r.score_at) : '–')))))) : h('p.muted', '아직 점수가 있는 학생이 없어요.'));
     } catch (e) { body.replaceChildren(h('p.warn-txt', msgOf(e)), h('button.btn.small', { onclick: load }, '다시 시도')); }
   };
   det.addEventListener('toggle', () => { if (det.open) load(); });
   return det;
 }
+// 카드 기준 (2026-12-22): 첫날 점수의 절반 (버림) + 오늘 점수, 75점마다 카드 1장
+const CARD_PER = 75;
+//   점수가 아직 나뉘기 전 (둘째 날 09:00 전 — score_prev 없음) 에는 지금 점수가 전부 첫날 점수이므로 절반만 침
+const cardScore = (r) => (r.score_prev == null ? Math.floor((Number(r.score) || 0) / 2) : Math.floor((Number(r.score_prev) || 0) / 2) + (Number(r.score) || 0));
+const cardCount = (r) => Math.floor(cardScore(r) / CARD_PER);
 const fmtSec = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 function downloadRankingCsv(rows) {
   const yes = (v) => (v ? 'O' : 'X');
   downloadCsv(`final_ranking_${toLocalInput(new Date().toISOString()).replace(/[-:]/g, '').replace('T', '_')}.csv`,
-    [['순위', '학번', '이름', '기수', '점수', '첫날 점수', '전체 점수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
-      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_prev ?? '', r.score_total ?? r.score, r.score_at ? fmtSec(r.score_at) : '',
+    [['순위', '학번', '이름', '기수', '점수', '첫날 점수', '전체 점수', '카드 점수', '카드 장수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
+      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_prev ?? '', r.score_total ?? r.score, cardScore(r), cardCount(r), r.score_at ? fmtSec(r.score_at) : '',
         r.dex, r.final_lines, r.rare, r.catches, yes(r.in_ranking), yes(r.show_on_board)])]);
 }
 

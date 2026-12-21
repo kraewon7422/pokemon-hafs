@@ -15,7 +15,7 @@ import { isRaidQr, joinRaid, viewRaid } from './raid.js';
 import { friendBattleSheet, inviteSheet, isBattleQr, openBattle, viewBattle } from './battle.js';
 import { loadBag, openBagScreen } from './bag.js';
 import { minigameButton } from './games/hub.js';
-import { playNotices, giftButton, noticeTabs, clearNoticeTab, dittoReveal } from './legends.js';
+import { playNotices, giftButton, newsButton, noticeTabs, clearNoticeTab, dittoReveal } from './legends.js';
 import { loadAchievements, openAchievements, startSteps } from './eggs.js';
 import { clearGoogleIntents, linkIntent, maskName, maybeOnboard, renderConsent, renderInApp, renderLogin, renderRegister, showOnboarding, withEye } from './login.js';
 
@@ -148,6 +148,10 @@ export async function doAfterLogin(retried = false) {
     if (recovering) { passwordSheet({ recover: true }); return; }   // 구글로 내 계정을 찾았음 → 새 비밀번호
     maybeOnboard();
     handlePendingScan();
+    // 앱을 켤 때의 첫 sync 는 화면 (nav.tabs) 이 그려지기 전에 끝남 → 그때 와 있던 알림 · 해금 연출을 여기서 틀어 줌
+    //   (안 하면 다음 sync, 길게는 1분 뒤에야 뜸). 다른 창이 떠 있으면 playNotices 가 스스로 기다림.
+    if (S.snap?.notices?.length) setTimeout(() => playNotices().catch(() => {}), 400);
+    if (S.snap?.unlock?.unlocked) setTimeout(() => maybeUnlockFanfare().catch(() => {}), 1500);
   } catch (e) {
     if (e.offline) {
       if (S.snap && S.catalog) { if (!$('nav.tabs')) renderShell(); return; }
@@ -333,6 +337,7 @@ export function renderShell() {
     h('header.topbar', h('h1', { onclick: logoTap }, CONFIG.GAME_TITLE),
       h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
         h('div.status#status', { role: 'status' }),
+        h('span#news-slot', newsButton()),
         h('span#gift-slot', giftButton()),
         h('button.gear', { 'aria-label': '설정', onclick: openSettings, html: ICON.gear }))),
     h('main#main', { tabindex: -1 }),
@@ -443,6 +448,7 @@ export function renderStatus() {
   });
   const gs = $('#gift-slot');
   if (gs) gs.replaceChildren(giftButton());
+  $('#news-slot')?.replaceChildren(newsButton());
 }
 
 export function renderTab() {
