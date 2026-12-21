@@ -3773,9 +3773,30 @@ function giftCard(items) {
     code.value = ''; title.value = ''; shinyGift.checked = false; showGiftPic(); drawTeacherRow();
     load();
   });
-  async function load() {
+  // 0083: 받을 때마다 바뀌는 코드 → 5초마다 다시 읽어서, 코드가 바뀌면 크게 알려 줌 (이 탭이 열려 있는 동안만)
+  let lastJson = '', lastCodes = null;
+  const editing = new Set();
+  const changed = h('div.stack');
+  async function load(quiet) {
     let rows;
-    try { rows = await rpc('admin_list_gifts', {}); } catch (e) { list.replaceChildren(h('p.warn-txt', errorText(e.message))); return; }
+    try { rows = await rpc('admin_list_gifts', {}); } catch (e) { if (!quiet) list.replaceChildren(h('p.warn-txt', errorText(e.message))); return; }
+    const json = JSON.stringify(rows);
+    if (lastCodes) {
+      for (const g of rows) {
+        const was = lastCodes.get(g.id);
+        if (g.rotate && was && was !== g.code) {
+          const who = g.last_claim_by && g.last_claim_at && Date.now() - new Date(g.last_claim_at) < 60000 ? `${g.last_claim_by.trim()} 학생이 받았어요.` : '';
+          toast(`소포 코드가 바뀌었어요: ${was} → ${g.code}`, 8000);
+          const x = h('button.btn.small', { type: 'button', onclick: () => box.remove() }, '확인');
+          const box = h('div.box.gift-new', h('div', h('b', '새 코드 '), h('b.gift-code-big', g.code)), h('div.small-txt', `${who} 예전 코드 ${was} 는 이제 안 돼요.`), h('div.row.end', x));
+          changed.prepend(box);
+          while (changed.children.length > 4) changed.lastChild.remove();
+        }
+      }
+    }
+    lastCodes = new Map(rows.map((g) => [g.id, g.code]));
+    if (quiet && (json === lastJson || editing.size)) return;
+    lastJson = json;
     if (!rows.length) { list.replaceChildren(h('p.small-txt.muted', '아직 만든 소포가 없어요.')); return; }
     list.replaceChildren(...rows.map((g) => {
       const what = g.species_id ? `${g.shiny ? '✦ 반짝이는 ' : ''}${g.species_name} (No.${g.dex})${g.qty > 1 ? ` ×${g.qty}` : ''}` : `${(() => { const it = items.find((x) => x.key === g.item); return it ? itemLabel(it) : g.item_name || g.item; })()} ×${g.qty}`;
@@ -3788,14 +3809,37 @@ function giftCard(items) {
         if (!(await confirmBox('소포 지우기', [`"${g.code}" 소포를 지울까요?`, '이미 받은 학생의 포켓몬 · 물건은 그대로 남아요. 지운 뒤에는 같은 코드로 다시 만들 수 있어요.'], { ok: '지우기', danger: true }))) return;
         busy(del, async () => { await rpc('admin_delete_gift', { p_id: g.id }); load(); });
       };
+      const opt = (btn, args) => { btn.onclick = () => busy(btn, async () => { await rpc('admin_set_gift_opts', { p_id: g.id, ...args }); await load(); }); return btn; };
+      const rot = opt(h('button.btn.small', { 'aria-pressed': String(!!g.rotate) }, g.rotate ? '받을 때마다 코드 바뀜: 켜짐' : '받을 때마다 코드 바뀜: 꺼짐'), { p_rotate: !g.rotate });
+      const rotNow = g.rotate ? opt(h('button.btn.small', '지금 새 코드로'), { p_rotate_now: true }) : null;
+      const cnt = opt(h('button.btn.small', { 'aria-pressed': String(g.counted !== false) }, g.counted !== false ? '"받을 수 있는 소포" 수에 포함' : '"받을 수 있는 소포" 수에서 뺌'), { p_counted: g.counted === false });
+      // 0084: 제한 고치기 (최대 인원 · 시작 · 끝). 열어 둔 동안에는 5초 새로 읽기가 이 줄을 다시 그리지 않게 editing 표시
+      const local = (t) => { if (!t) return ''; const d = new Date(t); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+      const eMax = h('input.inp.w-num', { type: 'number', min: 0, value: g.max_claims || '', placeholder: '0', 'aria-label': '최대 받는 사람 수' });
+      const eSt = h('input.inp', { type: 'datetime-local', value: local(g.starts_at), 'aria-label': '시작 시각' });
+      const eEn = h('input.inp', { type: 'datetime-local', value: local(g.ends_at), 'aria-label': '끝 시각' });
+      const eSave = h('button.btn.small.go', { type: 'button' }, '제한 저장');
+      eSave.onclick = () => busy(eSave, async () => {
+        if (eSt.value && eEn.value && new Date(eEn.value) <= new Date(eSt.value)) { toast('끝 시각이 시작보다 뒤여야 해요.'); return; }
+        await rpc('admin_edit_gift', { p_id: g.id, p_max: Number(eMax.value) || null, p_starts: eSt.value ? new Date(eSt.value).toISOString() : null, p_ends: eEn.value ? new Date(eEn.value).toISOString() : null });
+        editing.delete(g.id); toast('제한을 저장했어요.'); await load();
+      });
+      const eBox = h('div.stack.gift-edit', { hidden: !editing.has(g.id) },
+        h('label', '최대 받는 사람 수 (0 = 제한 없음) ', eMax, h('span.small-txt.muted', ` 지금 ${g.claims}명 받음`)),
+        h('div.row', h('label.stack', '시작 (비우면 바로)', eSt), h('label.stack', '끝 (비우면 계속)', eEn)),
+        h('div.row.end', eSave));
+      const edit = h('button.btn.small', { type: 'button', onclick: () => { if (editing.has(g.id)) editing.delete(g.id); else editing.add(g.id); eBox.hidden = !editing.has(g.id); } }, '제한 고치기');
       return h('div.box.gift-row',
-        h('div', h('b', g.code), ' ', h('span', { class: g.live ? 'ok-txt' : 'muted' }, g.live ? '● 받을 수 있음' : g.active ? '○ 기간 밖' : '○ 꺼짐')),
+        h('div', h('b', { class: g.rotate ? 'gift-code-big' : '' }, g.code), ' ', h('span', { class: g.live ? 'ok-txt' : 'muted' }, g.live ? '● 받을 수 있음' : g.active ? '○ 기간 밖' : '○ 꺼짐')),
+        g.rotate ? h('div.small-txt', '누가 받으면 끝 4자리가 바뀌어요.', g.prev_code ? ` 직전 코드: ${g.prev_code}` : '',
+          g.last_claim_at ? ` · ${new Date(g.last_claim_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} ${String(g.last_claim_by || '').trim()} 받음` : '') : null,
         h('div.small-txt', what, ' · ', `받은 사람 ${g.claims}${g.max_claims ? `/${g.max_claims}` : ''}명`),
         h('div.small-txt.muted', when, g.title ? ` · ${g.title}` : ''),
-        h('div.row', tog, del));
+        h('div.row', tog, edit, rot, rotNow, cnt, del), eBox);
     }));
   }
   load();
+  const timer = setInterval(() => { if (!list.isConnected) { clearInterval(timer); return; } if (!document.hidden) load(true); }, 5000);
   return h('div.box.stack',
     h('h2', '이상한 소포 (선물 코드)'),
     h('p.small-txt', '학생 앱 위쪽의 소포 단추 (설정 단추 왼쪽) 에서 코드를 넣으면 받아요. 띄어쓰기 · 대소문자는 상관없고 한글도 돼요. 한 사람에 한 번씩만 받을 수 있어요. 받을 수 있는 소포가 있으면 단추에 ★ 가 떠요 (코드는 보이지 않아요).'),
@@ -3803,7 +3847,9 @@ function giftCard(items) {
     h('div.row', h('label', '선물 ', kind), h('label', '개수 ', qty)), monRow, itemRow,
     h('div.row', h('label.stack', '시작 (비우면 바로)', starts), h('label.stack', '끝 (비우면 계속)', ends)),
     h('label', '최대 받는 사람 수 (0 = 제한 없음) ', max),
-    h('div.row.end', make), h('h3', '만든 소포'), list);
+    h('div.row.end', make), h('h3', '만든 소포'),
+    h('p.small-txt.muted', '[받을 때마다 코드 바뀜] 을 켜면 한 명이 받을 때마다 코드 끝 4자리가 새로 바뀌고, 이 화면에 새 코드가 바로 떠요 (이 탭을 열어 두세요). [소포 수에서 뺌] 은 학생 앱의 "★ 지금 받을 수 있는 소포가 N개" 숫자에서만 빼요 — 코드를 넣으면 받을 수는 있어요.'),
+    changed, list);
 }
 
 function roamCard() {

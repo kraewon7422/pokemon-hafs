@@ -415,3 +415,9 @@ button.chip.btnchip[aria-pressed="true"] { background: var(--brand-dark); border
 /* 0068 합스 시티 괴담 답변 */
 table.tbl tr.lore-win td { background: #f1fbf3; }
 table.tbl td.lore-body { overflow-wrap: anywhere; word-break: break-all; max-width: 320px; }
+
+/* 0083 이상한 소포: 받을 때마다 바뀌는 코드 */
+.gift-code-big { font-size: 22px; letter-spacing: 1px; overflow-wrap: anywhere; }
+.gift-new { border: 3px solid var(--go, #2a8a3a); background: #f0fff2; }
+.gift-new .gift-code-big { font-size: 28px; }
+.gift-row .row { flex-wrap: wrap; }
