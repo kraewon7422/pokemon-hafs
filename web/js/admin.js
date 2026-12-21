@@ -1603,16 +1603,26 @@ async function tabStu() {
   const input = h('input.inp', { value: S.stuQuery, placeholder: '학번 앞자리(예: 022), 이름, 손님·선생님 아이디(예: t01 또는 g:)', 'aria-label': '학생 검색' });
   const results = h('div');
   const detail = h('div');
+  // 정렬 (기기에 기억). 목록은 한 번에 STU_MAX 명까지, 제목의 숫자는 조건에 맞는 전체 인원 (서버가 센 값)
+  const STU_MAX = 500;
+  const SORTS = { sid: ['학번 순', 'student_id', true], name: ['이름 순', 'name', true], score: ['점수 높은 순', 'score', false],
+    dex: ['도감 많은 순', 'dex_count', false], seen: ['최근 접속 순', 'last_seen', false], new: ['최근 가입 순', 'created_at', false] };
+  if (!SORTS[S.stuSort]) { try { S.stuSort = localStorage.getItem('hafs.admin.stuSort'); } catch { /* */ } if (!SORTS[S.stuSort]) S.stuSort = 'sid'; }
+  const sortSel = h('select.inp', { 'aria-label': '정렬', style: { flex: '0 1 150px' } }, Object.entries(SORTS).map(([k, [t]]) => h('option', { value: k, selected: k === S.stuSort }, t)));
+  sortSel.onchange = () => { S.stuSort = sortSel.value; try { localStorage.setItem('hafs.admin.stuSort', S.stuSort); } catch { /* */ } search(); };
   const search = async () => {
     S.stuQuery = input.value.trim();
     results.replaceChildren(h('p.loading', '검색 중…'));
     try {
       const q = S.stuQuery.replace(/[%_*,()\\."]/g, '');
-      let b = sb.from('profiles').select('user_id,student_id,name,gen,role,evo_tickets,score,dex_count,last_seen').order('student_id').limit(50);
+      const [, col, asc] = SORTS[S.stuSort];
+      let b = sb.from('profiles').select('user_id,student_id,name,gen,role,evo_tickets,score,dex_count,last_seen,created_at', { count: 'exact' })
+        .order(col, { ascending: asc, nullsFirst: false }).order('student_id').limit(STU_MAX);
       if (q && /^([0-9]|staff|g:)/i.test(q)) b = b.like('student_id', q.toLowerCase() + '%');
       // name, or a guest/teacher login-code id typed without the 'g:' prefix (t01 → g:t01)
       else if (q) b = b.or(`name.ilike.*${q}*,student_id.like.g:${q.toLowerCase()}*`);
-      const rows = await tq(b);
+      let total = 0;
+      const rows = await tq(b.then((res) => { total = res.count ?? (res.data || []).length; return res; }));
       // 기록 삭제용 체크 (학생 계정만. 운영자·부스는 지울 수 없음)
       S.stuChecked = new Set([...(S.stuChecked || [])].filter((x) => rows.some((r) => r.student_id === x)));
       const delBtn = h('button.btn.small.danger', { type: 'button', onclick: () => deleteStudents([...S.stuChecked], search) });
@@ -1623,9 +1633,9 @@ async function tabStu() {
           results.querySelectorAll('td.chk input').forEach((c) => { c.checked = S.stuChecked.has(c.dataset.sid); }); syncDel(); } });
       syncDel();
       results.replaceChildren(h('div.box',
-        h('div.row', h('h2', { style: { flex: 1 } }, `검색 결과 (${rows.length}${rows.length === 50 ? '+' : ''}명)`), rows.length ? delBtn : null),
+        h('div.row', h('h2', { style: { flex: 1 } }, `검색 결과 (${total}명${total > rows.length ? ` · 앞 ${rows.length}명만 표시` : ''})`), rows.length ? delBtn : null),
         rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl',
-          h('thead', h('tr', h('th.chk', all), h('th', '학번'), h('th', '이름'), h('th', '역할'), h('th.num', '점수'), h('th', '접속'))),
+          h('thead', h('tr', h('th.chk', all), h('th', '학번'), h('th', '이름'), h('th', '역할'), h('th.num', '점수'), h('th.num', '도감'), h('th', '접속'))),
           h('tbody', rows.map((p) => {
             const chk = p.role === 'student'
               ? h('input', { type: 'checkbox', 'data-sid': p.student_id, checked: S.stuChecked.has(p.student_id), 'aria-label': `${p.student_id} 체크`,
@@ -1634,7 +1644,7 @@ async function tabStu() {
             const tr = h('tr.click', { tabindex: 0, onclick: () => open(p.student_id), onkeydown: (e) => { if (e.key === 'Enter') open(p.student_id); } },
               h('td.chk', { onclick: (e) => e.stopPropagation() }, chk),
               h('td.mono', p.student_id), h('td', p.name || '–'), h('td', isGuest(p.student_id) ? '손님·선생님' : ROLE[p.role] || p.role),
-              h('td.num', p.score), h('td', p.last_seen ? timeAgo(p.last_seen) : '–'));
+              h('td.num', p.score), h('td.num', p.dex_count ?? 0), h('td', p.last_seen ? timeAgo(p.last_seen) : '–'));
             if (p.student_id === S.stuSel) tr.classList.add('sel');
             return tr;
           })))) : h('p.muted', '찾는 학생이 없어요.')));
@@ -1648,7 +1658,7 @@ async function tabStu() {
     try { detail.replaceChildren(...await studentDetail(sid, async () => { await search(); await open(sid); })); } catch (e) { detail.replaceChildren(h('div.box', h('p.warn-txt', msgOf(e)))); }
   };
   const form = h('form.box.row', { onsubmit: (e) => { e.preventDefault(); search(); } },
-    h('div', { style: { flex: '1 1 240px' } }, input), h('button.btn.go', { type: 'submit' }, '검색'),
+    h('div', { style: { flex: '1 1 240px' } }, input), sortSel, h('button.btn.go', { type: 'submit' }, '검색'),
     h('button.btn', { type: 'button', onclick: () => { input.value = 'g:'; search(); } }, '손님·선생님만'));
   search().then(() => { if (S.stuSel) open(S.stuSel); });
   const wipe = h('div.box.stack.danger-zone',

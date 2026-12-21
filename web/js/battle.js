@@ -208,7 +208,7 @@ export function viewBattle() {
         h('button', { 'aria-pressed': String(practiceFair() === v), onclick: () => { sfx.blip(); setPracticeFair(v); renderTab(); } }, l))),
       h('small.muted', practiceFair() ? '공정 모드: 양쪽 모두 Lv.50, 회복약을 쓸 수 없어요.' : '연습 배틀은 내 포켓몬 레벨 그대로 싸워요.'),
       h('button.btn.big.primary', { disabled: !team.length || short || !!pvp, onclick: () => startBattle('cpu', null, S.btFmt) }, pix('spark'), h('span.btn-label', `연습 배틀 · ${FMT[S.btFmt].label}`), h('small.btn-sub', '보상 없음')),
-      h('button.btn.big', { disabled: !team.length || !!pvp, onclick: openScanner }, pix('camera'), '친구 배틀 QR 찍기'),
+      h('button.btn.big', { disabled: !team.length || !!pvp, onclick: () => openScanner() }, pix('camera'), '친구 배틀 QR 찍기'),
       h('button.btn.big', { onclick: showBattleQr }, '내 배틀 QR 보여주기'),
       fold('친구 배틀은 어떻게 해요?', h('p', '친구가 내 QR을 찍으면 실시간 배틀을 신청하거나, 내 팀을 AI가 조종하는 배틀을 할 수 있어요. 1 대 1인지 2 대 2인지는 QR을 보여주는 사람이 정해요. 친구와는 두 팀 중 적은 마릿수만큼 각자 팀 앞에서부터 나가요. 이상한사탕 보상은 하루 3번까지, 같은 친구는 하루 1번만 받아요.'))),
     (S.btRecent || []).length > 0 && h('div.box.stack',

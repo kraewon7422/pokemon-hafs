@@ -974,21 +974,23 @@ function qrClosedSheet() {
     h('button.btn.big', { onclick: () => closeOverlay() }, '닫기')]);
 }
 
+// 카메라는 언제나 열림. 장소 (선생님 포켓몬) QR 받기가 꺼져 있으면 (qr_open) 장소 QR 만 안 받고 "곧 열려요 · 사파리존 가기" 안내,
+//  친구 배틀 · 교환 QR 과 레이드 QR 은 그대로 됨. (예전엔 카메라 자체가 안 열려서 친구 배틀 QR 도 못 찍었음)
 export function openScanner() {
-  if (!qrOn()) return qrClosedSheet();
+  const friendOnly = !qrOn();
   unlockAudio();
   sfx.blip();
   const video = h('video', { playsinline: true, muted: true, 'aria-hidden': 'true' });
   let torchOn = false;
   const torchBtn = h('button.btn.small', { hidden: true, onclick: async () => { torchOn = !torchOn; await scanner.torch(torchOn); torchBtn.replaceChildren(pix('light'), torchOn ? '끄기' : '손전등'); } }, pix('light'), '손전등');
-  const tip = h('div.scan-tip', '장소에 붙은 QR을 네모 안에 맞춰 주세요');
+  const tip = h('div.scan-tip', friendOnly ? '친구 배틀 · 교환 QR을 찍어요 (장소 QR은 곧 열려요)' : '장소에 붙은 QR을 네모 안에 맞춰 주세요');
   const ov = overlay(h('div', { style: { display: 'flex', flexDirection: 'column', width: '100%' } },
     h('div.scanner', video, h('div.reticle'), tip,
       h('button.btn.small.close-x', { onclick: () => closeOverlay(), 'aria-label': '닫기', html: ICON.close }),
       h('div.scan-bar',
         h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center' } },
           torchBtn,
-          h('button.btn.small', { onclick: () => { closeOverlay(); manualEntry(); } }, '⌨ 코드 직접 입력'))))), 'full');
+          friendOnly ? null : h('button.btn.small', { onclick: () => { closeOverlay(); manualEntry(); } }, '⌨ 코드 직접 입력'))))), 'full');
   ov.onclose = () => { scanner?.stop(); scanner = null; };
   scanner = new Scanner(video, (text) => {
     if (isBag(text)) { tip.textContent = '이건 티켓 QR이에요 (부스용). 장소 QR을 찍어 주세요.'; return; }
@@ -999,8 +1001,8 @@ export function openScanner() {
   });
   scanner.start().then(() => { torchBtn.hidden = !scanner?.hasTorch(); }).catch((e) => {
     tip.textContent = e.name === 'NotAllowedError'
-      ? '카메라 권한이 필요해요. 브라우저 설정에서 카메라를 허용하거나, 아래 "코드 직접 입력"을 써 주세요.'
-      : '카메라를 열 수 없어요. "코드 직접 입력"을 써 주세요.';
+      ? (friendOnly ? '카메라 권한이 필요해요. 브라우저 설정에서 카메라를 허용해 주세요.' : '카메라 권한이 필요해요. 브라우저 설정에서 카메라를 허용하거나, 아래 "코드 직접 입력"을 써 주세요.')
+      : (friendOnly ? '카메라를 열 수 없어요.' : '카메라를 열 수 없어요. "코드 직접 입력"을 써 주세요.');
   });
 }
 
@@ -1023,6 +1025,7 @@ export function manualEntry() {
 export async function handleScan({ q, t }) {
   if (isBattleQr(q)) return friendBattleSheet(t);
   if (isRaidQr(q)) return joinRaid(q, t);
+  if (!qrOn()) return qrClosedSheet();   // 장소 QR 은 아직 (카메라 · 폰 기본 카메라로 연 주소 · 코드 입력 모두 여기로 옴)
   const R = rules();
   const items = normalBag();
   const known = S.catalog?.qrs.find((x) => x.id === q);
