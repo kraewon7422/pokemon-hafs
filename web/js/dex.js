@@ -447,16 +447,21 @@ async function toBag(id) {
     const { loadBag, openMon } = await import('./bag.js');
     if (!(S.bag?.box || []).some((x) => x.id === id)) await loadBag({ notify: false });
     closeOverlay({ replacing: true });
-    openMon(id);
+    openMon(id, 0, 'dex');
   } catch (e) { toast(errorText(e.message)); }
 }
 
 // 박스 요약 → 진화 (c = 박스의 포켓몬 한 마리: id · line_id · stage · species_id · level · evo_fails)
-export function evoSheet(c) {
+// back = 이 창을 닫거나 진화 장면이 끝난 뒤 돌아갈 곳 (박스의 그 포켓몬 요약). 없으면 그냥 닫힘.
+let evoBack = null;
+const evoReturn = (ms) => { const b = evoBack; evoBack = null; if (b) setTimeout(() => { if (!S.overlay) b(); }, ms); };
+export function evoSheet(c, back = null) {
   sfx.select();
   const p = S.snap.profile;
   void p;
-  sheet([h('div.grab'), evoPanel(c), h('button.btn', { onclick: () => closeOverlay() }, '닫기')]);
+  evoBack = back;
+  const ov = sheet([h('div.grab'), evoPanel(c), h('button.btn', { onclick: () => closeOverlay() }, '닫기')]);
+  ov.onclose = (how) => { if (!how?.replacing) evoReturn(80); };   // 사용자가 닫음 (진화 장면으로 넘어가는 것은 replacing)
 }
 
 // ───────── 요약 화면 (3세대 START → 요약 느낌): 정보 / 능력치 / 기술 ─────────
@@ -602,6 +607,7 @@ export async function doEvolve(c, to = null) {
   await evolutionScene(before, res.success ? res.species_id : (res.to || to || before), res.success, col);
   sync({ force: true });
   if (res.success) maybeDexComplete();
+  evoReturn(150);   // 진화 장면이 끝나면 홈이 아니라 그 포켓몬 요약으로 (도감 완성 연출이 뜨면 그쪽이 먼저)
 }
 
 export async function evolutionScene(fromDex, toDex, success, col) {

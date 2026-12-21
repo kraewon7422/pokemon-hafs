@@ -1577,7 +1577,7 @@ export function closeOverlay({ fromPop = false, replacing = false } = {}) {
   if (!ov) return;
   if (fromPop && ov.dataset.locked === '1') { history.pushState({ ov: true, tab: S.tab }, ''); return; }  // onboarding: back does nothing
   S.overlay = null;
-  ov.onclose?.();
+  ov.onclose?.({ fromPop, replacing });   // replacing = 다른 창이 바로 이어서 열림 (사용자가 닫은 게 아님)
   ov.remove();
   if (!fromPop && !replacing && history.state?.ov) { ignorePop++; history.back(); }
 }
