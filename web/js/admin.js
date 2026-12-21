@@ -1741,6 +1741,15 @@ async function studentDetail(sid, reload) {
       try { await rpc('admin_unlink', { p_student_id: sid }); toast(`${sid} 기록을 삭제했어요.`); S.stuSel = null; await reload(); } catch (e) { fail(e); }
     }
   };
+  // 0082: 이름 고치기 (오타 · 장난 이름). 별명과는 다른 칸 — 랭킹에는 이름 일부가 가려져 보임
+  const nameInp = h('input.inp', { value: p.name || '', maxlength: 20, 'aria-label': '이름', style: { flex: '1 1 140px', width: 'auto' } });
+  const setName = async () => {
+    const v = nameInp.value.trim().replace(/\s+/g, ' ');
+    if (!v) { toast('이름을 적어 주세요.'); return; }
+    if (v === (p.name || '')) { toast('이름이 그대로예요.'); return; }
+    const ok = await confirmBox('이름 바꾸기', [`${sid} 의 이름을 "${p.name || '(없음)'}" → "${v}"(으)로 바꿀까요?`], { ok: '바꾸기' });
+    if (ok) act('admin_set_name', { p_student_id: sid, p_name: v }, '이름을 바꿨어요.');
+  };
   const clearNick = async () => {
     const ok = await confirmBox('별명 지우기', [`${sid}의 별명 "${p.nickname}"을(를) 지울까요? 랭킹에는 원래 이름(또는 익명)으로 보여요.`], { ok: '지우기', danger: true });
     if (ok) act('admin_clear_nickname', { p_student_id: sid }, '별명을 지웠어요.');
@@ -1763,6 +1772,7 @@ async function studentDetail(sid, reload) {
       h('dt', '마지막 접속'), h('dd', p.last_seen ? `${fmtTime(p.last_seen)} (${timeAgo(p.last_seen)})` : '–'),
       h('dt', '가입'), h('dd', fmtTime(p.created_at))),
     h('div.row', h('b', '이상한사탕 주기'), delta, h('span.small-txt.muted', '번 × 3개'), h('button.btn.small.go', { onclick: adj(1) }, '주기 +')),
+    h('form.row', { onsubmit: (e) => { e.preventDefault(); setName(); } }, h('b', '이름'), nameInp, h('button.btn.small', { type: 'submit' }, '바꾸기')),
     h('div.row', h('b', '역할'), roleSel, h('button.btn.small', { onclick: setRole }, '변경')),
     h('div.row', h('b', '랭킹'), h('button.btn.small', { onclick: toggleRanking }, p.in_ranking === false ? '랭킹에 넣기' : '랭킹에서 빼기'),
       h('span.small-txt.muted', '선생님·손님(g:) 계정은 처음부터 빠져 있어요.')),
