@@ -21,7 +21,7 @@
   /* font sizes snap to the Galmuri11 12px grid in DEVICE pixels — js/ui.js pixelFontScale() overrides on hi-dpi screens */
   --fs-s: 12px; --fs-m: 16px; --fs-l: 20px; --fs-xl: 24px; --fs-xxl: 36px;
   --font: 'Galmuri11', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  color-scheme: light;
+  color-scheme: only light;   /* 폰 브라우저의 강제 다크 모드 (Chrome 자동 어둡게 · 삼성 인터넷) 가 색을 뒤집지 않게 */
 }
 
 * { box-sizing: border-box; }
