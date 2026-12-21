@@ -48,7 +48,7 @@ export function viewRaid() {
     h('div.box.stack',
       h('div.banner', h('b', pix('bolt'), ' 레이드'), live.length ? h('span.chip.hot', '보스 출현 중!') : null),
       h('p.lead', '대형 화면 QR 찍고 ', h('b', '다 같이 마구 탭!')),
-      h('button.btn.big.primary', { onclick: openScanner }, pix('camera'), '레이드 QR 찍기'),
+      h('button.btn.big.primary', { onclick: () => openScanner() }, pix('camera'), '레이드 QR 찍기'),
       fold('자세히', h('p', '대형 화면이나 운영진이 보여 주는 레이드 QR을 찍으면 참가해요. 보스 체력을 0으로 만들면 열심히 싸운 모두가 그 포켓몬 티켓을 받아요.'))),
     open.length > 0 && h('div.box.stack.raid-open',
       h('b', pix('spark'), ' QR 없이 바로 참가할 수 있는 레이드'),
