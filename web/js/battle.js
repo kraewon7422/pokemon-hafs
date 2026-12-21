@@ -1,5 +1,5 @@
 // 배틀 (0015·0016): 계산은 전부 서버. 폰은 고른 것만 보내고, 서버 기록(log)을 3세대 느낌으로 재생한다.
-import { rpc, errorText } from './sb.js';
+import { rpc, errorText, sb } from './sb.js';
 import { drawQR } from './qrfmt.js';
 import { spriteCanvas, paintNow, monSprite } from './sprites.js';
 import { sfx, unlockAudio, bgmPush } from './sfx.js';
@@ -119,7 +119,8 @@ export async function pollInbox(force = false) {
     fresh.forEach((i) => S.btSeen.add(i.id));
     if (fresh.length) {
       sfx.scan(); vibrate([60, 40, 60]);
-      if (!S.overlay) inviteSheet(fresh[0]); else toast(`⚔ ${josa(fresh[0].from, '이', '가')} 배틀을 신청했어요!`);
+      if (!S.overlay || S.overlay.dataset.btqr === '1') inviteSheet(fresh[0]);   // 내 배틀 QR 을 보여 주던 중이면 그 자리에서 바로 수락 창으로
+      else toast(`⚔ ${josa(fresh[0].from, '이', '가')} 배틀을 신청했어요!`);
     }
     if (before !== JSON.stringify(box) && ['home', 'battle'].includes(S.tab) && !S.overlay) renderTab();
   } catch { /* offline */ }
@@ -346,6 +347,12 @@ export async function showBattleQr(mode = 'battle') {
       h('b', '어떤 배틀을 할까? (친구는 이 형식으로 싸워요)'), segBox,
       h('b', '내 배틀 팀'), teamBox,
       h('button.btn', { onclick: () => closeOverlay() }, '닫기')));
+    // 친구가 찍자마자 수락 창이 뜨게: 이 QR 을 띄워 둔 동안은 신청을 2초마다 확인 (평소엔 15초)
+    const qrOv = S.overlay;
+    if (qrOv) {
+      qrOv.dataset.btqr = '1';
+      const t = setInterval(() => { if (S.overlay !== qrOv) { clearInterval(t); return; } pollInbox(true); }, 2000);
+    }
   }
   watchTradeWhile(canvas);
 }
@@ -937,8 +944,14 @@ export function openBattle(b0, opts = {}) {
   }, btPic(x, x.sp, 40), h('span', h('b', x.name), h('div.hpbar.small', h('i', { style: { width: `${(x.hp / x.max) * 100}%` }, class: x.hp / x.max < 0.2 ? 'red' : x.hp / x.max < 0.5 ? 'yellow' : '' })),
     h('small', x.hp > 0 ? `Lv${x.lv ?? 50} · ${x.hp}/${x.max}${stText(x) ? ' · ' + stText(x) : ''}${mine.act.includes(i) ? ' · 싸우는 중' : ''}` : '기절')))));
 
+  // 서버 상태에서 시각만 뺀 것 — 2초마다 받는 확인이 지난번과 같으면 아무것도 다시 그리지 않는다
+  let wake = null;   // 상대 폰을 깨우는 신호 통로 (실시간 배틀만)
+  const nudge = () => { try { wake?.send({ type: 'broadcast', event: 't', payload: {} }); } catch { /* */ } };
+  const sigOf = (x) => JSON.stringify({ ...x, server_time: 0 });
+  let lastSig = sigOf(b);
   const apply = async (nb) => {
     if (!nb || closed) return;
+    lastSig = sigOf(nb);
     renameBattle(nb, ren);
     const prev = b; b = nb;
     if (b.status === 'active' && !finished) music.set('battle');   // 신청을 친구가 수락함
@@ -949,14 +962,16 @@ export function openBattle(b0, opts = {}) {
     if (b.seq !== shownSeq && b.seq > 0) { shownSeq = b.seq; await play(b.log, prev); }
     env.wx = b.wx ?? null; env.ter = b.ter ?? null; drawEnv();
     drawStatic();
-    if (!b.chosen) startPicks();
-    renderMenu();
+    // 턴이 넘어갔거나 상태가 바뀌었을 때만 메뉴를 처음으로. 그 밖의 변화 (상대가 먼저 골랐다 등) 로는 고르던 화면 (기술 · 가방 · 포켓몬) 을 그대로 둠
+    const turned = prev.seq !== b.seq || prev.status !== b.status || !!prev.chosen !== !!b.chosen;
+    if (!b.chosen && turned) startPicks();
+    if (turned || menu.mode === 'main') renderMenu();
     if (b.status === 'over') finish();
   };
   const send = async (action) => {
     if (busy || playing) return;
     busy = true; sfx.select(); el.menu.replaceChildren();
-    try { await apply(await rpc('battle_act', { p_id: b.id, p_action: action }, { retries: 0 })); }
+    try { const nb = await rpc('battle_act', { p_id: b.id, p_action: action }, { retries: 0 }); nudge(); await apply(nb); }
     catch (e) { toast(errorText(e.message)); try { await apply(await rpc('battle_state', { p_id: b.id }, { retries: 0 })); } catch { /* */ } }
     busy = false; renderMenu();
   };
@@ -964,7 +979,7 @@ export function openBattle(b0, opts = {}) {
     sfx.blip();
     el.text.textContent = lg ? '정말 도망칠까? (이번 도전은 끝나요)' : b.mode === 'pvp' ? '정말 기권할까? (진 것으로 판정)' : '정말 도망칠까? (진 것으로 판정)';
     el.menu.replaceChildren(h('div.bt-main',
-      h('button.bt-cmd', { onclick: async () => { busy = true; try { await apply(await rpc('battle_forfeit', { p_id: b.id }, { retries: 0 })); } catch (e) { toast(errorText(e.message)); } busy = false; } }, '네'),
+      h('button.bt-cmd', { onclick: async () => { busy = true; try { const nb = await rpc('battle_forfeit', { p_id: b.id }, { retries: 0 }); nudge(); await apply(nb); } catch (e) { toast(errorText(e.message)); } busy = false; } }, '네'),
       h('button.bt-cmd', { onclick: () => { menu.mode = 'main'; renderMenu(); } }, '아니요')));
   };
   const tick = () => {
@@ -991,14 +1006,29 @@ export function openBattle(b0, opts = {}) {
   for (const x of SL) { x.box.onclick = () => showInfo(x.u); x.spr.onclick = () => showInfo(x.u); }
   drawEnv();
   el.arrow.hidden = true;
-  ov.onclose = () => { closed = true; music.pop(); clearInterval(S.btPoll); clearInterval(S.btTick); pollInbox(true); doneRes(b); };
+  ov.onclose = () => { closed = true; music.pop(); clearInterval(S.btPoll); clearInterval(S.btTick); if (wake) { try { sb.removeChannel(wake); } catch { /* */ } wake = null; } pollInbox(true); doneRes(b); };
   clearInterval(S.btPoll); clearInterval(S.btTick);
   // 실시간 대전·신청 대기 중에는 2초마다 상태 확인 (턴이 풀렸는지, 수락했는지)
-  S.btPoll = setInterval(async () => {
-    if (playing || busy || closed || b.mode !== 'pvp') return;
+  let polling = false;
+  const pollNow = async () => {
+    if (polling || playing || busy || closed || b.mode !== 'pvp') return;
     if (['over', 'declined', 'cancelled'].includes(b.status)) return;
-    try { await apply(await rpc('battle_state', { p_id: b.id }, { retries: 0 })); } catch { /* offline: try again */ }
-  }, 2000);
+    polling = true;   // 느린 인터넷에서 확인이 겹쳐 쌓이지 않게 한 번에 하나만
+    try {
+      const nb = await rpc('battle_state', { p_id: b.id }, { retries: 0, timeout: 6000 });
+      // 받는 사이에 내가 기술을 보냈거나 장면이 시작됐으면 이 (옛) 답은 버림. 지난번과 같으면 그대로 둠
+      if (!playing && !busy && !closed && sigOf(nb) !== lastSig) await apply(nb);
+    } catch { /* offline: try again */ }
+    polling = false;
+  };
+  S.btPoll = setInterval(pollNow, 1200);   // was 2000, and every poll reset the menu to the main screen
+  // 실시간 배틀: 한쪽이 행동을 보내면 상대 폰을 바로 깨운다 (신호만 보냄. 내용은 늘 서버에서 다시 받음). 신호가 안 와도 위의 1.2초 확인이 그대로 돈다
+  if (b.mode === 'pvp') {
+    try {
+      wake = sb.channel(`bt-${b.id}`, { config: { broadcast: { self: false } } });
+      wake.on('broadcast', { event: 't' }, () => { pollNow(); }).subscribe();
+    } catch { wake = null; }
+  }
   S.btTick = setInterval(tick, 500);
   // 첫 등장 연출: 빈 자리 → 공 던지기 → 공이 열리면 포켓몬 (+ 상자). 처음 열 때 · 보낸 신청을 친구가 수락했을 때
   async function runIntro() {

@@ -386,17 +386,25 @@ export function onPop(e) {
 
 // 어느 탭에서나: 받기를 기다리는 것 (새 버전 · 티켓 · 도전과제 보상) 을 작은 버튼으로. 화면 위에 떠 있어서 지도 · 사파리존을 밀지 않는다.
 //   홈에는 같은 것이 크게 있으니 안 띄움. 배틀 · 잡기 · 시트 (z 100↑) 가 열리면 그 뒤에 가려진다.
+//   계속 떠 있으면 방해되니까: 한 번 뜨면 8초 뒤 사라지고, 숫자가 바뀌면 (새 티켓 · 새 보상) 다시 잠깐 뜬다. 새 버전은 5분마다 다시.
 let achAt = 0;
+const TRAY_MS = 8000;
+const trayShown = new Map();   // 종류 (update · tickets · ach) → { 값, 그 값을 처음 띄운 때 }
+const trayLive = (kind, val) => {
+  const cur = trayShown.get(kind);
+  if (!cur || cur.val !== val) { trayShown.set(kind, { val, at: Date.now() }); setTimeout(renderTray, TRAY_MS + 200); return true; }
+  return Date.now() - cur.at < TRAY_MS;
+};
 export function renderTray() {
   let tray = $('.pending-tray');
   if (!$('nav.tabs') || !S.snap || S.tab === 'home') { tray?.remove(); return; }
   const calm = () => { if (isBusy() || document.querySelector('.cz-layer')) { toast('지금 하던 것을 끝낸 뒤에 눌러 주세요.'); return false; } return true; };
   const tickets = bag().length;
-  const ach = (S.ach || []).filter((a) => a.done && !a.claimed).length;
+  const ach = (S.ach || []).filter((a) => a.done && !a.claimed).length;   // 0089: 알 보상도 주머니가 꽉 차도 받을 수 있음
   const pills = [
-    S.updateReady && h('button.tray-pill.gold', { onclick: () => { if (calm()) S.updateReady(); } }, '⬆ 새 버전 적용'),
-    tickets > 0 && h('button.tray-pill', { onclick: () => { if (calm()) openBag(); } }, pix('ticket'), `티켓 ${tickets}장`),
-    ach > 0 && h('button.tray-pill', { onclick: () => { if (calm()) openAchievements(); } }, pix('gold'), `보상 ${ach}개 받기`),
+    S.updateReady && trayLive('update', Math.floor(Date.now() / 300_000)) && h('button.tray-pill.gold', { onclick: () => { if (calm()) S.updateReady(); } }, '⬆ 새 버전 적용'),
+    tickets > 0 && trayLive('tickets', tickets) && h('button.tray-pill', { onclick: () => { if (calm()) openBag(); } }, pix('ticket'), `티켓 ${tickets}장`),
+    ach > 0 && trayLive('ach', ach) && h('button.tray-pill', { onclick: () => { if (calm()) openAchievements(); } }, pix('gold'), `보상 ${ach}개 받기`),
   ].filter(Boolean);
   if (!pills.length) { tray?.remove(); return; }
   if (!tray) tray = h('div.pending-tray');

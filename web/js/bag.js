@@ -423,17 +423,19 @@ function monMoves(m, sp, reopen) {
     return row;
   });
   const others = m.known.filter((id) => !m.moves.includes(id)).map(moveOf).filter(Boolean);
+  // i 가 지금 기술 수와 같으면 = 빈 칸에 새로 배우기 (잊는 기술 없음)
   const chooseNew = (i) => {
     const old = moveOf(m.moves[i]);
     if (!others.length) return toast('아직 바꿀 수 있는 다른 기술이 없어요. 레벨을 올리거나 기술머신을 써 봐요!', 3500);
     sheet(h('div.stack',
-      h('b', `${josa(old.name, '을', '를')} 잊고 무엇을 배울까?`),
+      h('b', old ? `${josa(old.name, '을', '를')} 잊고 무엇을 배울까?` : '빈 칸에 무엇을 배울까?'),
       h('div.move-list', others.map((mv) => moveRow(mv, learned.has(mv.id) ? h('span.kind.k-new', '기술머신') : null, async () => {
         const next = [...m.moves]; next[i] = mv.id;
         try {
           await rpc('bag_set_moves', { p_mon: m.id, p_moves: next }, { retries: 0 });
           sfx.catch();
-          toast(`1, 2 그리고… 짠! ${josa(sp.name, '은', '는')} ${josa(old.name, '을', '를')} 깨끗이 잊었다! 그리고 ${josa(mv.name, '을', '를')} 배웠다!`, 4500);
+          toast(old ? `1, 2 그리고… 짠! ${josa(sp.name, '은', '는')} ${josa(old.name, '을', '를')} 깨끗이 잊었다! 그리고 ${josa(mv.name, '을', '를')} 배웠다!`
+            : `${josa(sp.name, '은', '는')} 새로 ${josa(mv.name, '을', '를')} 배웠다!`, 4500);
           await loadBag({ notify: false }); reopen();
         } catch (e) { toast(errorText(e.message)); }
       }))),
@@ -445,9 +447,13 @@ function monMoves(m, sp, reopen) {
     const rows = L.filter((x) => x.how === 'level' && x.line_id === m.line && x.lv > m.level && !m.known.includes(x.move_id)).sort((a, b) => a.lv - b.lv);
     later.replaceChildren(...rows.map((x) => { const mv = moveOf(x.move_id); return mv ? moveRow(mv, h('span.kind', `Lv.${x.lv}`), () => { sfx.blip(); detail.replaceChildren(moveInfo(mv)); }) : null; }).filter(Boolean));
   }).catch(() => {});
+  // 기술이 4개보다 적으면: 남은 칸마다 "기술 배우기" (배울 수 있는 기술이 남아 있을 때만 눌림)
+  const free = Math.max(0, 4 - m.moves.length);
+  const emptyRows = Array.from({ length: Math.min(free, others.length) }, () =>
+    h('button.move-row.move-empty', { type: 'button', onclick: () => { sfx.blip(); chooseNew(m.moves.length); } }, h('b', '＋ 빈 칸 · 기술 배우기')));
   return [
-    h('small.muted', '기술을 누르고 "잊고 다른 기술 배우기"로 바꿔요.'),
-    h('div.move-list', curRows), detail,
+    h('small.muted', free && others.length ? '빈 칸을 누르면 기술을 더 배워요. 기술을 누르면 다른 기술로 바꿀 수 있어요.' : '기술을 누르고 "잊고 다른 기술 배우기"로 바꿔요.'),
+    h('div.move-list', curRows, emptyRows), detail,
     h('small.muted', others.length ? `지금 바꿀 수 있는 기술 ${others.length}개` : '아직 바꿀 수 있는 기술이 없어요.'),
     h('div', h('b', '레벨이 오르면 배우는 기술')), later,
   ];
