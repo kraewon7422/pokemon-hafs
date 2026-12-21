@@ -221,7 +221,12 @@ export const ACK_MSG = {
 };
 
 export function sync(opts = {}) {
-  if (S.syncing) return S.syncing;
+  // 받는 중에 "지금 꼭 새로" (force: 잡기 · 배틀 · 레이드 직후) 가 오면, 받던 것은 그 일이 서버에 적히기 전에 떠난 것일 수 있음
+  //  → 끝나자마자 한 번 더 받음 (예전엔 그냥 합쳐져서, 전설 조건 달성 알림이 다음 정기 동기화 (최대 1분 뒤) 에야 떴음)
+  if (S.syncing) {
+    if (opts.force && !S.syncAgain) S.syncAgain = S.syncing.then(() => { S.syncAgain = null; return sync(opts); });
+    return (opts.force && S.syncAgain) || S.syncing;
+  }
   S.syncing = (async () => {
     try {
       const sending = S.outbox.slice(0, 20);

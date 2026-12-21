@@ -94,6 +94,7 @@
 | 0078 | 두 번째 괴담 선물은 계정당 한 번만 목록에 (`city_wins` 'eggprize') · 운영자 목록의 선물 수 계산 보완 |
 | 0079 | 야외 트레이너 10명 (사막 3 · 설원 2 · 화산 2 · 해변 3) · 운영자 `admin_delete_qr` (한 번도 안 찍힌 QR 만, 게임 내부용 QR 은 거부) |
 | 0080 | 자동 배틀 팀 3 → 6마리 (`_team_mons`) · 앱: 배틀 전에 저장한 팀을 먼저 불러옴 (`ensureTeam`) |
+| 0081 | 핀을 지워도 예전 위치 기억 (`qr_points.last_x/last_y` + 트리거) · "장소 QR 모두 찍기" 조건: 핀 찍힌 장소만 세고 0곳이면 달성 불가 |
 | 0078 | 두 번째 괴담 선물은 계정당 한 번만 운영자 목록에 (`city_wins` 'eggprize' 표시 · 기록을 지운 뒤에도 다시 안 올라옴) · 선물 수 계산 보완 |
 | 0068 | 합스 시티: `city_npcs` (팀 · 보상) · `city_wins` · `city_battles` · `city_lore` · `city_rollcall` + `city_battle_start` / `city_battle_claim` / `city_gift` / `city_state` / `city_rollcall` / `city_lore_tell` / `admin_city_lore`. 기존 배틀 함수는 안 건드림 |
 | `seed_pokemon.sql` | 진짜 포켓몬 자료 (종 · 기술 · 특성 · 도구 · 상성) — `tools/gen_pokemon.py` 가 만듦 |

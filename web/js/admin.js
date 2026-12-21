@@ -873,21 +873,26 @@ function qrEditor(refresh) {
   const posSave = h('button.btn.go', { type: 'button' }, '이 위치 저장');
   const posClear = h('button.btn.small.danger', { type: 'button' }, '핀 지우기');
   const posNote = h('span.small-txt');
+  // 0081: 핀을 지워도 서버가 예전 위치를 기억 (last_x · last_y) → 한 번에 되살리기
+  const posBack = h('button.btn.small', { type: 'button' }, '예전 위치 되살리기');
   const savePos = async (x, y, msg) => {
     await tq(sb.from('qr_points').update({ map_x: x, map_y: y }).eq('id', q.id));
     toast(msg);
+    if (q.map_x != null && x == null) { q.last_x = q.map_x; q.last_y = q.map_y; }
     q.map_x = pos.x = x; q.map_y = pos.y = y;      // 편집 칸을 새로 그리지 않음 (이름 · 힌트에 적던 글이 날아가지 않게)
     showPos(); map.update();
   };
+  posBack.onclick = () => busy(posBack, () => savePos(q.last_x, q.last_y, `${q.id} 핀을 예전 위치에 되살렸어요.`));
   posSave.onclick = () => busy(posSave, () => savePos(pos.x, pos.y, `${q.id} 위치를 저장했어요.`));
   posClear.onclick = async () => {
-    if (!await confirmBox('핀 지우기', [`${q.id} ${q.name} 의 지도 핀을 지워요.`, '학생 앱 지도에서도 사라져요 (지도를 다시 열면 반영). QR 자체는 그대로예요.'], { ok: '핀 지우기', danger: true })) return;
+    if (!await confirmBox('핀 지우기', [`${q.id} ${q.name} 의 지도 핀을 지워요.`, '학생 앱 지도에서도 사라져요 (지도를 다시 열면 반영). QR 자체는 그대로예요.', '지운 위치는 기억해 둬요 — [예전 위치 되살리기] 로 되돌릴 수 있어요.'], { ok: '핀 지우기', danger: true })) return;
     busy(posClear, () => savePos(null, null, `${q.id} 핀을 지웠어요.`));
   };
   const showPos = () => {
     posTxt.textContent = pos.x == null ? '위치 없음 — 아래 지도를 눌러 정하세요' : `x ${pos.x.toFixed(3)}, y ${pos.y.toFixed(3)}`;
     posSave.style.display = !dirty() || pos.x == null ? 'none' : '';
     posClear.style.display = q.map_x == null ? 'none' : '';
+    posBack.style.display = q.map_x == null && pos.x == null && q.last_x != null ? '' : 'none';
     posNote.textContent = dirty() && pos.x != null ? '⚠ 아직 저장 안 됨 — [이 위치 저장] 을 누르세요' : q.map_x == null ? '핀 없음' : '저장된 위치예요';
     posNote.className = dirty() && pos.x != null ? 'small-txt warn-txt' : 'small-txt muted';
   };
@@ -930,7 +935,7 @@ function qrEditor(refresh) {
     h('div.row', h('b', '지도 위치: '), posTxt, h('span.small-txt.muted', '(맨 아래 지도에서 바꿔요)')),
     h('div.row.end', delBtn, h('span.spacer', { style: { flex: 1 } }), save));
 
-  const map = mapBox(q, pos, showPos, h('div.row', { style: { flexWrap: 'wrap', gap: '8px', alignItems: 'center' } }, posSave, posClear, posNote));
+  const map = mapBox(q, pos, showPos, h('div.row', { style: { flexWrap: 'wrap', gap: '8px', alignItems: 'center' } }, posSave, posClear, posBack, posNote));
   return [editor, tokenBox(q, refresh), poolEditor(q, refresh), map.el];
 }
 
