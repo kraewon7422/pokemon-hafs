@@ -42,6 +42,10 @@ const GRAV = 9.8, DRAG = 0.03;                            // 중력, 공기 저�
 const LAUNCH = 38 * Math.PI / 180;                        // 던지는 각 (위로)
 const CURVE_M = 0.75;                                     // 커브볼 옆 가속 = CURVE_M · 앞 속도 (≈ 4 m/s²)
 const STEP = 1 / 240;                                     // 물리 한 걸음 (초)
+const SPIN_TAU = 2.4;                                      // 공 회전이 공기 중에서 줄어드는 시간 (초) — 휘는 힘도 같이 줄어듦
+const AIM_MAX = 24 * Math.PI / 180, AIM_REF = 45 * Math.PI / 180;   // 휙 방향 → 던지는 방향: 옆으로 크게 휙 해도 24° 까지만 (부드럽게 눌림)
+const AIM_HELP = 0.3, AIM_HELP_CURVE = 0.6;               // 조준 도움: 가리킨 곳을 포켓몬 쪽으로 이만큼 당김 (커브볼은 돌리다 놓으면 옆으로 놓이기 쉬워서 더 많이)
+const HOLD_TOP = 372, HOLD_GIVE = 0.3, HOLD_MIN = 330;     // 손에 든 공: 이 높이 위로는 고무줄처럼 덜 따라옴 (딱 걸려서 원이 납작해지지 않게)
 const BOUNCE = 0.45, SKID = 0.78, ROLL = 4;             // 땅에 튈 때 위아래 반발 · 앞뒤 마찰 · 구르는 마찰 (m/s²)
 // 휙 속도 (CSS px/초) → 힘. S_MID 로 던지면 딱 고리 가운데. 500~2500 은 늘 맞음 (힘 0.945~1.10배),
 // 그 밖에서는 빨리 변해 약하면 앞에 떨어지고 (포켓몬 크기에 따라 ≈310~470 아래) 아주 세면 넘어감 (≈2700~4200 위).
@@ -103,14 +107,16 @@ const proj = (x, y, z) => { const d = Math.max(0.6, z + ZC); return { x: SPOT_X 
 // 공기 중 한 걸음: 중력 + 공기 저항 + 커브 (옆 가속은 앞 속도에 비례 — 세로축으로 도는 공의 마그누스 힘)
 function physStep(p, ax, h) {
   const sp = Math.hypot(p.vx, p.vy, p.vz);
-  p.vx += (ax * p.vz - DRAG * sp * p.vx) * h;
+  const k = p.sp ?? 1;                                     // 남은 회전 (1 → 0)
+  p.vx += (ax * k * p.vz - DRAG * sp * p.vx) * h;
   p.vy += (-GRAV - DRAG * sp * p.vy) * h;
   p.vz += (-DRAG * sp * p.vz) * h;
   p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
+  if (p.sp != null) p.sp *= 1 - h / SPIN_TAU;
 }
 // 땅을 무시하고 포켓몬 면 (z=ZM) 을 지나는 점 (못 가면 null)
 function simCross(p0, vx, vy, vz, ax) {
-  const p = { x: p0.x, y: p0.y, z: p0.z, vx, vy, vz };
+  const p = { x: p0.x, y: p0.y, z: p0.z, vx, vy, vz, sp: 1 };
   for (let t = 0; t < 4; t += STEP) {
     const { x, y, z } = p;
     physStep(p, ax, STEP);
@@ -606,6 +612,7 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
           const { x: px, y: py, z: pz } = p; const pvy = p.vy;
           physStep(p, f.onGround ? 0 : f.ax, STEP);
           f.angle += f.spin * STEP;
+          if (!f.onGround) f.spin *= 1 - STEP / SPIN_TAU;      // 회전도 공기 중에서 서서히 줄어듦
           if ((pz < ZM) !== (p.z < ZM)) {                  // 포켓몬 면을 지남 (앞→뒤 또는 뒤→앞)
             const k = (ZM - pz) / (p.z - pz || 1);
             const w = { x: px + (p.x - px) * k, y: py + (p.y - py) * k, z: ZM };
@@ -644,6 +651,12 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
         draw();
         syncBall();
         monW.setPosition(mon.x, mon.y).setScale(mon.scaleX, mon.scaleY).setVisible(mon.visible);
+        if (grab && phase === 'grab') {
+          if (T - grab.moved > 0.08) grab.w *= Math.exp(-dt / 0.45);        // 손가락이 멈추면 회전이 서서히 줄어듦
+          ball.setAngle(ball.angle + grab.w * 57.3 * 1.5 * dt);              // 손가락 한 바퀴 = 공 한 바퀴 반
+          grab.still = Math.abs(grab.w) < 1.2 ? grab.still + dt : 0;
+          if (curveArmed && grab.still > 1.2) { curveArmed = false; grab.spin = 0; grab.ang = null; }   // 포켓몬고처럼: 한참 멈추면 회전이 풀림
+        }
         // 커브볼 반짝이
         if (curveArmed && ball.visible && (phase === 'grab' || phase === 'flight' || phase === 'aim')) {
           sparkT -= dt;
@@ -859,7 +872,7 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
 
       // ─────── 던지기 ───────
       // rel: 손을 놓은 화면 점, (dx,dy): 휙 방향 (화면), css: 휙 속도 (CSS px/초), curve: false | 'cw' | 'ccw'
-      const throwBall = (rel, dx, dy, css, curve) => {
+      const throwBall = (rel, dx, dy, css, curve, spinW = 0) => {
         phase = 'flight'; hinted = true;
         result.throws++; ballsLeft--; showHud(true);
         try { onThrow?.(result.throws); } catch { /* 적지 못해도 던지기는 계속 */ }
@@ -869,16 +882,20 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
         const cc = center();
         const p0 = releaseAt(rel.x, rel.y);
         // 손가락이 가리킨 곳: 휙 선이 고리 가운데 높이에 닿는 화면 x → 포켓몬 깊이의 세계 x
+        // 휙 방향 (화면에서 위쪽 기준 각) = 세계에서 좌우로 튼 각. 옆에서 똑바로 위로 던지면 원근대로 가운데 쪽으로 모여 들어감
         const up = Math.max(1e-3, -dy);
-        const sxT = clamp(rel.x + (dx / up) * (rel.y - cc.y), SPOT_X - 700, SPOT_X + 700);
-        const xT = (sxT - SPOT_X) * (ZM + ZC) / FOC;
+        const th = (curve ? 0.5 : 1) * AIM_MAX * Math.tanh(Math.atan2(dx, up) / AIM_REF);
+        const xC = (cc.x - SPOT_X) * (ZM + ZC) / FOC;                       // 포켓몬 (고리 가운데) 의 세계 x
+        let xT = p0.x + Math.tan(th) * (ZM - p0.z);
+        xT += (xC - xT) * (curve ? AIM_HELP_CURVE : AIM_HELP);
+        const sxT = SPOT_X + xT * FOC / (ZM + ZC);
         // 힘: 기준 속력 (이 자리에서 고리 가운데 높이로 가는 속력) × 휙 속도 배율
         const pw = power(css);
         const v = nominalSpeed(p0, cc.y) * pw;
         const vy = v * Math.sin(LAUNCH), vz = v * Math.cos(LAUNCH);
         // 커브볼: 회전 방향으로 휘는 옆 가속. 처음엔 반대쪽으로 나가서 휘어 들어와 가리킨 곳을 지나게 옆 속도를 맞춤
         const side = curve === 'cw' ? 1 : curve === 'ccw' ? -1 : 0;
-        const ax = side * CURVE_M;
+        const ax = side * CURVE_M * clamp(Math.abs(spinW) / 14, 0.75, 1.3);   // 빨리 돌릴수록 더 휨 (1초에 두 바퀴쯤 = 1)
         let vx = 0;
         for (let i = 0; i < 4; i++) {
           const r = simCross(p0, vx, vy, vz, ax);
@@ -890,7 +907,7 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
         traj = [];
         let res; const doneP = new Promise((r) => { res = r; });
         const f = {
-          p: { ...p0, vx, vy, vz }, ax, spin: side ? side * 1440 : (dx >= 0 ? 1 : -1) * 600, angle: ball.angle,
+          p: { ...p0, vx, vy, vz, sp: 1 }, ax, spin: side ? side * clamp(Math.abs(spinW) * 57.3 * 1.5, 900, 2200) : (dx >= 0 ? 1 : -1) * (300 + 45 * v), angle: ball.angle,
           mode: 'throw', t: 0, acc: 0, onGround: false, rolling: false, over: false, c: ctl(), done: doneP, res,
         };
         const toMiss = (q, why) => {
@@ -1002,6 +1019,7 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
 
       // ─────── 입력 (손가락 하나만 기억, 다른 손가락은 무시) ───────
       const toWorld = (e) => { const r = box.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+      const holdAt = (x, y) => ({ x: clamp(x, 14, W - 14), y: clamp(y >= HOLD_TOP ? y : HOLD_TOP - (HOLD_TOP - y) * HOLD_GIVE, HOLD_MIN, H - 12) });
       const heldScale = (x, y) => BALL_K * ZC / (releaseAt(x, y).z + ZC);   // 손에 든 공도 같은 원근 크기
       const cancelGrab = () => {
         grab = null; curveArmed = false;
@@ -1014,11 +1032,11 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
         if (phase !== 'aim' || grab || !ballOk()) return;
         const p = toWorld(e);
         if (Math.hypot(p.x - HOME.x, p.y - HOME.y) > 40) return;
-        grab = { id: e.pointerId, y0: p.y, last: p, samples: [{ x: p.x, y: p.y, t: e.timeStamp }], spin: 0, ang: null };
+        grab = { id: e.pointerId, y0: p.y, last: p, lastT: e.timeStamp, samples: [{ x: p.x, y: p.y, t: e.timeStamp }], spin: 0, ang: null, w: 0, still: 0, moved: T };
         try { box.setPointerCapture(e.pointerId); } catch { /* */ }
         phase = 'grab'; idleT = 0; hinted = true;
-        const bx = clamp(p.x, 14, W - 14), by = clamp(p.y, 372, H - 12);
-        ball.setPosition(bx, by).setScale(heldScale(bx, by));
+        const h0 = holdAt(p.x, p.y);
+        ball.setPosition(h0.x, h0.y).setScale(heldScale(h0.x, h0.y));
         play('blip');
       });
       on(box, 'pointermove', (e) => {
@@ -1032,16 +1050,20 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
           const dx = p.x - grab.last.x, dy = p.y - grab.last.y;
           if (dx * dx + dy * dy >= 9) {
             const a = Math.atan2(dy, dx);
-            if (grab.ang != null) { let d = a - grab.ang; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; grab.spin += d; }
-            grab.ang = a; grab.last = p;
+            const tt = ev.timeStamp || e.timeStamp;
+            if (grab.ang != null) {
+              let d = a - grab.ang; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; grab.spin += d;
+              const w = clamp(d / Math.max(0.004, (tt - grab.lastT) / 1000), -45, 45);     // 손가락이 도는 빠르기 (rad/초)
+              grab.w += (w - grab.w) * 0.3; grab.moved = T;
+            }
+            grab.ang = a; grab.last = p; grab.lastT = tt;
             if (!curveArmed && Math.abs(grab.spin) >= Math.PI * 2 * 0.95) { curveArmed = grab.spin > 0 ? 'cw' : 'ccw'; play('statUp'); vibrate(12); }
           }
         }
         if (grab.samples.length > 40) grab.samples.splice(0, grab.samples.length - 40);
         const q = grab.samples[grab.samples.length - 1];
-        const bx = clamp(q.x, 14, W - 14), by = clamp(q.y, 372, H - 12);   // 공은 아래쪽에서만 따라옴 (포켓몬 앞까지 들고 가지 못함)
-        ball.setPosition(bx, by).setScale(heldScale(bx, by));
-        if (curveArmed) ball.setAngle(ball.angle + (curveArmed === 'cw' ? 24 : -24));   // 커브볼 준비: 돌린 방향으로 빙글
+        const hq = holdAt(q.x, q.y);                                        // 공은 아래쪽에서 따라옴 (위로는 고무줄처럼 조금만)
+        ball.setPosition(hq.x, hq.y).setScale(heldScale(hq.x, hq.y));
       });
       const up = (e) => {
         if (!grab || e.pointerId !== grab.id) return;
@@ -1051,17 +1073,24 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
         const p = toWorld(e);
         const now = e.timeStamp;
         grab.samples.push({ x: p.x, y: p.y, t: now });
-        let rec = grab.samples.filter((s) => now - s.t <= 100);
+        let rec = grab.samples.filter((s) => now - s.t <= 110);
         if (rec.length < 2) rec = grab.samples.slice(-2);
         const a = rec[0], b = rec[rec.length - 1];
-        const dt = Math.max(16, b.t - a.t) / 1000;
-        const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+        let vx, vy;
+        if (rec.length >= 4 && b.t - a.t >= 24) {             // 가중 최소제곱 (끝 두 점만 보면 손 떨림에 방향이 튐)
+          let sw = 0, st = 0, sx = 0, sy = 0, stt = 0, stx = 0, sty = 0;
+          for (const r of rec) { const t = (r.t - b.t) / 1000, w = Math.exp(t / 0.045); sw += w; st += w * t; sx += w * r.x; sy += w * r.y; stt += w * t * t; stx += w * t * r.x; sty += w * t * r.y; }
+          const den = sw * stt - st * st;
+          if (den > 1e-9) { vx = (sw * stx - st * sx) / den; vy = (sw * sty - st * sy) / den; }
+        }
+        if (vx == null) { const dt = Math.max(16, b.t - a.t) / 1000; vx = (b.x - a.x) / dt; vy = (b.y - a.y) / dt; }
         const upTotal = grab.y0 - b.y;
         const curve = curveArmed;
+        const spinW = grab.w;
         grab = null;
         const k = box.getBoundingClientRect().width / W;     // 논리 도트 → CSS px (손가락 실제 빠르기, 화면 크기와 상관없이)
         if (vy * k > -240 || upTotal < 14) { evlog.push(['cancel', Math.round(vx), Math.round(vy), Math.round(upTotal)]); cancelGrab(); return; }   // 위로 휙 아님 → 공을 손에 다시
-        throwBall({ x: ball.x, y: ball.y }, vx, vy, Math.hypot(vx, vy) * k, curve);
+        throwBall({ x: ball.x, y: ball.y }, vx, vy, Math.hypot(vy, 0.5 * vx) * k, curve, spinW);   // 힘은 위로 휙 한 빠르기 위주 (옆으로 도는 빠르기는 절반만)
       };
       on(box, 'pointerup', up);
       on(box, 'pointercancel', (e) => { if (grab && e.pointerId === grab.id) cancelGrab(); });
@@ -1146,7 +1175,7 @@ export async function catchScene({ dex, name, rarity = 'common', level = null, t
       // 시험용 (dev 페이지·자동 시험)
       layer.__cz = {
         phase: () => phase, ring: () => ({ ...center(), R, ratio: ratio(), inner: innerR(ratio()), max: ringMax, color: ringCol }), tier, baseP, ball: () => ({ x: ball.x, y: ball.y, visible: ball.visible, scale: ball.scaleX, depth: ball.depth, angle: ball.angle, frame: ballV.frame.name }),
-        ballsLeft: () => ballsLeft, balls: BALLS, style, fled: () => result.fled, log: evlog, home: HOME, curve: () => curveArmed, world: { W, H }, traj: () => traj,
+        ballsLeft: () => ballsLeft, balls: BALLS, style, spinW: () => (grab ? grab.w : 0), fled: () => result.fled, log: evlog, home: HOME, curve: () => curveArmed, world: { W, H }, traj: () => traj,
         freeze: (v) => { B.free = !v; if (v) { resetMon(); mon.setPosition(SPOT_X, footY).setScale(MON_K); } },   // 시험용: 포켓몬을 가운데에 세워 둠 (궤적 비교용)
       };
     }

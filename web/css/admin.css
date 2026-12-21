@@ -235,6 +235,7 @@ ol.steps { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }
 .qr-card { background: #fff; border: 1px dashed #b5bdc8; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #000; }
 .qr-card .qc-title { font-size: 18px; font-weight: 700; }
 .qr-card canvas { width: 9cm; height: 9cm; max-width: 100%; image-rendering: pixelated; }
+.qr-card .qc-booth { font-size: 1.25em; font-weight: bold; color: #12348a; white-space: nowrap; }
 .qr-card .qc-name { font-size: 22px; font-weight: 700; text-align: center; }
 .qr-card .qc-code { font-size: 22px; }
 .qr-card .qc-code b { font-size: 30px; letter-spacing: .15em; font-family: Consolas, Menlo, monospace; }
@@ -251,6 +252,8 @@ ol.steps { margin: 4px 0; padding-left: 20px; display: grid; gap: 4px; }
   .qr-card { height: 132mm; margin: 0 0 6mm; justify-content: center; break-inside: avoid; page-break-inside: avoid; border-color: #bbb; }
   .qr-card:nth-child(2n) { break-after: page; page-break-after: always; margin-bottom: 0; }
   .qr-card canvas { width: 90mm; height: 90mm; max-width: none; }
+  .qr-card { gap: 2px; overflow: hidden; }   /* 부스 안내 줄이 들어가도 카드 (132mm) 밖으로 밀리지 않게 */
+  .subtabs, details.guide { display: none !important; }   /* 첫 장에 안내 상자가 같이 찍혀 카드가 한 장씩 밀리던 것 */
   .slip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); border: 0; border-radius: 0; overflow: visible; }
   .slip { min-height: 38mm; padding: 4mm 5mm; border-color: #777; }
 }
