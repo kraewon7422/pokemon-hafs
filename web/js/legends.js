@@ -130,7 +130,7 @@ export async function openNews() {
     h('div.news-top', h('b', a.title), Number(a.id) > seen ? h('span.news-new', 'NEW') : null),
     h('p.news-body', a.body), h('span.small-txt.muted', newsDate(a.at))));
   const hall = (r.hall || []).length
-    ? h('div.box.news-hall', h('b', '🏆 명예의 전당'), h('p.small-txt.muted', '챔피언 민호를 이긴 트레이너'),
+    ? h('div.box.news-hall', h('b', '🏆 명예의 전당'), h('p.small-txt.muted', '챔피언을 이긴 트레이너'),
       h('ol', r.hall.map((x) => h('li', `${x.gen ? `${x.gen}기 ` : ''}${x.name || '트레이너'}`))))
     : null;
   list.replaceChildren(...(items.length ? items : [h('p.muted', '아직 올라온 공지가 없어요.')]), ...(hall ? [hall] : []));
