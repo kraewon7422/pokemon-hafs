@@ -876,7 +876,7 @@ def main():
     out = os.path.join(ROOT, 'web', 'img', 'city')
     if not only:
         maps.update(build_gyms.build(out))
-        import city_npcs2                                  # 0071: 같은 양식으로 새로 찍은 5명 (19 사감쌤 · 20 할머니 · 21 낚시꾼 · 22 수영 선수 · 23 도복)
+        import city_npcs2                                  # 0071: 같은 양식으로 새로 찍은 6명 (19 사감쌤 · 20 할머니 · 21 낚시꾼 · 22 수영 선수 · 23 도복 · 24 메타몽 마니아)
         extra = [f() for f in city_npcs2.NEW]
         sheet = Image.new('RGBA', ((19 + len(extra)) * 16, 24))   # 사람 19명 (직접 찍은 도트) + 새 5명 — 16×24 칸, 발을 아래에 맞춤
         for i in range(19):

@@ -1,4 +1,4 @@
-# city_npcs2 v1 (2026-12-20) — 원래 19명 (art/city-src/n24.png) 과 같은 양식 (16×24 칸 · 앞모습) 으로 새로 찍은 사람 5명.
+# city_npcs2 v2 (2026-12-21) — v2: 24 메타몽 마니아 (보라 단발 · 보라 후드 · 메타몽 얼굴 무늬) 추가 / v1 (2026-12-20) — 원래 19명 (art/city-src/n24.png) 과 같은 양식 (16×24 칸 · 앞모습) 으로 새로 찍은 사람 5명.
 #   역할과 옷이 안 맞던 자리를 채움: 19 사감쌤 (안경 · 회색 가디건) · 20 할머니 (은빛 쪽머리 · 숄) · 21 낚시꾼 (밀짚모자 · 조끼)
 #   · 22 수영 선수 (수영모 · 물안경 · 수영복) · 23 도복 (머리띠 · 흰 도복 · 검은 띠)
 #   build_city.py 가 npcs.png 뒤쪽 칸 (19~23) 에 붙임. 확인: python tools/city_npcs2.py → .work/r71/npcs2.png (8배)
@@ -85,13 +85,20 @@ def karate():                                # 23 도복: 검은 머리 · 빨�
                   rows={3: '..aRRRRRRRRRra..', 12: '.agaBBBBBBBBaka.', 13: '.adagggBBkkkada.'})
 
 
-NEW = [teacher, granny, fisher, swimmer, karate]          # 그림 번호 19 · 20 · 21 · 22 · 23
+def dittofan():                              # 24 메타몽 마니아: 보라 단발 · 보라 후드 · 가슴에 메타몽 얼굴 (점 두 개)
+    return person({'b': (104, 68, 148, 255), 'c': (164, 124, 208, 255), 'D': (72, 48, 104, 255),
+                   'g': (178, 130, 218, 255), 'k': (134, 94, 178, 255), 'h': (216, 184, 242, 255), 'j': (172, 134, 210, 255),
+                   'i': (232, 212, 248, 255), 'l': (248, 248, 248, 255), 'm': (96, 74, 132, 255), 'n': (70, 54, 102, 255), 'o': (60, 48, 72, 255), 'p': (122, 102, 142, 255)},
+                  rows={7: '.abbddddddddbba.', 8: '..abafddddfaba..', 10: '.agaghiDiDjkaka.'})
+
+
+NEW = [teacher, granny, fisher, swimmer, karate, dittofan]          # 그림 번호 19 · 20 · 21 · 22 · 23 · 24
 
 if __name__ == '__main__':
     import os
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     old = Image.open(os.path.join(root, 'art', 'city-src', 'n24.png')).convert('RGBA')
-    sh = Image.new('RGBA', (16 * 8, 24), (70, 120, 90, 255))
+    sh = Image.new('RGBA', (16 * (3 + len(NEW)), 24), (70, 120, 90, 255))
     for k, src in enumerate((3, 0, 6)):                    # 왼쪽 3명 = 원본 (비교용)
         c = old.crop((src * 16, 0, src * 16 + 16, 24)); bg = c.getpixel((0, 0))
         c.putdata([(0, 0, 0, 0) if p == bg else p for p in c.getdata()]); sh.alpha_composite(c, (k * 16, 0))
