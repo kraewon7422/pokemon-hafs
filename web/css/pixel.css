@@ -110,3 +110,11 @@ img, canvas.sprite { image-rendering: pixelated; image-rendering: crisp-edges; -
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ── 어둡게 보기 (설정 → 화면 색) ──────────────────────────────────────────────
+   화면 전체의 색을 뒤집고, 그림 (포켓몬 · 지도 · 배틀 무대 · 사진) 은 한 번 더 뒤집어 원래 색으로 둔다.
+   무대처럼 통째로 원래 색이어야 하는 곳은 .keep-color 묶음에 넣는다 (안쪽 그림은 다시 뒤집지 않음). */
+html[data-theme="dark"] { filter: invert(1) hue-rotate(180deg); background: #0c1808; }   /* 바탕 (화면 맨 뒤) 은 뒤집히지 않아서 어두운 색을 직접 준다 */
+html[data-theme="dark"] :is(.bt-field, .stage, .raid-stage, .hatch-stage, .title-screen, .sf-stage, .ff, header.topbar, nav.tabs, .keep-color),
+html[data-theme="dark"] :is(img, canvas, video, .sf-badge):not(:is(.bt-field, .stage, .raid-stage, .hatch-stage, .title-screen, .sf-stage, .ff, header.topbar, nav.tabs, .keep-color) *) { filter: invert(1) hue-rotate(180deg); }
+html[data-theme="dark"] canvas.sprite.shiny:not(:is(.bt-field, .stage, .raid-stage, .hatch-stage, .title-screen, .sf-stage, .ff, header.topbar, nav.tabs, .keep-color) *) { filter: invert(1) hue-rotate(180deg) drop-shadow(0 0 4px rgba(255, 240, 140, .9)); }

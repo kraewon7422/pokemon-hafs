@@ -589,6 +589,34 @@ export function installBanner() {
 // fmtWait: 남은 시간 m:ss (레이드 타이머). 0065: 진화의 돌 룰렛은 없앰 → 코드는 web/js/off/roulette_v1.js (불러오지 않음 · 되살릴 때 참고)
 export const fmtWait = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+// 화면 색: 기본은 밝게. 설정에서 어둡게를 고르면 이 폰에 기억 (폰 · 브라우저의 다크 모드와는 따로)
+const getTheme = () => { try { return localStorage.getItem('hafs.theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } };
+const applyTheme = () => {
+  const t = getTheme();
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#101828' : '#283048');
+};
+applyTheme();
+// 브라우저가 사이트 색을 억지로 어둡게 바꾸는 중인지 (Chrome 자동 어둡게). 삼성 인터넷은 알아낼 방법이 없다
+function forcedDark() {
+  try {
+    const d = document.createElement('div');
+    d.style.cssText = 'display:none;color-scheme:light;background-color:canvas';
+    document.body.append(d);
+    const c = getComputedStyle(d).backgroundColor;
+    d.remove();
+    return !!c && c !== 'rgb(255, 255, 255)';
+  } catch { return false; }
+}
+function themeRow() {
+  const row = h('div.sound-row');
+  const draw = () => row.replaceChildren(h('span.sound-lbl', pix('spark'), h('b', '화면 색')),
+    h('div.seg', { role: 'group', 'aria-label': '화면 색' }, [['light', '밝게'], ['dark', '어둡게']].map(([v, t]) =>
+      h('button', { 'aria-pressed': String(getTheme() === v), onclick: () => { if (getTheme() === v) return; try { localStorage.setItem('hafs.theme', v); } catch { /* */ } applyTheme(); sfx.blip(); draw(); } }, t))));
+  draw();
+  return row;
+}
+
 // 소리 설정: 효과음 · 배경 음악 따로 켜고 끄기 (이 폰에 기억)
 function soundRow(icon, label, get, set) {
   const row = h('div.sound-row');
@@ -627,6 +655,10 @@ export function openSettings() {
     h('section.box.setting-sound', { 'aria-label': '소리' },
       soundRow('sound', '효과음', isSfxOn, setSfxOn),
       soundRow('music', '배경 음악', isBgmOn, setBgmOn)),
+    h('section.box.stack.setting-theme', { 'aria-label': '화면 색 설정' },
+      h('div.setting-sound', themeRow()),
+      forcedDark() && h('small.theme-warn', '지금 브라우저가 화면을 억지로 어둡게 바꾸고 있어요. 색이 이상하면 브라우저 설정에서 "사이트 어둡게 보기"를 꺼 주세요.'),
+      h('small', '"밝게"인데도 어둡게 보이면 브라우저의 다크 모드 때문이에요. 삼성 인터넷: 메뉴 → 설정 → 다크 모드에서 끄기 · 크롬: 메뉴 → 설정 → 테마 → 밝게.')),
     h('section.box', { style: { display: 'grid', gap: '8px' } },
       h('button.btn', { onclick: () => { closeOverlay(); setTimeout(() => showOnboarding(), 300); } }, pix('book'), '튜토리얼 다시 보기'),
       h('button.btn', { onclick: inquirySheet }, pix('memo'), '운영진에게 문의하기'),
