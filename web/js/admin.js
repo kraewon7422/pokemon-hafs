@@ -1073,6 +1073,9 @@ const siteBase = () => new URL('.', location.href).href.replace(/\/$/, '');
 
 // 0067: 인쇄 카드에 수동 코드를 넣을지 (기기에 기억). 끄면 카드 · PNG 모두 코드 없이
 const printCode = () => localStorage.getItem('printNoCode') !== '1';
+// QR 바로 아래 부스 안내 글 (짙은 파란색). 기기에 기억, 끄면 카드 · PNG 모두 빠짐
+const BOOTH_TEXT = '왓슨 x 덱피 C409';
+const printBooth = () => localStorage.getItem('printNoBooth') !== '1';
 async function tabPrint() {
   await loadQrData();
   const site = siteBase();
@@ -1089,6 +1092,7 @@ async function tabPrint() {
     return h('div.qr-card',
       h('div.qc-title', CONFIG.GAME_TITLE),
       cv,
+      printBooth() && h('div.qc-booth', BOOTH_TEXT),
       h('div.qc-name', q.name),
       printCode() && h('div.qc-code', '수동 코드: ', h('b', sec.manual_code)),
       h('div.qc-id', q.id),
@@ -1099,6 +1103,8 @@ async function tabPrint() {
     h('div.row', h('h2', `인쇄용 QR 카드 (${cards.length}장)`), h('span', { style: { flex: 1 } }),
       h('button.btn.code-toggle', { 'aria-pressed': String(!printCode()), title: '카드 아래 수동 코드를 빼고 인쇄해요',
         onclick: () => { localStorage.setItem('printNoCode', printCode() ? '1' : '0'); rerender(); } }, printCode() ? '코드 없이 인쇄' : '✓ 코드 없이 (켜짐)'),
+      h('button.btn.code-toggle', { 'aria-pressed': String(printBooth()), title: `QR 바로 아래에 '${BOOTH_TEXT}' 를 넣어요`,
+        onclick: () => { localStorage.setItem('printNoBooth', printBooth() ? '1' : '0'); rerender(); } }, printBooth() ? '✓ 부스 안내 (켜짐)' : '부스 안내 넣기'),
       h('button.btn.go', { onclick: () => window.print(), disabled: !cards.length }, '🖨 인쇄')),
     h('p.small-txt', '활성 상태인 고정 QR만 나와요. A4 한 장에 2장씩 인쇄돼요 (QR 약 9cm). 코팅해서 2장씩 붙이세요.'),
     h('p.small-txt', 'QR 주소: ', h('span.mono', site + '/s#…')),
@@ -1111,8 +1117,9 @@ async function tabPrint() {
 function savePng(q, sec, url) {
   const qr = drawQR(document.createElement('canvas'), url, { cell: 20, margin: 4 });
   const pad = 40, W = qr.width + pad * 2;
-  const code = printCode();
-  const H = qr.height + (code ? 330 : 250);
+  const code = printCode(), booth = printBooth();
+  const bh = booth ? 80 : 0;   // 부스 안내 한 줄의 높이
+  const H = qr.height + (code ? 330 : 250) + bh;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -1122,7 +1129,8 @@ function savePng(q, sec, url) {
   const font = (px, bold) => `${bold ? 'bold ' : ''}${px}px Galmuri11, 'Malgun Gothic', sans-serif`;
   g.font = font(44, true); g.fillText(CONFIG.GAME_TITLE, W / 2, 70);
   g.drawImage(qr, pad, 100);
-  const y0 = 100 + qr.height;
+  if (booth) { g.font = font(52, true); g.fillStyle = '#12348a'; g.fillText(BOOTH_TEXT, W / 2, 100 + qr.height + 50, W - pad * 2); g.fillStyle = '#000'; }
+  const y0 = 100 + qr.height + bh;
   g.font = font(56, true); g.fillText(q.name, W / 2, y0 + 70, W - pad * 2);
   if (code) { g.font = font(48); g.fillText(`수동 코드: ${sec.manual_code}`, W / 2, y0 + 150); }
   g.font = font(28); g.fillStyle = '#555'; g.fillText(q.id, W / 2, y0 + (code ? 205 : 130));
