@@ -278,7 +278,17 @@ export function teamPicker() {
   };
   const err = h('div.err');
   draw();
-  sheet(h('div.stack',
+  // 저장: [저장] 을 누르지 않고 닫아도 (닫기 · 바깥 누르기 · 아래로 끌기 · 뒤로) 고른 팀이 저장됨.
+  //  한 마리도 안 골랐으면 저장하지 않고 예전 팀 그대로.
+  const first = myTeam();
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  let saved = false;
+  const save = async () => {
+    await rpc('battle_set_team', { p_mons: sel }, { retries: 0 });
+    saved = true;
+    S.btTeam = sel; if (S.bag) S.bag.team = sel;   // 트레이너 카드 (share.js) 가 읽는 팀도 바로 맞춤
+  };
+  const ov = sheet(h('div.stack',
     h('div.banner', h('b', '배틀 팀 고르기'), count),
     h('small', `누른 순서대로 나가요. 1~${TEAM_MAX}마리 (2 대 2는 2마리 이상). 1 대 1 · 2 대 2 모두 이 팀을 써요.`),
     preview,
@@ -287,13 +297,18 @@ export function teamPicker() {
       onclick: async () => {
         if (!sel.length) { err.textContent = '1마리 이상 골라 주세요.'; return; }
         try {
-          await rpc('battle_set_team', { p_mons: sel }, { retries: 0 });
-          S.btTeam = sel; if (S.bag) S.bag.team = sel;   // 트레이너 카드 (share.js) 가 읽는 팀도 바로 맞춤
+          await save();
           closeOverlay(); renderTab(); toast('배틀 팀을 저장했어요!');
         } catch (e) { err.textContent = errorText(e.message); }
       },
     }, '저장'),
+    h('small.muted', '저장을 누르지 않고 닫아도 고른 팀이 저장돼요.'),
     h('button.btn', { onclick: () => closeOverlay() }, '닫기')));
+  ov.onclose = () => {
+    if (saved || !sel.length || same(sel, first)) return;
+    save().then(() => { toast('배틀 팀을 저장했어요!'); if (S.tab === 'battle' && !S.overlay) renderTab(); },
+      (e) => toast(`배틀 팀을 저장하지 못했어요: ${errorText(e.message)}`));
+  };
 }
 
 // mode 'trade' = 교환 QR (같은 QR, 설명만 교환용). 어느 쪽이든 QR 이 보이는 동안 친구가 연 교환방을 1.5초마다 확인 (0056)

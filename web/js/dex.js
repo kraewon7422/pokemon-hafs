@@ -60,7 +60,7 @@ function refreshPins() {
   sb.from('qr_points').select('id,name,hint,map_x,map_y,daily_cap').order('id').then(({ data, error }) => {
     if (error || !data || !S.catalog || JSON.stringify(data) === JSON.stringify(S.catalog.qrs)) return;
     S.catalog.qrs = data; kv.set('catalog', S.catalog);
-    if (!S.overlay && document.querySelector('.map-scroll')) renderTab();
+    if (S.tab === 'map' && document.querySelector('.map-scroll')) renderTab();   // 팝업이 떠 있어도 그 아래 지도를 고쳐 그림 (안 그러면 닫은 뒤에도 옛 핀이 남음)
   }, () => {});
 }
 function viewQrMap() {
@@ -516,7 +516,7 @@ export function openSummary(sp, page = 0) {
         h('button.btn.small', { type: 'button', onclick: () => show(page + 1), 'aria-label': '다음 페이지' }, '▶'))),
     h('button.btn', { onclick: () => closeOverlay() }, '닫기'),
   ]);
-  ov.classList.add('sum-overlay');
+  ov.classList.add('sum-overlay', 'mon-view');   // 박스 상태창 (bag.js openMon) 과 같은 배치: 그림은 위쪽 가운데
   show(page);
 }
 
