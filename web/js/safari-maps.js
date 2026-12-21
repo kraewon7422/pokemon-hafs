@@ -25,6 +25,7 @@
 // teaser = 아직 도감에서 못 본 전설일 때 메뉴에 ??? 와 함께 보이는 귀띔. cond = 기본 조건 글 (0038 settings.legend_quests 기본값과 같음).
 //    서버 (0038 safari_state · sync 의 legends) 가 hintsFromServer → setLegendHints 로 ok · caught · seen · 조건 글 + 진행 (예: '물 타입 4/20') 을 채움.
 import { CAVES, CAVE_PORTS } from './safari-caves.js';
+import { LEAGUE } from './safari-league.js';
 import { CITY } from './safari-city.js';
 
 // space = 사육사 메뉴의 묶음 (LEGEND_SPACES). 0050: 아직 얻을 길이 없던 전설 · 환상 33마리 (서버 0050 legend_quests 와 같은 조건 글)
@@ -953,6 +954,13 @@ for (const [id, c] of Object.entries(CITY)) {
     if (side === 'out') { const t = GYM_TOWN[c.art], [dx, dy] = CITY[t].pts[c.art]; m.warps[k] = [t, dx, dy + 1, 'down']; }      // 체육관 발판 → 그 체육관 문 앞
     else { const [to, , y, dir] = CITY_LINK[id][side]; m.warps[k] = [to, to === 'safari' ? (x <= 18 ? 31 : 32) : x, y, dir]; }
   }
+}
+// 0100 트레이너 스쿨 안 포켓몬 리그: 사천왕 4방 → 챔피언 방 (그림 · 칸 = tools/build_league.py). 아래 계단으로 나가면 앞 방 문 앞 (1번 방 = 스쿨 정문 앞)
+for (const [id, c] of Object.entries(LEAGUE)) {
+  const n = c.league, prev = LEAGUE[`lg${n - 1}In`];
+  const m = MAPS[id] = { name: c.name, kind: 'gym', zone: null, rows: c.rows, warps: {}, signs: {}, npcs: [], legends: [], art: c.art, doors: c.doors || {}, citySigns: {}, pts: c.pts, morse: null, league: n };
+  m.start = [...c.pts.entry, 'up'];
+  for (const k of Object.keys(c.warps)) m.warps[k] = prev ? [`lg${n - 1}In`, ...prev.pts.doorfront, 'down'] : ['citySchool', 19, 46, 'down'];
 }
 MAPS.safari.warps['31,51'] = ['cityHarbor', 18, 1, 'down']; MAPS.safari.warps['32,51'] = ['cityHarbor', 18, 1, 'down'];
 

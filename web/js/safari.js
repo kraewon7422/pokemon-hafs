@@ -33,7 +33,7 @@ import { monCell, spriteCanvas } from './sprites.js';
 import TI from '../img/safari-tiles.js';
 import { MAPS, SOLID, ENC, LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS, DRAGON_ISLE, puzzleOf, sinkPhase } from './safari-maps.js';
 import { flushResult, queuedResult, savePos, loadPos } from './safari-sync.js';
-import { cityArt, npcSheet, cityTalk, cityDoor, citySign, cityPoke, cityStep, cityFind, drawSparkles, drawCityLight, refreshCity, cityBadges, BADGE_NAMES, CITY_HINT, GYM_HINT } from './city.js';   // 0068 합스 시티
+import { cityArt, npcSheet, cityTalk, cityDoor, citySign, cityPoke, cityStep, cityFind, drawSparkles, drawCityLight, refreshCity, cityBadges, BADGE_NAMES, CITY_HINT, GYM_HINT, LEAGUE_HINT } from './city.js';   // 0068 합스 시티
 
 export { LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS };
 
@@ -582,7 +582,7 @@ function build() {
   let hintKind = '';
   const QUIET = '야생 포켓몬이 나오지 않는 조용한 곳이에요. 전설의 포켓몬에게 말을 걸어 보세요!';   // 0050 zone 이 없는 지도 (전설의 특별한 곳)
   const hintKey = () => (M.art ? `city:${M.kind}` : M.zone === null ? `q:${mapId}` : M.kind);
-  const sayHint = () => { if (!closed() && !talkQ && hintKind !== hintKey()) { hintKind = hintKey(); say(M.art ? (M.kind === 'gym' ? GYM_HINT : CITY_HINT) : M.zone === null ? QUIET : HINT[M.kind]); } };
+  const sayHint = () => { if (!closed() && !talkQ && hintKind !== hintKey()) { hintKind = hintKey(); say(M.art ? (M.kind === 'gym' ? (M.league ? LEAGUE_HINT : GYM_HINT) : CITY_HINT) : M.zone === null ? QUIET : HINT[M.kind]); } };
   setTimeout(() => (AREA_MSG[M.kind] ? sandMsg() : sayHint()), 900);
   // 0043 사막: 3세대처럼 글 상자에 "모래바람이 거세게 분다!" (A · 화면을 누르거나 2.4초 뒤 저절로 닫힘) → 그 땅의 안내
   //   0048: 설원 · 용암 지대 · 발전소 · 용의 굴도 들어설 때 한 줄
@@ -814,7 +814,7 @@ function build() {
     try {
     await talk(lines);
     await fadeTo(1, 700);
-    const down = /^(cityDown|citySchool|gym[2-8]In)$/.test(mapId);
+    const down = /^(cityDown|citySchool|gym[2-8]In|lg[1-5]In)$/.test(mapId);
     const [cm, door] = down ? ['cityDown', 'center2'] : ['cityHarbor', 'center1'];
     const k = Object.entries(MAPS[cm]?.doors || {}).find(([, v]) => v === door)?.[0];
     const quiet = bgmPush(null);                       // 회복음이 나오는 동안 배경 음악은 쉼

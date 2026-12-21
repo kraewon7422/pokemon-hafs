@@ -1,3 +1,4 @@
+# city_npcs2 v3 (2026-12-22) — v3: 25~29 사천왕 4명 + 챔피언 (python tools/city_npcs2.py --append 로 npcs.png 뒤에 붙임) /
 # city_npcs2 v2 (2026-12-21) — v2: 24 메타몽 마니아 (보라 단발 · 보라 후드 · 메타몽 얼굴 무늬) 추가 / v1 (2026-12-20) — 원래 19명 (art/city-src/n24.png) 과 같은 양식 (16×24 칸 · 앞모습) 으로 새로 찍은 사람 5명.
 #   역할과 옷이 안 맞던 자리를 채움: 19 사감쌤 (안경 · 회색 가디건) · 20 할머니 (은빛 쪽머리 · 숄) · 21 낚시꾼 (밀짚모자 · 조끼)
 #   · 22 수영 선수 (수영모 · 물안경 · 수영복) · 23 도복 (머리띠 · 흰 도복 · 검은 띠)
@@ -91,8 +92,46 @@ def dittofan():                              # 24 메타몽 마니아: 보라 �
                    'i': (232, 212, 248, 255), 'l': (248, 248, 248, 255), 'm': (96, 74, 132, 255), 'n': (70, 54, 102, 255), 'o': (60, 48, 72, 255), 'p': (122, 102, 142, 255)},
                   rows={7: '.abbddddddddbba.', 8: '..abafddddfaba..', 10: '.agaghiDiDjkaka.'})
 
+def elite_sky():                             # 25 사천왕 하늬 (비행): 하늘색 긴 머리 · 이마의 비행 고글 · 흰 비행 점퍼 · 하늘색 목도리
+    return person({'b': (120, 184, 232, 255), 'c': (196, 228, 250, 255), 'G': (84, 64, 44, 255), 'w': (250, 220, 120, 255),
+                   'g': (244, 246, 250, 255), 'k': (204, 212, 228, 255), 'h': (150, 206, 244, 255), 'j': (104, 164, 216, 255),
+                   'i': (104, 164, 216, 255), 'l': (150, 206, 244, 255), 'm': (70, 96, 150, 255), 'n': (50, 72, 120, 255), 'o': (92, 64, 44, 255), 'p': (150, 108, 72, 255)},
+                  rows={3: '..aGwwGbbGwwGa..', 7: '.abbddddddddbba.', 8: '.abaafddddfaaba.', 9: '..aahhhhhjjjaa..', 13: '.adahhgggkkjada.'})
 
-NEW = [teacher, granny, fisher, swimmer, karate, dittofan]          # 그림 번호 19 · 20 · 21 · 22 · 23 · 24
+
+def elite_ground():                          # 26 사천왕 마루 (땅): 탐험 모자 (갈색 띠) · 그을린 얼굴 · 황토색 탐험복 · 주황 스카프 · 장화
+    return person({'Y': (214, 180, 120, 255), 'y': (170, 134, 80, 255), 'R': (120, 78, 44, 255), 'b': (70, 50, 38, 255),
+                   'd': (226, 170, 124, 255), 'f': (184, 124, 84, 255),
+                   'g': (198, 152, 88, 255), 'k': (156, 114, 60, 255), 'h': (232, 128, 56, 255), 'j': (190, 96, 40, 255),
+                   'i': (232, 128, 56, 255), 'l': (250, 168, 88, 255), 'm': (120, 88, 56, 255), 'n': (90, 64, 40, 255), 'o': (60, 44, 34, 255), 'p': (112, 84, 62, 255)},
+                  rows={0: '....aYYYYYYa....', 1: '...aYYYyyYYYa...', 2: '..aaRRRRRRRRaa..', 3: '.aYYYYYYYYYYyya.', 4: '..aabddddddbaa..'},
+                  top=['.....aaaaaa.....'])
+
+
+def elite_poison():                          # 27 사천왕 자운 (독): 짙은 보라 긴 머리 · 검보라 로브 · 연두 장식 · 연두 눈
+    return person({'b': (88, 52, 128, 255), 'c': (150, 104, 196, 255), 'e': (72, 150, 60, 255),
+                   'g': (74, 50, 98, 255), 'k': (52, 34, 72, 255), 'h': (164, 220, 88, 255), 'j': (112, 170, 56, 255),
+                   'i': (112, 170, 56, 255), 'l': (164, 220, 88, 255), 'm': (74, 50, 98, 255), 'n': (52, 34, 72, 255), 'o': (40, 28, 52, 255), 'p': (84, 62, 104, 255)},
+                  rows={7: '.abbddddddddbba.', 8: '.abaafddddfaaba.', 12: '.abagggjhkkkaba.', 14: '..aggggjhkkkka..', 15: '..agggggkkkkka..', 16: '...aaaaaaaaaa...'})
+
+
+def elite_steel():                           # 28 사천왕 은강 (강철): 은빛 짧은 머리 · 강철 어깨 갑옷 · 군청 제복 · 파란 보석
+    return person({'b': (176, 184, 200, 255), 'c': (232, 238, 246, 255),
+                   'g': (64, 84, 132, 255), 'k': (44, 60, 100, 255), 'h': (214, 220, 232, 255), 'j': (150, 160, 180, 255),
+                   'i': (84, 176, 240, 255), 'l': (214, 220, 232, 255), 'S': (214, 220, 232, 255), 's': (150, 160, 180, 255),
+                   'm': (56, 64, 84, 255), 'n': (38, 44, 62, 255), 'o': (120, 130, 150, 255), 'p': (196, 204, 220, 255)},
+                  rows={9: '.aSSsghiijksSSa.', 10: '.aSsaglSSljkasa.', 12: '.ahaSSSSssssaja.'})
+
+
+def champion():                              # 29 챔피언 민호: 검은 머리 (앞머리 한 가닥 금빛) · 붉은 망토 (금 테두리) · 검은 제복 · 금 단추
+    return person({'b': (40, 40, 52, 255), 'c': (244, 200, 72, 255), 'C': (200, 44, 52, 255),                    'r': (146, 28, 40, 255), 'Y': (244, 200, 72, 255),
+                   'g': (52, 54, 70, 255), 'k': (34, 36, 50, 255), 'h': (200, 44, 52, 255), 'j': (146, 28, 40, 255),
+                   'i': (244, 200, 72, 255), 'l': (248, 248, 248, 255), 'm': (52, 54, 70, 255), 'n': (34, 36, 50, 255), 'o': (30, 30, 40, 255), 'p': (84, 86, 104, 255)},
+                  rows={9: '.aCCYghiijkYrra.', 10: '.aCCaglYYljkara.', 11: '.aCCagghijkkara.', 12: '.aCCagggjkkkara.', 13: '.aCCahhhhjjjara.',
+                        14: '.aCCammmaannara.', 15: '..aCaoopaapooa..'})
+
+
+NEW = [teacher, granny, fisher, swimmer, karate, dittofan, elite_sky, elite_ground, elite_poison, elite_steel, champion]   # 그림 번호 19 ~ 29
 
 if __name__ == '__main__':
     import os
@@ -104,6 +143,12 @@ if __name__ == '__main__':
         c.putdata([(0, 0, 0, 0) if p == bg else p for p in c.getdata()]); sh.alpha_composite(c, (k * 16, 0))
     for k, f in enumerate(NEW):
         sh.alpha_composite(f(), ((k + 3) * 16, 0))
+    if '--append' in __import__('sys').argv:               # v3: 도시 전체를 다시 굽지 않고 npcs.png 뒤에 새 사람만 붙임 (19번부터 다시 그림)
+        p = os.path.join(root, 'web', 'img', 'city', 'npcs.png'); cur = Image.open(p).convert('RGBA')
+        out = Image.new('RGBA', (16 * (19 + len(NEW)), 24), (0, 0, 0, 0)); out.paste(cur.crop((0, 0, 19 * 16, 24)), (0, 0))
+        for k, f in enumerate(NEW):
+            out.paste(f(), ((19 + k) * 16, 0))
+        out.save(p, optimize=True); print('npcs.png', out.size)
     os.makedirs(os.path.join(root, '.work', 'r71'), exist_ok=True)
     sh.resize((sh.width * 8, sh.height * 8), Image.NEAREST).save(os.path.join(root, '.work', 'r71', 'npcs2.png'))
     print('ok', sh.size)

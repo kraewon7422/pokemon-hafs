@@ -617,6 +617,8 @@ async function refreshStats(redraw = true) {
     S.stats = await rpc('admin_stats');
     S.game = await rpc('admin_game_stats').catch(() => S.game);   // 오늘 배틀·레이드·진화의 돌 (0019)
     S.lore = await rpc('admin_city_lore', { p_limit: 100 }).catch(() => S.lore);   // 합스 시티 괴담 답변 (0068)
+    S.league = await rpc('admin_league_hall').catch(() => S.league);               // 0100 챔피언을 이긴 학생
+    if (!S.news) S.news = await rpc('admin_announce_list').catch(() => S.news);     // 0100 공지사항 (고칠 때만 다시 읽음)
     S.safariOpen = await tq(sb.from('settings').select('value').eq('key', 'safari_open')).then((r) => (r?.[0] ? isOn(r[0].value) : null)).catch(() => S.safariOpen);   // 0048
     S.statsFailed = false;
   } catch (e) {
@@ -670,6 +672,67 @@ function loreCard() {
         async () => { S.lore = null; S.loreSeen = null; S.loreToasted = null; await refreshStats(); })),
     h('details', { open: !!S.loreOpen, ontoggle: (e) => { S.loreOpen = e.target.open; } }, h('summary', `최근 답변 ${rows.length}건 모두 보기`),
       rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', head(), h('tbody', rows.map((r) => row(r, false))))) : h('p.muted', '아직 답변이 없어요.')));
+}
+
+// 0100 포켓몬 리그: 챔피언을 이긴 학생 (괴담 정답자처럼 새로 생기면 알림)
+function leagueCard() {
+  const L = S.league;
+  if (!L) return null;
+  const champs = L.champs || [];
+  const key = (c) => `${c.student_id}|${c.clears}`;
+  const seen = S.leagueSeen || (S.leagueSeen = new Set(champs.map(key)));
+  const fresh = champs.filter((c) => !seen.has(key(c)));
+  const told = S.leagueToasted || (S.leagueToasted = new Set());
+  const untold = fresh.filter((c) => !told.has(key(c)));
+  if (untold.length) { untold.forEach((c) => told.add(key(c))); toast(`🏆 챔피언 탄생: ${untold.map((c) => `${c.student_id} ${c.name || ''}`).join(', ')}`, 6000); }
+  const nw = { style: { whiteSpace: 'nowrap' } };
+  const mark = h('button.btn.small', '새로 표시 지우기');
+  mark.onclick = () => { fresh.forEach((c) => seen.add(key(c))); refreshStats(); };
+  return h('div.box.stack',
+    h('h2', '🏆 포켓몬 리그 챔피언'),
+    h('p.small-txt.muted', `체육관 8곳을 모두 이긴 학생 ${L.open}명 · 사천왕 도전 중 ${L.trying}명 · 챔피언을 이긴 학생 ${champs.length}명 (10초마다 자동 갱신)`),
+    champs.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', h('thead', h('tr', h('th', '학번'), h('th', '이름'), h('th', '이긴 횟수'), h('th', '처음 이긴 시각'))),
+      h('tbody', champs.map((c) => h('tr' + (seen.has(key(c)) ? '' : '.lore-win'), h('td', nw, c.student_id || '–'), h('td', nw, c.name || '–'),
+        h('td', nw, `${c.clears}번`, seen.has(key(c)) ? null : chip('새로', 'hot')), h('td', nw, fmtTime(c.at)))))))
+      : h('p.muted', '아직 챔피언을 이긴 학생이 없어요.'),
+    fresh.length ? h('div.row', mark) : null);
+}
+// 0100 공지사항: 학생 앱 위쪽 확성기 단추에 보이는 글. 쓰기 · 고치기는 창에서 (10초 자동 갱신에 글이 날아가지 않게)
+async function editNews(a) {
+  const title = h('input', { type: 'text', maxlength: 60, value: a?.title || '', placeholder: '제목 (60자까지)', style: { width: '100%' } });
+  const body = h('textarea', { rows: 8, maxlength: 1500, placeholder: '내용 (1500자까지)', style: { width: '100%' } }); body.value = a?.body || '';
+  const active = h('input', { type: 'checkbox' }); active.checked = a ? !!a.active : true;
+  const push = h('input', { type: 'checkbox' });
+  const lab = { display: 'flex', gap: '8px', alignItems: 'flex-start', flexWrap: 'nowrap' };
+  const r = await modal(a ? '공지 고치기' : '새 공지 쓰기', h('div.stack', title, body,
+    h('label', { style: lab }, active, h('span', '학생에게 보이기')),
+    h('label', { style: lab }, push, h('span', { style: { flex: 1 } }, '모든 학생 폰에 전체 화면 알림으로도 띄우기 (한 번만 · 되돌릴 수 없음)')),
+    h('p.small-txt.muted', '< > { } \\ 기호는 쓸 수 없어요.')),
+  [{ label: '취소', value: null }, { label: '저장', cls: 'primary', onClick: async () => {
+    if (!title.value.trim() || !body.value.trim()) { toast('제목과 내용을 모두 적어 주세요.'); return false; }
+    const res = await rpc('admin_announce_save', { p_id: a?.id ?? null, p_title: title.value, p_body: body.value, p_active: active.checked, p_push: push.checked });
+    toast(res.pushed ? `저장했어요. 학생 ${res.pushed}명에게 알림을 보냈어요.` : '저장했어요.');
+    return true;
+  } }]);
+  if (r) { S.news = await rpc('admin_announce_list').catch(() => S.news); refreshStats(); }
+}
+function newsCard() {
+  const list = S.news;
+  if (!list) return null;
+  const add = h('button.btn.primary', '＋ 새 공지 쓰기'); add.onclick = () => editNews(null);
+  return h('div.box.stack',
+    h('h2', '📢 공지사항'),
+    h('p.small-txt.muted', '학생 앱 위쪽 확성기 단추에 보이는 글이에요. 새로 생긴 것 · 바뀐 것을 적어 주세요.'),
+    h('div.row', add),
+    list.length ? h('div.tbl-wrap.scroll-y', h('table.tbl', h('thead', h('tr', h('th', '제목'), h('th', '상태'), h('th', '올린 시각'), h('th', ''))),
+      h('tbody', list.map((a) => {
+        const ed = h('button.btn.small', '고치기'); ed.onclick = () => editNews(a);
+        const del = h('button.btn.small.danger', '지우기');
+        del.onclick = async () => { if (!(await confirmBox('공지 지우기', [`"${a.title}" 공지를 지워요. 되돌릴 수 없어요.`], { ok: '지우기', danger: true }))) return;
+          try { await rpc('admin_announce_delete', { p_id: a.id }); S.news = await rpc('admin_announce_list'); refreshStats(); } catch (e) { fail(e); } };
+        return h('tr', h('td.lore-body', a.title), h('td', { style: { whiteSpace: 'nowrap' } }, a.active ? chip('보임', 'ok') : chip('숨김')),
+          h('td', { style: { whiteSpace: 'nowrap' } }, fmtTime(a.at)), h('td', { style: { whiteSpace: 'nowrap' } }, ed, ' ', del));
+      })))) : h('p.muted', '아직 공지가 없어요.'));
 }
 
 function tile(label, value, sub = '', cls = '') {
@@ -769,7 +832,7 @@ function dashBody() {
         `잡기 ${g.tickets.catch || 0} · 룰렛 ${g.tickets.roulette} · 배틀 ${g.tickets.battle}`),
       tile('오늘 진화', g.evolve.success, `${g.evolve.tries}번 시도`)));
 
-  return [...notices, legendCard(), tiles, game, loreCard(), chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
+  return [...notices, legendCard(), tiles, game, newsCard(), leagueCard(), loreCard(), chart, h('div.cols', h('div', qrTable), h('div', staffBox, errBox))];
 }
 
 function chartSVG(series) {
@@ -1837,7 +1900,7 @@ async function studentDetail(sid, reload) {
   const stageSel = h('select.inp', { style: { width: 'auto' }, 'aria-label': '단계' });
   const grantLv = h('input.inp.w-num', { type: 'number', min: 1, max: 100, value: 5, 'aria-label': '레벨' });
   const grantShiny = h('input', { type: 'checkbox' });
-  const grantMsg = h('input.inp', { maxlength: 100, placeholder: '(선택) 예: 퍼즐 1등 축하해요! — 학생 앱에 선물 알림으로 떠요', 'aria-label': '선물 메시지' });
+  const grantMsg = h('input.inp', { maxlength: 100, placeholder: '(선택) 예: 퍼즐 1등 축하해요! — 선물 알림에 이 글이 떠요', 'aria-label': '선물 메시지' });
   const grantPic = h('span.gift-pic');
   const grantSp = () => { const l = S.lineById.get(Number(lineSel.value)); return l ? spOfLine(l).find((x) => x.stage === Number(stageSel.value)) : null; };
   const showGrantPic = () => { const sp = grantSp(); grantPic.replaceChildren(...(sp ? [spriteCanvas(sp.id, 64, grantShiny.checked ? 'shiny' : 'normal')] : [])); };
@@ -1876,19 +1939,19 @@ async function studentDetail(sid, reload) {
     const msg = grantMsg.value.trim();
     const ok = await confirmBox('포켓몬 직접 주기', [
       `${sid}에게 ${grantShiny.checked ? '✦ 반짝이는 ' : ''}${sp?.name || lineName(line)} (Lv.${lv}, ${stage}단계)을(를) 줄까요?`,
-      msg ? `학생 앱에 선물 알림으로 뜨는 글: "${msg}"` : '메시지가 없어서 알림 없이 박스에 바로 들어가요.',
+      msg ? `학생 앱에 선물 알림으로 뜨는 글: "${msg}"` : '메시지가 없어도 학생 앱에 "선물이 도착했다!" 알림이 떠요 (기본 글).',
       '같은 포켓몬을 이미 가지고 있어도 박스에 새로 한 마리가 더 생겨요 (박스가 꽉 차면 안 돼요). 기록에 남아요.',
     ], { ok: '주기' });
     if (!ok) return;
     busy(grantBtn, async () => {
       await rpc('admin_gift_monster', { p_student_id: sid, p_line: line, p_stage: stage, p_level: lv, p_shiny: grantShiny.checked, p_message: msg || null });
-      toast(msg ? '포켓몬을 줬어요. 학생 앱에 선물 알림이 떠요.' : '포켓몬을 줬어요.');
+      toast('포켓몬을 줬어요. 학생 앱에 선물 알림이 떠요.');
       await reload();
     });
   };
   const grantBox = h('div.box.stack',
     h('h3', '포켓몬 직접 주기 (선물 · 분쟁 해결)'),
-    h('p.small-txt.muted', '상품 선물이나, 부스 오류로 포켓몬을 못 받았을 때 써요. 메시지를 적으면 학생 앱에 "선물이 도착했다!" 알림과 함께 그 글이 떠요.'),
+    h('p.small-txt.muted', '상품 선물이나, 부스 오류로 포켓몬을 못 받았을 때 써요. 학생 앱에 "선물이 도착했다!" 알림이 전체 화면으로 뜨고, 메시지를 적으면 그 글이 같이 떠요.'),
     h('label.stack', '포켓몬 찾기', lineFind),
     h('div.row', h('div', { style: { flex: '1 1 220px' } }, lineSel), stageSel, grantPic),
     h('div.row', h('label', '레벨 ', grantLv), h('label.chk', grantShiny, h('span', h('b', '✦ 반짝이는 (이로치)')))),

@@ -325,6 +325,109 @@ for (const [gid, G] of Object.entries(GYMS)) {
       : [`여기는 ${G.type} 체육관! 관장 ${G.leader}님은 가장 안쪽에 계셔.`, `${G.type} 타입에 강한 포켓몬을 데려오면 한결 쉬울 거야.`, `관장님 포켓몬은 Lv.${G.lv}에 ${G.n}마리야. 네 포켓몬은 지금 레벨 그대로 싸우니까 준비 단단히 해!`]) },
   ];
 }
+
+// ── 0100 포켓몬 리그 (트레이너 스쿨 안): 체육관 8곳을 모두 이긴 사람에게 정문이 열림 → 사천왕 4명 (비행 · 땅 · 독 · 강철) → 챔피언 민호 ──
+//   순서 · 승패 · 보상 = 서버 (league_state / league_start / league_claim). 사천왕에게 지면 처음부터, 챔피언 방까지 오면 져도 챔피언부터.
+//   챔피언을 이기면 스쿨 정문 앞으로 돌아오고, 다시 들어가면 처음부터 재도전 (대사가 재도전용으로 바뀜).
+const ELITE = [
+  { id: 'e41', k: 0, spr: 25, title: '사천왕', name: '하늬', type: '비행',
+    first: ['어서 와, 후배. 여덟 배지를 다 모았다며?', '나는 사천왕 하늬. 스쿨 옥상에서 바람만 읽다가 여기까지 온 사람이야.', '첫 관문은 하늘이야. 떨어지지 않게 꽉 잡아!'],
+    again: ['또 왔구나, 챔피언을 넘은 후배!', '바람은 매번 다르게 불어. 오늘의 하늘도 넘을 수 있을까?'],
+    win: ['…바람이 네 편을 들었네.', '좋아, 다음 방 문을 열어 줄게. 땅은 하늘보다 훨씬 단단하니까 조심해.'],
+    done: ['다음 방 문은 열려 있어. 왼쪽 위 계단으로 올라가.', '여기서부터는 돌아보지 마. 바람은 앞으로만 부니까.'] },
+  { id: 'e42', k: 1, spr: 26, title: '사천왕', name: '마루', type: '땅',
+    first: ['허허, 하늬를 넘고 왔구먼.', '나는 사천왕 마루. 스쿨 운동장 흙을 제일 많이 밟은 사람이지.', '발밑이 흔들려도 버틸 수 있는지, 어디 한번 보자!'],
+    again: ['다시 왔구먼! 흙은 밟을수록 단단해지는 법이야.', '지난번보다 더 세게 흔들어 주마!'],
+    win: ['…단단하구먼. 내 땅이 먼저 갈라졌어.', '다음은 자운이야. 그 친구 방에서는 숨을 크게 쉬지 말게.'],
+    done: ['왼쪽 위 계단이야. 자운의 방은 공기부터 다르니 마음 단단히 먹게.'] },
+  { id: 'e43', k: 2, spr: 27, title: '사천왕', name: '자운', type: '독',
+    first: ['후후… 여기까지 온 후배는 오랜만이네.', '나는 사천왕 자운. 과학실에서 밤새 약을 섞던 버릇이 아직 남았지.', '천천히, 아주 천천히 무너뜨려 줄게.'],
+    again: ['후후, 또 왔네. 독에도 내성이 생기는 법이지.', '그래서 오늘은 배합을 조금 바꿔 봤어.'],
+    win: ['…해독제를 들고 온 건 너였구나.', '마지막 사천왕은 은강이야. 그 사람 앞에서는 잔꾀가 안 통해.'],
+    done: ['왼쪽 위 계단. 은강은 말수가 적으니, 인사는 배틀로 하면 돼.'] },
+  { id: 'e44', k: 3, spr: 28, title: '사천왕', name: '은강', type: '강철',
+    first: ['…왔나.', '사천왕 은강. 스쿨에서 배운 건 하나다. 꺾이지 않는 것.', '네 의지가 강철보다 단단한지, 직접 두드려 보겠다.'],
+    again: ['…다시 왔나.', '강철은 두드릴수록 강해진다. 너도, 나도.'],
+    win: ['…좋은 울림이었다.', '저 문 너머에 챔피언이 있다. 가라. 여기까지 온 기록은 져도 사라지지 않는다.'],
+    done: ['챔피언은 저 문 너머다. …물러서지 마라.'] },
+  { id: 'champ', k: 4, spr: 29, title: '챔피언', name: '민호', type: '챔피언',
+    first: ['드디어 왔구나. 기다리고 있었어.', '나는 챔피언 민호. 너처럼 사파리존에서 첫 포켓몬을 만났고, 저 정문으로 스쿨에 들어왔지.', '입학 시험도, 졸업 시험도 결국 하나야. 포켓몬과 얼마나 서로를 믿느냐.', '내 여섯 마리는 둘씩 짝을 지어 싸워. 네 전부를 보여 줘!'],
+    again: ['다시 올 줄 알았어. 한 번 이긴 걸로 만족할 얼굴이 아니었거든.', '챔피언 자리는 지키는 쪽이 더 어려운 법이야.', '이번에는 내가 도전자의 마음으로 간다. 준비됐지?'],
+    win: ['…졌다. 완벽하게.', '축하해. 오늘부터 네가 이 스쿨의 챔피언이야.', '네 이름은 명예의 전당에 새겨 둘게. 그리고… 언제든 다시 도전하러 와. 나도 더 강해져 있을 테니까.'],
+    rewin: ['…또 졌네. 역시 너는 진짜야.', '명예의 전당에 승리를 하나 더 새겨 둘게. 다음에는 꼭 내가 이긴다!'],
+    done: [] },
+];
+for (const e of ELITE) e.role = 'elite';
+ELITE.forEach((e, i) => { NPCS[`lg${i + 1}In`] = [{ ...e, pt: 'boss' }]; });
+NPCS.lg1In.push({ id: 'lgguide', at: [10, 14], spr: 1, role: 'say', lines: () => [
+  '여기는 트레이너 스쿨 안, 포켓몬 리그야.', '사천왕 네 명을 차례로 이기면 챔피언의 방이 열려. 리그 승부에서는 도망칠 수 없어.',
+  '사천왕에게 지면 첫 방부터 다시야. 하지만 챔피언의 방까지 가면, 져도 챔피언부터 다시 도전할 수 있어.', '사천왕도 챔피언도 회복약을 한 번씩 쓰니까 방심하지 마!'] });
+let lg = null;                                                // 서버가 알려 준 리그 진행 { open, stage (이긴 사천왕 수 0~4), clears }
+async function leagueState() { lg = await rpc('league_state', {}, { retries: 1 }); return lg; }
+async function schoolGate(api) {
+  let st; try { st = await leagueState(); } catch (e) { return api.talk([errorText(e.message)]); }
+  if (!st?.open) return false;
+  sfx.select();
+  if (st.stage >= 4) await api.talk(['정문이 조용히 열렸다.', '사천왕들이 길을 비켜 준다. 챔피언의 방이 기다리고 있다.']);
+  else if (st.clears > 0) await api.talk(['정문이 열렸다. 안에서 익숙한 목소리가 들린다.', '"챔피언이 돌아왔다! 사천왕, 전원 제자리로!"', '(재도전은 첫 번째 사천왕부터 다시 시작한다.)']);
+  else if (st.stage > 0) await api.talk(['정문이 열렸다.', `(사천왕 ${st.stage}명을 이긴 기록이 남아 있다. 다음 방부터 이어서 도전한다.)`]);
+  else await api.talk(['Hankuk Academy of Foreign Studies라고 써있다.', '…여덟 개의 배지가 빛나자, 굳게 닫혀 있던 정문이 천천히 열렸다!', '안에서 목소리가 들린다. "신입생 선발은 끝났다. 이제는 졸업 시험… 포켓몬 리그다."', '(사천왕 네 명과 챔피언이 기다린다. 사천왕에게 지면 처음부터 다시 시작한다.)']);
+  const i = await api.choose('트레이너 스쿨에 들어갈까?', [{ name: '들어간다' }, { name: '아직 준비가 덜 됐다' }]);
+  if (i !== 0) return true;
+  const room = `lg${Math.min(st.stage, 4) + 1}In`;
+  await api.go([room, ...MAPS[room].pts.entry, 'up']);
+  return true;
+}
+async function leagueDoor(mapId, api) {
+  const n = MAPS[mapId].league;
+  if (!S.online) return api.talk(['(인터넷이 연결되어야 문이 열린다.)']);
+  let st; try { st = await leagueState(); } catch (e) { return api.talk([errorText(e.message)]); }
+  if ((st?.stage || 0) < n) return api.talk(['문이 굳게 닫혀 있다.', '이 방의 사천왕을 이겨야 열릴 것 같다.']);
+  sfx.select();
+  const room = `lg${n + 1}In`;
+  await api.go([room, ...MAPS[room].pts.entry, 'up']);
+}
+async function league(d, api, n) {
+  if (!S.online) return api.talk(['리그 승부는 인터넷이 필요해요. 와이파이나 데이터를 켜 주세요.']);
+  let st; try { st = await leagueState(); } catch (e) { return api.talk([errorText(e.message)]); }
+  if (!st?.open) return api.talk(['(체육관 배지 8개가 있어야 도전할 수 있다.)']);
+  if (st.stage > d.k) return api.talk(d.done);
+  if (st.stage < d.k) {                                                // 앞 사천왕에게 져서 처음부터가 된 채로 남아 있던 경우
+    await api.talk(['"순서가 틀렸어. 첫 번째 방부터 다시 올라와."', '(사천왕 도전이 처음부터 다시 시작되었다.)']);
+    return api.go(['lg1In', ...MAPS.lg1In.pts.entry, 'up']);
+  }
+  bgmPreload('battle');
+  if (n) await api.bang(n);
+  await api.talk(st.clears > 0 ? d.again : d.first);
+  const { openBattle, myTeam, ensureTeam } = await import('./battle.js');
+  await ensureTeam();
+  const team = myTeam();
+  if (!team.length) return api.talk([TEAM_NEED]);
+  const music = bgmPush('battle');
+  let b; const out = {};
+  try {
+    try { b = await rpc('league_start', { p_npc: d.id, p_mons: team }, { retries: 0 }); }
+    catch (e) { sfx.error(); music.pop(); return api.talk([errorText(e.message)]); }
+    await openBattle(b, { foeName: fullName(d), bg: `lg${d.k + 1}`, out, noRun: true });
+  } finally { music.pop(); }
+  let r = null;
+  try { r = await rpc('league_claim', { p_npc: d.id }, { retries: 2 }); } catch (e) { if (!out.wiped) return api.talk([errorText(e.message)]); }
+  if (!r?.won) {
+    lg = null;
+    return api.whiteout(d.id === 'champ'
+      ? ['눈앞이 캄캄해졌다...', '(챔피언의 방까지 온 기록은 남아 있다. 정문으로 들어가면 바로 챔피언에게 다시 도전할 수 있다.)']
+      : ['눈앞이 캄캄해졌다...', '(사천왕 도전은 첫 번째 방부터 다시 시작된다.)']);
+  }
+  wins.add(d.id); lg = { ...st, stage: r.stage, clears: r.clears };
+  const lines = [...(d.id === 'champ' && !r.first ? d.rewin : d.win)];
+  if (r.first && r.item_name) { sfx.select(); lines.push(`${fullName(d)}에게서 ${r.item_name} ${r.qty}개를 받았다!`); }
+  if (r.first && r.coin > 0) lines.push(`합스 코인 ${r.coin}개를 받았다! (가진 코인 ${r.coins}개)`);
+  if (d.id !== 'champ') { lines.push('왼쪽 위의 문이 열리는 소리가 났다!'); return api.talk(lines); }
+  if (r.first) lines.push("'챔피언' 칭호를 얻었다! 명예의 전당에 이름이 올라갔다!");
+  await api.talk(lines);
+  await api.go(['citySchool', 19, 46, 'down']);
+  await api.talk(['…정신을 차려 보니 스쿨 정문 앞이다.', `챔피언 민호를 ${r.clears}번 이겼다. 정문으로 다시 들어가면 언제든 재도전할 수 있다.`]);
+}
 for (const [id, list] of Object.entries(NPCS)) {
   const m = MAPS[id]; if (!m) continue;
   const at = (d) => d.at || m.pts?.[d.pt];
@@ -379,9 +482,11 @@ let knocks = 0;                                              // 학교 문을 �
 export async function cityDoor(mapId, key, api) {
   const name = MAPS[mapId].doors?.[key]; if (!name) return;
   if (GYM_OF[name]) { sfx.select(); await api.go(GYM_OF[name]); return; }
+  if (name === 'lgnext') return leagueDoor(mapId, api);
   const kind = name.replace(/\d+$/, '');
   knocks = kind === 'school' ? knocks + 1 : 0;
   if (kind === 'school') {
+    if (S.online && Object.keys(GYMS).every((g) => wins.has(g)) && await schoolGate(api)) return;   // 0100: 배지 8개 → 포켓몬 리그
     const all8 = Object.keys(GYMS).every((g) => wins.has(g));
     return api.talk([...DOORS.school, ...(all8 ? ['…문틈으로 누군가 박수를 치는 소리가 들린다.'] : knocks % 3 === 0 ? ["…안에서 '면접 중입니다' 하는 소리가 들린다."] : [])]);
   }
@@ -424,6 +529,7 @@ export async function cityTalk(n, api) {
   if (d.role === 'rollcall') return rollcall(api);
   if (d.role === 'shop') return shop(d, api);
   if (d.role === 'lore') return lore(api);
+  if (d.role === 'elite') return league(d, api, n);
   return battle(d, api, n);
 }
 
@@ -637,5 +743,6 @@ export function drawSparkles(g, m, camX, camY, now) {
 for (const [id, list] of Object.entries(HIDDEN)) if (MAPS[id]) MAPS[id]._hid = list;
 
 export const CITY_HINT = '합스 시티예요. 사람들에게 말을 걸고, 둥근 지붕 체육관에 도전해 보세요!';
+export const LEAGUE_HINT = '트레이너 스쿨 안의 포켓몬 리그예요. 방 가운데의 사천왕을 이기면 왼쪽 위 문이 열려요!';
 export const GYM_HINT = '체육관이에요. 트레이너를 지나 가장 안쪽의 관장에게 도전하세요!';
 export const cityForTest = { state: () => cs, wins: () => [...wins], light: cityLight, NPCS, GYMS };
