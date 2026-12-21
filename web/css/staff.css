@@ -112,3 +112,6 @@ input::placeholder, textarea::placeholder { color: #6a7490; }
 .raid-tv.won { box-shadow: 0 0 0 4px #f8d048 inset; }
 
 /* 비공식 팬 게임 안내 (0032) */
+
+/* 0097: 첫날 점수 (작은 회색) */
+.sc-prev { font-size: .55em; font-weight: normal; color: #8a8f9a; white-space: nowrap; }
