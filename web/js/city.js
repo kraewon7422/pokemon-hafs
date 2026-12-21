@@ -365,7 +365,7 @@ NPCS.lg1In.push({ id: 'lgguide', at: [10, 14], spr: 1, role: 'say', lines: () =>
 let lg = null;                                                // 서버가 알려 준 리그 진행 { open, stage (이긴 사천왕 수 0~4), clears }
 async function leagueState() { lg = await rpc('league_state', {}, { retries: 1 }); return lg; }
 async function schoolGate(api) {
-  let st; try { st = await leagueState(); } catch (e) { return api.talk([errorText(e.message)]); }
+  let st; try { st = await leagueState(); } catch (e) { await api.talk([errorText(e.message)]); return true; }
   if (!st?.open) return false;
   sfx.select();
   if (st.stage >= 4) await api.talk(['정문이 조용히 열렸다.', '사천왕들이 길을 비켜 준다. 챔피언의 방이 기다리고 있다.']);
@@ -414,6 +414,7 @@ async function league(d, api, n) {
   try { r = await rpc('league_claim', { p_npc: d.id }, { retries: 2 }); } catch (e) { if (!out.wiped) return api.talk([errorText(e.message)]); }
   if (!r?.won) {
     lg = null;
+    if (!out.wiped) return api.talk(['승부가 끝까지 가지 못했다. 준비되면 다시 말을 걸자.']);   // 화면만 닫힌 경우: 쓰러진 것이 아니므로 센터로 보내지 않음
     return api.whiteout(d.id === 'champ'
       ? ['눈앞이 캄캄해졌다...', '(챔피언의 방까지 온 기록은 남아 있다. 정문으로 들어가면 바로 챔피언에게 다시 도전할 수 있다.)']
       : ['눈앞이 캄캄해졌다...', '(사천왕 도전은 첫 번째 방부터 다시 시작된다.)']);
