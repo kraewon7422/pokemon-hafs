@@ -63,6 +63,7 @@ export async function boot() {
         if (!$('nav.tabs')) { w.postMessage('skipWaiting'); return; }           // still on the loading/login screen
         S.updateReady = () => { if (!S.bagOpen) w.postMessage('skipWaiting'); };
         renderTab();
+        renderTray();   // 홈이 아닌 화면 (지도 · 사파리존 · 도감 · 배틀 탭) 에서도 보이게
       };
       if (reg.waiting) offer(reg.waiting);
       reg.addEventListener('updatefound', () => {
@@ -258,6 +259,8 @@ export function sync(opts = {}) {
       refreshCatalogIfOld();
       await kv.set('snap', S.snap);
       loadBag().catch(() => {});                   // 장소 QR·잡기·배틀에서 주운 물건 알림 (0020)
+      // 홈 밖 (사파리존 등) 에 머무는 동안에도 '보상 받기' 버튼이 맞게 뜨도록: 무언가 바뀌었을 때만, 1분 30초에 한 번까지
+      if (S.tab !== 'home' && $('nav.tabs') && Date.now() - achAt > 90_000) { achAt = Date.now(); loadAchievements().then(renderTray).catch(() => {}); }
 
       // new redemptions → celebrate
       const fresh = S.snap.tickets.filter((t) => t.status === 'redeemed' && t.species_id && !S.celebrated.has(t.nonce) && t.qr_id !== 'GIFT');   // 0038: 소포는 잡기 장면 없이 알림 연출로
@@ -381,7 +384,38 @@ export function onPop(e) {
   if (e.state?.tab && $('nav.tabs')) go(e.state.tab, { push: false });
 }
 
+// 어느 탭에서나: 받기를 기다리는 것 (새 버전 · 티켓 · 도전과제 보상) 을 작은 버튼으로. 화면 위에 떠 있어서 지도 · 사파리존을 밀지 않는다.
+//   홈에는 같은 것이 크게 있으니 안 띄움. 배틀 · 잡기 · 시트 (z 100↑) 가 열리면 그 뒤에 가려진다.
+let achAt = 0;
+export function renderTray() {
+  let tray = $('.pending-tray');
+  if (!$('nav.tabs') || !S.snap || S.tab === 'home') { tray?.remove(); return; }
+  const calm = () => { if (isBusy() || document.querySelector('.cz-layer')) { toast('지금 하던 것을 끝낸 뒤에 눌러 주세요.'); return false; } return true; };
+  const tickets = bag().length;
+  const ach = (S.ach || []).filter((a) => a.done && !a.claimed).length;
+  const pills = [
+    S.updateReady && h('button.tray-pill.gold', { onclick: () => { if (calm()) S.updateReady(); } }, '⬆ 새 버전 적용'),
+    tickets > 0 && h('button.tray-pill', { onclick: () => { if (calm()) openBag(); } }, pix('ticket'), `티켓 ${tickets}장`),
+    ach > 0 && h('button.tray-pill', { onclick: () => { if (calm()) openAchievements(); } }, pix('gold'), `보상 ${ach}개 받기`),
+  ].filter(Boolean);
+  if (!pills.length) { tray?.remove(); return; }
+  if (!tray) tray = h('div.pending-tray');
+  const stage = $('.sf-stage');
+  if (stage) {   // 사파리존: 지도 그림의 오른쪽 위 모서리에 떠 있음 (지도 · 조이스틱 자리는 그대로)
+    const r = stage.getBoundingClientRect();
+    tray.classList.add('float');
+    tray.style.top = `${Math.max(8, Math.round(r.top + 6))}px`;
+    tray.style.right = `${Math.max(8, Math.round(document.documentElement.clientWidth - r.right + 6))}px`;
+    if (tray.parentNode !== document.body) document.body.append(tray);
+  } else {       // 다른 탭: 내용 맨 위에 한 줄 (글을 가리지 않게)
+    tray.classList.remove('float'); tray.style.top = tray.style.right = '';
+    if (tray.parentNode !== $('#main') || tray.previousSibling) $('#main')?.prepend(tray);
+  }
+  tray.replaceChildren(...pills);
+}
+
 export function renderStatus() {
+  renderTray();
   const el = $('#status');
   if (!el) return;
   const waiting = S.outbox.length;

@@ -1566,3 +1566,12 @@ details.fold-hint p { margin: 8px 0 0; word-break: keep-all; overflow-wrap: brea
 .sf-badges small { margin-right: 4px; white-space: nowrap; }
 .sf-badge { flex: none; width: 28px; height: 28px; background: url(../img/city/badges.png) 0 0 / 224px 28px no-repeat; filter: brightness(0); opacity: .22; }
 .sf-badge.on { filter: none; opacity: 1; }
+
+/* 받기를 기다리는 것 (새 버전 · 티켓 · 보상): 어느 탭에서나 오른쪽 위에 떠 있는 작은 버튼. 배틀 · 잡기 · 시트 (z 100↑) 보다는 아래 */
+.pending-tray { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pending-tray.float { position: fixed; z-index: 40; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; max-width: calc(100vw - 16px); pointer-events: none; }
+.tray-pill { pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; min-height: 34px; font-size: var(--fs-s); font-weight: bold; white-space: nowrap; cursor: pointer;
+  color: #303848; background: rgba(248, 248, 248, .94); border: 3px solid #4a6a9a; border-radius: 18px; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); animation: pop .18s steps(3); }
+.tray-pill.gold { background: #f8d048; border-color: #a07818; }
+.tray-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.tray-pill svg { width: 14px; height: 14px; flex: none; }
