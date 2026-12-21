@@ -154,7 +154,7 @@ function pcView(redraw) {
       type: 'button',
       'aria-label': m ? `${sp?.name || '포켓몬'} Lv.${m.level}` : `빈 칸 ${i + 1}`,
       disabled: !m && moving == null,
-      onclick: () => (moving != null ? moveTo(pos, redraw) : m && openMon(m.id)),
+      onclick: () => (moving != null ? moveTo(pos, redraw) : m && openMon(m.id, 0, 'box')),
     },
     m && sp ? monSprite(sp.id, 40, m) : null,
     m?.held ? h('span.pc-held', itemIcon(m.held, 12)) : null,
@@ -254,7 +254,10 @@ function pickMon(title, tag, done) {
 
 // ── 포켓몬 요약: 상태 / 능력치 / 기술 / 도감 + 카드 · 진화 · 옮기기 · 놓아주기 ──
 // id = 박스의 포켓몬 번호 (0036). 가방 목록을 아직 안 받았으면 먼저 받음
-export async function openMon(id, page = 0) {
+// from: 'box' = 가방의 박스에서 엶 → 창을 닫으면 (바깥 누르기 · 손잡이 · 뒤로) 홈이 아니라 박스로 돌아감. 다른 곳에서 열면 그냥 닫힘.
+let fromBox = false;
+export async function openMon(id, page = 0, from = null) {
+  if (from) fromBox = from === 'box';
   if (!boxOf(id)) { try { await loadBag({ notify: false }); } catch (e) { toast(errorText(e.message)); return; } }
   const m = boxOf(id);
   if (!m) { toast('박스에 없는 포켓몬이에요.'); return; }
@@ -263,7 +266,13 @@ export async function openMon(id, page = 0) {
   const body = h('div.sum-body');
   const tabs = h('div.sum-tabs', PAGES.map((t, i) => h('button', { type: 'button', 'aria-pressed': String(i === page), onclick: () => show(i) }, t)));
   const show = (i) => {
-    if (i === 3) { closeOverlay(); openDetail(sp); return; }
+    if (i === 3) {
+      const back = fromBox;
+      if (S.overlay) S.overlay.onclose = null;
+      closeOverlay(); openDetail(sp);
+      if (back && S.overlay) S.overlay.onclose = (how) => { if (!how?.replacing) setTimeout(() => { if (!S.overlay) openMon(id, 0, 'box'); }, 80); };   // 도감 창을 닫으면 다시 이 포켓몬 요약으로
+      return;
+    }
     page = i;
     tabs.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === page)));
     sfx.blip();
@@ -279,13 +288,14 @@ export async function openMon(id, page = 0) {
         m.from_egg && h('span.egg-born', { title: '알에서 태어남' }, '알에서 태어남')), h('div.sum-right', tabs, body))),
     h('div.sum-acts',
       h('button.btn', { disabled: isPartner, onclick: () => setPartner(m) }, isPartner ? '카드 포켓몬' : '카드에 올리기'),
-      canEvo ? h('button.btn.gold', { onclick: () => evoSheet({ ...m, line_id: m.line }) }, '진화') : null,
+      canEvo ? h('button.btn.gold', { onclick: () => evoSheet({ ...m, line_id: m.line }, () => openMon(id, 0)) }, '진화') : null,
       h('button.btn', { onclick: () => import('./share.js').then((s) => s.openPhoto(m, () => openMon(id, page))).catch(() => toast('인터넷이 연결되면 다시 해 주세요.')) }, '사진 만들기'),
       h('button.btn', { onclick: () => { sfx.blip(); moving = id; pcBox = Math.floor(m.pos / PER); last = { pocket: 'box', sel: null }; backToBag(); } }, '옮기기'),
       h('button.btn.danger', { onclick: () => releaseMon(m) }, '놓아주기')),
     h('button.btn', { onclick: backToBag }, '박스로'),
   ]);
   ov.classList.add('sum-overlay', 'mon-view');
+  ov.onclose = (how) => { if (fromBox && !how?.replacing) setTimeout(() => { if (!S.overlay) backToBag(); }, 80); };
   show(page);
 }
 
