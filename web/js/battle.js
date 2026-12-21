@@ -81,16 +81,22 @@ export const BT_WHY = {
   luck: '이번엔 이상한사탕이 없었어요. (이기면 가끔 받아요)',
 };
 
-// 내 배틀 팀 = 저장한 팀 (아직 박스에 있는 것만, 순서대로, 1~6마리). 저장한 적이 없으면 가장 높은 단계·레벨 3마리 (서버 _team_mons 와 같음)
+// 내 배틀 팀 = 저장한 팀 (아직 박스에 있는 것만, 순서대로, 1~6마리). 저장한 적이 없으면 레벨이 가장 높은 6마리 (서버 _team_mons 와 같음)
 // 0036: 팀 = 박스의 포켓몬 번호 (같은 종 두 마리도 됨)
 export function myTeam() {
   const mine = mons().filter((c) => !isWithdrawn(c.line_id));
   const have = new Set(mine.map((c) => c.id));
-  const saved = (S.btTeam || []).filter((id) => have.has(id));
+  const saved = (S.btTeam || S.bag?.team || []).filter((id) => have.has(id));
   if (saved.length) return saved.slice(0, TEAM_MAX);
-  return [...mine].sort((a, b) => b.stage - a.stage || b.level - a.level || a.id - b.id).map((c) => c.id).slice(0, 3);
+  return [...mine].sort((a, b) => b.level - a.level || b.stage - a.stage || a.id - b.id).map((c) => c.id).slice(0, TEAM_MAX);   // 0080: 자동 팀도 6마리 (전에는 3마리)
 }
 
+// 0080: 저장한 팀은 배틀 탭을 열 때만 불러왔음 → 탭을 안 거치고 (사파리존 · 합스 시티 · 배틀 신청 수락) 싸우면 자동 3마리 팀이 되던 문제.
+//  배틀을 시작하기 전에 이걸 기다리면 저장한 팀이 먼저 들어옴 (이미 있으면 바로 지나감)
+export async function ensureTeam() {
+  if (S.btTeam || !S.online) return;
+  try { const t = await rpc('battle_today', {}, { retries: 0 }); if (!S.btTeam && t?.team) S.btTeam = t.team; } catch { /* offline: 자동 팀 */ }
+}
 export async function loadBattleToday() {
   S.btTodayAt = Date.now();
   try {
@@ -369,6 +375,7 @@ export function inviteSheet(inv) {
 }
 
 export async function acceptInvite(inv) {
+  await ensureTeam();
   try { openBattle(await rpc('battle_accept', { p_id: inv.id, p_mons: myTeam() }, { retries: 0 })); }
   catch (e) { sfx.error(); say(errorText(e.message), true); pollInbox(true); }
 }

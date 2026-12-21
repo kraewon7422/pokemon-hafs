@@ -868,7 +868,29 @@ function qrEditor(refresh) {
   const until = h('input.inp', { type: 'datetime-local', value: toLocalInput(q.active_until) });
   const cap = h('input.inp', { type: 'number', min: 1, step: 1, value: q.daily_cap ?? '', placeholder: `기본값 ${S.dailyCap}` });
   const posTxt = h('span.small-txt');
-  const showPos = () => { posTxt.textContent = pos.x == null ? '위치 없음 — 아래 지도를 눌러 정하세요' : `x ${pos.x.toFixed(3)}, y ${pos.y.toFixed(3)} (저장해야 반영)`; };
+  // 0079: 위치는 지도 바로 아래 버튼으로 그 자리에서 저장 (예전엔 맨 위 [저장] 을 눌러야 해서 놓치기 쉬웠음)
+  const dirty = () => pos.x !== q.map_x || pos.y !== q.map_y;
+  const posSave = h('button.btn.go', { type: 'button' }, '이 위치 저장');
+  const posClear = h('button.btn.small.danger', { type: 'button' }, '핀 지우기');
+  const posNote = h('span.small-txt');
+  const savePos = async (x, y, msg) => {
+    await tq(sb.from('qr_points').update({ map_x: x, map_y: y }).eq('id', q.id));
+    toast(msg);
+    q.map_x = pos.x = x; q.map_y = pos.y = y;      // 편집 칸을 새로 그리지 않음 (이름 · 힌트에 적던 글이 날아가지 않게)
+    showPos(); map.update();
+  };
+  posSave.onclick = () => busy(posSave, () => savePos(pos.x, pos.y, `${q.id} 위치를 저장했어요.`));
+  posClear.onclick = async () => {
+    if (!await confirmBox('핀 지우기', [`${q.id} ${q.name} 의 지도 핀을 지워요.`, '학생 앱 지도에서도 사라져요 (지도를 다시 열면 반영). QR 자체는 그대로예요.'], { ok: '핀 지우기', danger: true })) return;
+    busy(posClear, () => savePos(null, null, `${q.id} 핀을 지웠어요.`));
+  };
+  const showPos = () => {
+    posTxt.textContent = pos.x == null ? '위치 없음 — 아래 지도를 눌러 정하세요' : `x ${pos.x.toFixed(3)}, y ${pos.y.toFixed(3)}`;
+    posSave.style.display = !dirty() || pos.x == null ? 'none' : '';
+    posClear.style.display = q.map_x == null ? 'none' : '';
+    posNote.textContent = dirty() && pos.x != null ? '⚠ 아직 저장 안 됨 — [이 위치 저장] 을 누르세요' : q.map_x == null ? '핀 없음' : '저장된 위치예요';
+    posNote.className = dirty() && pos.x != null ? 'small-txt warn-txt' : 'small-txt muted';
+  };
   showPos();
   const save = h('button.btn.go', '저장');
   save.onclick = () => busy(save, async () => {
@@ -886,6 +908,17 @@ function qrEditor(refresh) {
     toast(`${q.id} 저장했어요.`);
     await refresh();
   });
+  // 0079: 잘못 만든 QR 삭제 (한 번도 안 찍힌 QR 만 — 찍힌 QR 은 기록 보존을 위해 비활성화로)
+  const delBtn = h('button.btn.small.danger', { type: 'button' }, '이 QR 삭제');
+  delBtn.onclick = async () => {
+    if (!await confirmBox(`${q.id} 삭제`, [`"${q.id} · ${q.name}" QR을 완전히 지워요. 인쇄해 둔 QR 그림도 더는 인식되지 않아요.`,
+      '학생이 한 번이라도 찍은 QR, 게임이 내부에서 쓰는 QR은 지워지지 않아요 (그럴 땐 "활성"을 끄세요).', '되돌릴 수 없어요.'], { ok: '삭제', danger: true, typeToConfirm: q.id })) return;
+    busy(delBtn, async () => {
+      const r = await rpc('admin_delete_qr', { p_id: q.id, p_confirm: q.id });
+      if (!r?.ok) { toast(r?.why === 'used' ? `학생이 ${r.tickets}번 찍은 QR이라 지울 수 없어요. "활성"을 꺼 두세요.` : '게임이 내부에서 쓰는 QR이라 지울 수 없어요.'); return; }
+      toast(`${q.id} 를 삭제했어요.`); S.selQr = null; await refresh();
+    });
+  };
   const editor = h('div.box.stack',
     h('h2', `${q.id} · ${q.name}`),
     h('div.fields',
@@ -894,11 +927,10 @@ function qrEditor(refresh) {
       field(`하루 최대 횟수 (비우면 기본값 ${S.dailyCap})`, cap)),
     h('p.small-txt.muted', '하루 최대 횟수 = 한 학생이 이 QR을 하루에 찍을 수 있는 횟수. 희귀·전설 QR은 1을 추천해요.'),
     h('div.row', vis.el, act.el),
-    h('div.row', h('b', '지도 위치: '), posTxt,
-      h('button.btn.small', { onclick: () => { pos.x = pos.y = null; showPos(); map.update(); } }, '위치 지우기')),
-    h('div.row.end', save));
+    h('div.row', h('b', '지도 위치: '), posTxt, h('span.small-txt.muted', '(맨 아래 지도에서 바꿔요)')),
+    h('div.row.end', delBtn, h('span.spacer', { style: { flex: 1 } }), save));
 
-  const map = mapBox(q, pos, showPos);
+  const map = mapBox(q, pos, showPos, h('div.row', { style: { flexWrap: 'wrap', gap: '8px', alignItems: 'center' } }, posSave, posClear, posNote));
   return [editor, tokenBox(q, refresh), poolEditor(q, refresh), map.el];
 }
 
@@ -993,7 +1025,7 @@ function poolEditor(q, refresh) {
 }
 
 // campus map: shows every QR; when a QR is selected, clicking sets its position (saved with 저장)
-function mapBox(q, pos, onPick) {
+function mapBox(q, pos, onPick, actions) {
   const wrap = h('div.map-wrap' + (q ? '' : '.ro'));
   const img = h('img', { src: 'img/map.webp', alt: '학교 지도', draggable: 'false' });
   wrap.append(img);
@@ -1022,7 +1054,8 @@ function mapBox(q, pos, onPick) {
   update();
   const el = h('div.box.stack',
     h('h3', '지도 위치'),
-    h('p.small-txt.muted', q ? `지도를 누르면 ${q.id}의 위치가 바뀌어요 (빨간 점). 위의 [저장]을 눌러야 반영돼요.` : 'QR을 고르면 지도를 눌러 위치를 정할 수 있어요. 회색 = 꺼진 QR.'),
+    h('p.small-txt.muted', q ? `지도를 누르면 ${q.id}의 위치가 바뀌어요 (빨간 점). 바로 아래 [이 위치 저장] 을 누르면 반영돼요.` : 'QR을 고르면 지도를 눌러 위치를 정할 수 있어요. 회색 = 꺼진 QR.'),
+    actions || null,
     wrap);
   return q ? { el, update } : el;
 }
@@ -2481,6 +2514,7 @@ async function tabRaid() {
     h('div.box.stack', h('div.row', h('h2', { style: { flex: 1 } }, '레이드 목록'), reload,
       clearBtn('raids', '끝난 레이드 지우기', ['끝난 지 6시간이 넘은 레이드를 목록에서 지워요 (참가 기록 포함).', '레이드로 받은 포켓몬 · 티켓은 그대로예요. 아직 보상 포켓몬을 안 잡은 학생이 있는 판은 남겨 둬요.'], rerender)), list,
       h('p.small-txt.muted', '시간대 전설 레이드는 아래 [시간대 전설]에서 정한 시간에 TV 화면이 저절로 열어요. "QR 없이 참가"는 목록에서 레이드마다 켜고 끌 수 있어요.')),
+    slotOpenCard(set),   // 0080: 시간대 전설 = QR 없이 참가 스위치
     h('div.cols.wide-left', slotEditor(set), settingsGroup(GROUPS.raidSlot, set))];
 }
 
@@ -2713,7 +2747,6 @@ const GROUPS = {
   raidSlot: {
     tab: '레이드', title: '시간대 전설 · 레이드 공통 숫자',
     fields: [
-      P('raid_slot_open', '시간대 전설: QR 없이 앱에서 참가', 'bool', { help: '켜짐 = 학생 앱 레이드 탭에 "참가" 버튼 (TV 앞에 안 와도 됨) · 꺼짐 = TV 화면 QR을 찍어야 참가.' }),
       P('raid_slot_hp', '시간대 전설: 보스 체력', 'int', { min: 100, max: 10000000, help: '참가자 20~30명이면 12,000~20,000 정도.' }),
       P('raid_slot_minutes', '시간대 전설: 한 판 길이', 'int', { unit: '분', min: 1, max: 600 }),
       P('raid_cooldown_min', '시간대 전설: 끝나고 다음 판까지', 'int', { unit: '분', min: 0, max: 600, help: '시간대가 아직 안 끝났으면 이만큼 쉬고 또 열려요.' }),
@@ -2847,7 +2880,7 @@ for (const g of Object.values(GROUPS)) for (const f of g.fields) if (!SPEC_BY_KE
 // 다른 탭에 전용 칸이 있는 설정 → 그 탭 이름 (고급 설정 표에서 기본으로 숨김)
 const KEY_HOME = {
   festival_open: '축제 운영', self_redeem: '축제 운영', unlock_all: '축제 운영', notice: '축제 운영', prize_note: '축제 운영', festival_close_at: '축제 운영', dup_bonus_every: '축제 운영',
-  raid_slots: '레이드', battle_fields: '성장·보상', minigame_off: '미니게임', qr_open: '축제 운영', qr_open_text: '축제 운영', minigame_enabled: '축제 운영', raid_enabled: '축제 운영', safari_open: '축제 운영', trade_open: '축제 운영', legend_quests: '전설·소포', admin_emails: '운영진', booth_emails: '운영진',
+  raid_slots: '레이드', raid_slot_open: '레이드', battle_fields: '성장·보상', minigame_off: '미니게임', qr_open: '축제 운영', qr_open_text: '축제 운영', minigame_enabled: '축제 운영', raid_enabled: '축제 운영', safari_open: '축제 운영', trade_open: '축제 운영', legend_quests: '전설·소포', admin_emails: '운영진', booth_emails: '운영진',
 };
 for (const g of Object.values(GROUPS)) for (const f of g.fields) KEY_HOME[f.key] = KEY_HOME[f.key] || g.tab;
 // 더 이상 서버가 읽지 않는 설정 (지우지 않고 표시만)
@@ -3303,6 +3336,35 @@ function raidRewardBox(set) {
   return g;
 }
 
+// 시간대 전설 레이드를 QR 없이 (학생 앱 레이드 탭의 "참가" 버튼으로) 들어오게 할지 — 큰 스위치. 지금 열려 있는 시간대 레이드에도 바로 적용
+function slotOpenCard(set) {
+  const st = set.raid_slot_open;
+  const cur = st ? isOn(st.value) : false;
+  const btn = h('button.btn' + (cur ? '.primary' : '.go'), { type: 'button', disabled: !st }, cur ? 'QR 없이 참가 끄기' : 'QR 없이 참가 켜기');
+  btn.onclick = async () => {
+    const ok = await confirmBox(cur ? '시간대 전설: QR 없이 참가 끄기' : '시간대 전설: QR 없이 참가 켜기',
+      [cur ? '끄면 TV(대형 화면)의 QR을 찍어야만 시간대 전설 레이드에 들어갈 수 있어요.' : '켜면 학생 앱 레이드 탭에 "참가" 버튼이 떠서, TV 앞에 오지 않아도 어디서든 들어올 수 있어요.',
+        '지금 열려 있는 시간대 전설 레이드에도 바로 적용돼요.'], { ok: cur ? '끄기' : '켜기', danger: cur });
+    if (!ok) return;
+    busy(btn, async () => {
+      await saveSetting('raid_slot_open', !cur);
+      let n = 0;
+      try {
+        for (const r of (await rpc('admin_list_raids')) || []) {
+          if (r.kind === 'slot' && r.status === 'active' && !!r.open !== !cur) { await rpc('admin_set_raid_open', { p_id: r.id, p_open: !cur }); n++; }
+        }
+      } catch (e) { console.warn('[admin] 열린 시간대 레이드 적용', e); }
+      toast(`시간대 전설 QR 없이 참가: ${cur ? '껐어요' : '켰어요'}${n ? ` (열려 있던 ${n}판에도 적용)` : ''}`);
+      rerender();
+    });
+  };
+  return h(cur ? 'div.box.switch-row.is-on' : 'div.box.switch-row.is-off',
+    h('div', h('b.sw-title', '시간대 전설 레이드: QR 없이 바로 참가'), h(cur ? 'div.sw-state.ok-txt' : 'div.sw-state.warn-txt', cur ? '● 켜짐 (ON)' : '■ 꺼짐 (OFF)'),
+      h('p.small-txt.muted', cur ? '학생 앱 레이드 탭에 "참가" 버튼이 떠요 (TV 앞에 안 와도 됨).' : 'TV(대형 화면)의 QR을 찍어야 참가할 수 있어요.'),
+      h('p.small-txt.muted', '시간대 레이드는 TV 화면(screen.html)이 켜져 있어야 정해 둔 시간에 열려요. 운영자가 직접 만든 레이드는 아래 목록에서 판마다 따로 켜고 꺼요.'),
+      st ? h('p.small-txt.muted', `마지막 변경: ${fmtTime(st.updated_at)}`) : h('p.warn-txt', 'raid_slot_open 설정이 서버에 없어요.')),
+    btn);
+}
 function slotEditor(set) {
   const r = set.raid_slots;
   if (!r) return h('div.box', h('h2', '시간대 전설'), h('p.warn-txt', 'raid_slots 설정이 없어요.'));
