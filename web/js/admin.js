@@ -2044,7 +2044,7 @@ function rankingSection() {
             h('th.num', '도감'), h('th.num', '최종 진화'), h('th.num', '희귀'), h('th.num', '포획'), h('th', '점수 도달'))),
           h('tbody', top.map((r) => h('tr',
             h('td.num', h('b', r.rank)), h('td.mono', r.student_id), h('td', r.name || '–'), h('td.num', r.gen ?? '–'),
-            h('td.num', h('b', r.score)), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
+            h('td.num', h('b', r.score), r.score_prev != null && h('div.small-txt', { style: { color: '#8a8f9a' } }, `첫날 ${r.score_prev} · 합 ${r.score_total}`)), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
             h('td', { style: { whiteSpace: 'nowrap' } }, r.score_at ? fmtSec(r.score_at) : '–')))))) : h('p.muted', '아직 점수가 있는 학생이 없어요.'));
     } catch (e) { body.replaceChildren(h('p.warn-txt', msgOf(e)), h('button.btn.small', { onclick: load }, '다시 시도')); }
   };
@@ -2056,8 +2056,8 @@ const fmtSec = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric'
 function downloadRankingCsv(rows) {
   const yes = (v) => (v ? 'O' : 'X');
   downloadCsv(`final_ranking_${toLocalInput(new Date().toISOString()).replace(/[-:]/g, '').replace('T', '_')}.csv`,
-    [['순위', '학번', '이름', '기수', '점수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
-      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_at ? fmtSec(r.score_at) : '',
+    [['순위', '학번', '이름', '기수', '점수', '첫날 점수', '전체 점수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
+      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_prev ?? '', r.score_total ?? r.score, r.score_at ? fmtSec(r.score_at) : '',
         r.dex, r.final_lines, r.rare, r.catches, yes(r.in_ranking), yes(r.show_on_board)])]);
 }
 

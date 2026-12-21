@@ -215,6 +215,8 @@ html:has(.overlay), html:has(.overlay) body { overscroll-behavior-y: none; }   /
 .rank-no { font-weight: bold; text-align: center; }
 .rank-no.r1 { color: #c89820; } .rank-no.r2 { color: #8890a0; } .rank-no.r3 { color: #b06830; }
 .rank-sub { font-size: var(--fs-s); color: #4a5268; }
+.sc-prev { display: block; font-size: 11px; font-weight: normal; color: #8a8f9a; white-space: nowrap; line-height: 1.2; }
+.rank-val { text-align: right; white-space: nowrap; }
 
 /* evolve list */
 .prob { font-size: var(--fs-s); }

@@ -538,7 +538,7 @@ export function viewHome() {
       h('div.partner', { onclick: () => eggTap('card') }, partner ? monSprite(spIdOf(partner), 88, partner) : spriteCanvas(1, 88, 'silhouette'),
         partner && h('button.partner-edit', { 'aria-label': '카드 포켓몬 바꾸기', onclick: (e) => { e.stopPropagation(); pickPartner(); } }, pix('pencil'))),
       h('div.stats',
-        h('span', '도감', h('b', `${D.found}/${total}`)), h('span', '점수', h('b', p.score)),
+        h('span', '도감', h('b', `${D.found}/${total}`)), h('span', '점수', h('b', p.score), prevScore(p.score_prev)),
         h('span', '순위', h('b', p.in_ranking === false ? '제외' : p.rank ? `#${p.rank}` : '-')), h('span', '포켓몬', h('b', mons().length))),
       h('div.badges', { title: '모은 쌤 포켓몬' }, S.catalog.lines.filter((l) => !l.secret && !l.bonus && l.subject !== '야생').map((l) => {
         const done = !!owned(l.id);   // 0065: 선생님 포켓몬은 진화하지 않음 → 그 쌤 포켓몬을 가졌으면 배지
@@ -915,6 +915,9 @@ export async function loadRanking() {
   if (S.tab === 'rank') renderTab();
 }
 
+// 0097: 첫날 (12/21) 점수 — 둘째 날부터 서버가 내려줌 (그 전에는 null 이라 안 보임). 큰 숫자 = 오늘 점수, 작은 회색 = 첫날
+const prevScore = (v) => v != null && h('small.sc-prev', `첫날 ${v}점`);
+
 export function viewRank() {
   S.rankKind ||= 'score';
   const r = S.rank[`${S.rankKind}:${S.rankScope}`];
@@ -935,11 +938,11 @@ export function viewRank() {
     r && h('ol.rank-list', r.top.map((t) => h(`li${t.me ? '.me' : ''}`,
       h(`span.rank-no.r${t.rank}`, t.rank <= 3 ? pix(['gold', 'silver', 'bronze'][t.rank - 1], 'l') : `#${t.rank}`),
       h('span', h('div', t.display, t.me ? ' (나)' : ''), h('div.rank-sub', sub(t))),
-      h('b', unit(t))))),
+      h('b.rank-val', unit(t), S.rankKind === 'score' && prevScore(t.prev))))),
     r && !r.top.length && h('div.box', S.rankKind === 'battle' ? '아직 배틀에서 이긴 사람이 없어요. 배틀이 열리면 첫 승리를 노려 보세요!' : '아직 아무도 포켓몬을 잡지 않았어요. 첫 번째가 되어 보세요!'),
     fold(S.rankKind === 'score' ? '점수 계산법' : '순위 기준', h('p', {
       dex: '도감: 모은 포켓몬 수 (진화한 단계까지 모두 셈). 동점이면 먼저 도달한 사람이 위.',
-      score: '점수: 1단계 1점 · 2단계 3점 · 3단계 6점 (+희귀·전설 보너스). 동점이면 먼저 도달한 사람이 위. 상품은 점수 순위 기준.',
+      score: '점수: 1단계 1점 · 2단계 3점 · 3단계 6점 (+희귀·전설 보너스). 동점이면 먼저 도달한 사람이 위. 상품은 점수 순위 기준.' + (r?.top?.some((t) => t.prev != null) ? ' 회색 작은 숫자는 첫날(12/21) 점수예요.' : ''),
       battle: '배틀 승리: 다른 트레이너·선생님과의 배틀에서 이긴 횟수. 동점이면 먼저 이긴 사람이 위.' }[S.rankKind])),
   ];
 }
