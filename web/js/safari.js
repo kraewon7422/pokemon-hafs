@@ -695,7 +695,8 @@ function build() {
     ballsEl.nextElementSibling?.remove(); if (st?.next_reset_at) ballsEl.after(h('small.sf-reset', `다음 충전 ${new Date(st.next_reset_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Seoul' })}`));   // 0037 (branch-evo): 사파리볼 충전 시각
     encEl.textContent = !S.online ? '인터넷이 연결되면 포켓몬이 나와요' : st ? (queued ? '남겨 둔 잡기 결과를 보내는 중…' : '') : '불러오는 중…';
     const why = closed();
-    cover.hidden = !why || seq;          // 볼을 다 쓴 장면 (seq) 중에는 글 상자가 보이게 가리지 않음
+    cover.hidden = !why || seq || why === 'balls';   // 볼을 다 썼을 때는 덮개 대신 사육사가 합스 시티로 돌려보냄 (keeperOut)
+    if (why === 'balls' && !busy && !seq && !talkQ) setTimeout(keeperOut, 0);
     if (st) lockedHint = !!st.locked;
     if (why === 'locked') {   // 0048: 운영자가 사파리존을 닫음
       cover.replaceChildren(h('b', '사파리존은 아직 닫혀 있어요'), h('span', '지금은 학교 곳곳의 QR을 찾아보세요!'));
@@ -801,7 +802,6 @@ function build() {
       music?.pop();
       seq = true;                         // 새로 받은 상태로 덮개가 먼저 뜨지 않게
       await refresh();
-      if (had > 0 && st && st.balls_left <= 0 && !st.pending) await ballsOut();
       seq = false; busy = false; paintInfo();
       if (!closed()) say({ snow: '눈 속 풀숲을 더 걸어 볼까요?', lava: '잿빛 풀숲을 더 걸어 볼까요?', plant: '발전소 안을 더 걸어 볼까요?', dcave: '용의 굴을 더 걸어 볼까요?', cave: '동굴 안을 더 걸어 볼까요?', ultra: '빛나는 발판을 더 걸어 볼까요?', beach: '물가를 더 걸어 볼까요?', desert: '모래 풀숲을 더 걸어 볼까요?' }[M.kind] || '풀숲을 더 걸어 볼까요?', 2500);
     }
@@ -827,11 +827,28 @@ function build() {
     } finally { seq = false; if (fade.a > 0) fadeTo(0, 300); paintInfo(); }   // 도중에 문제가 나도 화면 · 상태가 멈추지 않게
     await talk(['포켓몬센터에서 포켓몬이 모두 건강해졌다!']);
   }
-  async function ballsOut() {
-    const name = String(S.snap?.profile?.name || '').trim() || '트레이너';
-    try { await whiteout([`${josa(name, '은', '는')} 사용할 수 있는 볼이 더 이상 없다!`, '눈앞이 캄캄해졌다...']); }
-    finally { seq = false; busy = false; paintInfo(); }
+  // 사파리볼을 다 씀 (방금 다 던졌거나, 볼 없이 사파리존에 들어옴) → 덮개로 멈추지 않고
+  //   사육사가 돌려보냄 → 항구 마을 북쪽 입구로 나와 몇 걸음 걸어 내려옴. 합스 시티는 볼이 없어도 돌아다닐 수 있음
+  async function keeperOut() {
+    if (busy || seq || talkQ || closed() !== 'balls') return;
+    busy = true; seq = true; paintInfo();
+    const at = st?.next_reset_at ? new Date(st.next_reset_at) : null;
+    const hm = at ? at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+    const when = !at ? '조금 뒤에' : at.toDateString() === new Date().toDateString() ? `${hm}에` : `내일 ${hm}에`;
+    try {
+      await talk(['사육사: 어라, 사파리볼을 다 쓰셨네요!', `사육사: 볼은 ${when} 다시 채워져요. 그때까지 합스 시티에서 쉬다 오세요!`]);
+      await fadeTo(1, 500);
+      enterMap('cityHarbor', 18, 1, 'down', false);
+      await new Promise((r) => setTimeout(r, 300));
+      await fadeTo(0, 500);
+    } finally { seq = false; busy = false; if (fade.a > 0) fadeTo(0, 300); paintInfo(); }
+    for (let i = 0; i < 3 && mapId === 'cityHarbor' && !talkQ; i++) {   // 알아서 마을 안으로 몇 걸음
+      if (!tryMove('down', performance.now(), true)) break;
+      for (let k = 0; k < 40 && P.moving; k++) await new Promise((r) => setTimeout(r, 30));
+    }
+    say(`사파리볼은 ${when} 다시 채워져요. 합스 시티를 돌아다녀 보세요!`, 6000);
   }
+  async function ballsOut() { await keeperOut(); }
 
   // ── 지도 이동 (화면이 어두워졌다 밝아짐) ──
   let fade = { a: 0, from: 0, to: 0, t0: 0, ms: 0, res: null, col: '0,0,0' }, spinT = -1;
@@ -945,7 +962,7 @@ function build() {
     savePos({ map: id, x, y, dir });
     if (banner) { showPlace(M.name); setTimeout(AREA_MSG[M.kind] && wasKind !== M.kind ? sandMsg : sayHint, 700); }   // 바깥 → 동굴 → 울트라 스페이스처럼 땅이 바뀌면 그 땅의 안내
     noteVisit(id);                                                                    // 0048: 바다 · 사막 · 설원 · 용암 · 발전소 · 용의 굴 방문 기록
-    paintBadges(); if (M.art) { refreshCity().then(paintBadges); paintInfo(); } else refreshCity();   // 0076: 사파리존 숨은 물건 = 주운 기록이 필요 (1분에 한 번만 물어봄)                                         // 0068: 도시 = 이긴 사람 · 모스 부호 받기 · 볼 덮개 없음
+    paintBadges(); if (M.art) { refreshCity().then(paintBadges); paintInfo(); } else { refreshCity(); paintInfo(); }   // 0076: 사파리존 숨은 물건 = 주운 기록이 필요 (1분에 한 번만 물어봄)                                         // 0068: 도시 = 이긴 사람 · 모스 부호 받기 · 볼 덮개 없음
   }
   async function go([id, x, y, dir, fx]) {
     busy = true; clearPad();
@@ -955,13 +972,13 @@ function build() {
       enterMap(id, x, y, dir); spinT = -1;
       await new Promise((r) => setTimeout(r, 250));
       await fadeTo(0, 700);
-      fade.col = '0,0,0'; busy = false; return;
+      fade.col = '0,0,0'; busy = false; paintInfo(); return;
     }
     sfx.blip();
     await fadeTo(1, 220);
     enterMap(id, x, y, dir);
     await fadeTo(0, 260);
-    busy = false;
+    busy = false; paintInfo();   // 볼 없이 사파리존에 들어왔으면 사육사가 돌려보냄
   }
 
   // ── 말 걸기 · 조사하기 ──
@@ -1181,7 +1198,7 @@ function build() {
   // 한 칸 걷기 시작 → true. quiet = 막혀도 조사하지 않음 (조이스틱 대각선의 첫 후보)
   function tryMove(d, now, quiet = false) {
     if (busy || talkQ) return false;
-    if (closed()) { P.dir = d; return false; }
+    if (closed()) { P.dir = d; if (closed() === 'balls') keeperOut(); return false; }
     P.dir = d;
     const [dx, dy] = DIRS[d]; const nx = P.x + dx, ny = P.y + dy;
     if (solidAt(nx, ny)) {
