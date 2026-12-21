@@ -172,7 +172,7 @@ export function eggPocket(redraw) {
     stepRow,
     notice,
     h('small.muted.egg-note', '새 장소 QR 을 찍으면 부화기 알이 ', h('b', `+${E.qr_bonus || 300}걸음`), '!'),
-    h('div.egg-head', h('b', '부화기'), h('small', `알 ${eggs.length} / ${E.hold_max || 9}`)),
+    h('div.egg-head', h('b', '부화기'), h('small', eggs.length > (E.hold_max || 9) ? `알 ${eggs.length}개 (도전과제 알 포함)` : `알 ${eggs.length} / ${E.hold_max || 9}`)),
     h('div.egg-incs', inc.map(slotCard)),
     h('div.egg-head', h('b', '기다리는 알'), h('small.muted', wait.length ? '누르면 부화기에 넣어요' : '')),
     wait.length ? h('div.egg-wait', wait.map((x) => h('button.egg-cell', { onclick: () => incubate(x, redraw) },

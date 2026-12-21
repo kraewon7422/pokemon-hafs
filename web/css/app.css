@@ -1575,3 +1575,6 @@ details.fold-hint p { margin: 8px 0 0; word-break: keep-all; overflow-wrap: brea
 .tray-pill.gold { background: #f8d048; border-color: #a07818; }
 .tray-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
 .tray-pill svg { width: 14px; height: 14px; flex: none; }
+
+/* 박스 요약 → 기술: 비어 있는 기술 칸 */
+.move-row.move-empty { grid-template-columns: minmax(0, 1fr); grid-template-areas: "n"; text-align: center; border-style: dashed; color: var(--frame); background: #f0f4fa; }
