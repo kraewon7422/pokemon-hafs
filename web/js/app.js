@@ -700,6 +700,7 @@ export function openSettings() {
         h('button', { 'aria-pressed': String(!!p.show_on_board), onclick: () => setPublic(true) }, h('span', '공개'), h('small', masked)),
         h('button', { 'aria-pressed': String(!p.show_on_board), onclick: () => setPublic(false) }, h('span', '비공개'), h('small', '익명 트레이너'))),
       h('small', p.nickname ? '별명을 정해서 지금은 별명이 보여요. 별명을 지우면 위 설정대로 보여요.' : '공개해도 이름 가운데 글자는 가려져요. 언제든 바꿀 수 있어요.')),
+    realNameBox(p),
     nicknameBox(p),
     isStudentAcct(p) && h('section.box.class-row',
       h('span', h('b', '우리 반'), h('br'), h('small', p.grade ? `${classLabel(p)} (반별 랭킹)` : '아직 안 정했어요')),
@@ -739,6 +740,34 @@ export function nickProblem(v) {
   if (!v) return '';
   if (v.length < 2 || v.length > 10 || !NICK_RE.test(v) || /[0-9]{5,}/.test(v)) return errorText('BAD_NICKNAME');
   return '';
+}
+// 실명 (0101): 상품 받을 때 확인하는 이름. 처음에 별명인 줄 알고 잘못 적은 학생이 직접 고칠 수 있게. 2~20자 한글 · 영어, 5번까지
+const REAL_RE = /^[가-힣A-Za-z]+( [가-힣A-Za-z]+)*$/;
+function realNameBox(p) {
+  const inp = h('input', { type: 'text', maxlength: 20, value: p.name || '', placeholder: '예: 홍길동', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': '실명' });
+  const err = h('div.err', { role: 'alert' });
+  const save = h('button.btn.primary', { type: 'submit' }, '저장');
+  const send = async (v) => {
+    err.textContent = v.length < 2 || v.length > 20 || !REAL_RE.test(v) ? errorText('BAD_REAL_NAME') : '';
+    if (err.textContent) return;
+    if (v === p.name) { err.textContent = '지금 이름과 같아요.'; return; }
+    save.disabled = true;
+    try {
+      const prof = await rpc('set_name', { p_name: v }, { retries: 0 });
+      if (!S.snap) return;
+      S.snap.profile = { ...S.snap.profile, ...prof };
+      await kv.set('snap', S.snap);
+      sfx.blip();
+      toast(`이름을 "${v}"${josa(v, '으로', '로').slice(v.length)} 바꿨어요.`);
+      closeOverlay({ replacing: true });
+      openSettings();
+    } catch (e) { err.textContent = errorText(e.message); save.disabled = false; }
+  };
+  return h('form.box.stack.setting-nick', { onsubmit: (e) => { e.preventDefault(); send(inp.value.trim().replace(/\s+/g, ' ')); } },
+    h('b', '실명'),
+    h('div.nick-row', inp, save),
+    err,
+    h('small', '상품을 받을 때 확인하는 진짜 이름이에요. 랭킹에 보일 이름은 아래 별명으로 정할 수 있어요. 2~20자, 한글·영어. (5번까지 바꿀 수 있어요)'));
 }
 function nicknameBox(p) {
   const inp = h('input', { type: 'text', maxlength: 10, value: p.nickname || '', placeholder: '예: 번개토끼', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': '별명' });
