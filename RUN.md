@@ -237,6 +237,11 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 - 확인 (임시 학번 020500번대를 만들어 `.work/r70/acct.json` 에 적고, `cd web && python -m http.server 8170` 을 켠 뒤):
   `node .work/r70/maps-check.mjs` (모든 지도 길 이어짐) · `node .work/r70/t2.mjs` (표지판 · 문 · 사람 · 체육관 8곳 · 괴담) · `node .work/r70/t3.mjs gym1 gym1In` (배틀 한 판) · `node .work/r70/t5.mjs` (밤 화면 390 · 1440) · `node .work/r70/t6.mjs` (모스 창문).
 
+## 0108 통합 랭킹 1~100등 (2026-12-22)
+- 통합 점수 = 점수 50% + 도감 40% + 배틀 10% (부문마다 값과 순위를 반씩 섞은 0~100점). 식은 마이그레이션 파일 맨 위.
+- 2026-12-23 12:00 (한국 시각) 에 서버가 스스로 1~100등을 `ranking_snapshots` 표에 저장 (pg_cron 예약 `combined-ranking-1223-noon`).
+- 꺼내 보기 (SQL): `select rows from ranking_snapshots where label = '2026-12-23 12:00 KST';` · 지금 순위: `select public._combined_ranking();`
+
 ## 0107 레이드 막타 deadlock (2026-12-22)
 - 참가자가 많으면 체력이 0 근처에서 레이드가 안 끝나던 문제. `raid_attack` 이 레이드 줄을 먼저 잠그게 고침 (서버만, 앱 변경 없음).
 
