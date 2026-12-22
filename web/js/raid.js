@@ -69,7 +69,7 @@ export function viewRaid() {
           h('div.hpbar.small', h('i', { style: { width: `${(r.hp / r.hp_max) * 100}%` } })),
           h('small', r.status === 'active' ? ['남은 시간 ', left(r.ends_at), ` · 내 데미지 ${r.me?.damage || 0}`] : r.status === 'won' ? (r.me?.rewarded ? '승리! 보상 받음 ★' : '승리 (보상 조건 미달)') : '실패')),
         h(`span.chip${r.status === 'active' ? '.hot' : ''}`, r.status === 'active' ? '참가하기' : r.status === 'won' ? '승리' : '끝')))),
-    h('div.box.stack',
+    S.snap.rules?.raid_slots_on === false ? null : h('div.box.stack',   // 0106: 운영자가 시간대 전설을 꺼 두면 안내도 숨김
       h('b', '시간대 전설 레이드'),
       h('div.raid-preview', [[112, '아침'], [115, '점심'], [118, '저녁'], [229, '야자1'], [232, '야자2']].map(([id, t]) =>
         h('div', spriteCanvas(id, 56, (owned(speciesOf(id)?.line_id) ? 'normal' : 'silhouette')), h('small', `${t} 전설`)))),
