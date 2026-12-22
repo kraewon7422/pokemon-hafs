@@ -93,15 +93,18 @@ export function myTeam() {
 
 // 0080: 저장한 팀은 배틀 탭을 열 때만 불러왔음 → 탭을 안 거치고 (사파리존 · 합스 시티 · 배틀 신청 수락) 싸우면 자동 3마리 팀이 되던 문제.
 //  배틀을 시작하기 전에 이걸 기다리면 저장한 팀이 먼저 들어옴 (이미 있으면 바로 지나감)
+// 0104: 한 번 불러온 팀을 계속 쓰던 문제 — 다른 기기 (폰 ↔ 태블릿 · 브라우저 ↔ 설치한 앱) 에서 팀을 바꿔도 이 기기는 예전 팀으로 싸웠음.
+//  서버에 저장된 팀이 항상 기준: 불러올 때마다 덮어쓰고, 배틀 직전에는 20초 넘게 지났으면 다시 불러옴.
+export const setTeamFromServer = (team) => { S.btTeam = Array.isArray(team) && team.length ? team : null; S.btTeamAt = Date.now(); };
 export async function ensureTeam() {
-  if (S.btTeam || !S.online) return;
-  try { const t = await rpc('battle_today', {}, { retries: 0 }); if (!S.btTeam && t?.team) S.btTeam = t.team; } catch { /* offline: 자동 팀 */ }
+  if (!S.online || (S.btTeamAt && Date.now() - S.btTeamAt < 20_000)) return;
+  try { const t = await rpc('battle_today', {}, { retries: 0 }); if (t) setTeamFromServer(t.team); } catch { /* offline: 가진 팀 그대로 */ }
 }
 export async function loadBattleToday() {
   S.btTodayAt = Date.now();
   try {
     [S.btToday, S.btRecent] = await Promise.all([rpc('battle_today', {}, { retries: 0 }), rpc('battle_recent', {}, { retries: 0 }).catch(() => [])]);
-    if (!S.btTeam && S.btToday?.team) S.btTeam = S.btToday.team;
+    if (S.btToday) setTeamFromServer(S.btToday.team);
     if (S.tab === 'battle' && !S.overlay) renderTab();
   } catch { /* offline */ }
 }
@@ -287,7 +290,7 @@ export function teamPicker() {
   const save = async () => {
     await rpc('battle_set_team', { p_mons: sel }, { retries: 0 });
     saved = true;
-    S.btTeam = sel; if (S.bag) S.bag.team = sel;   // 트레이너 카드 (share.js) 가 읽는 팀도 바로 맞춤
+    S.btTeam = sel; S.btTeamAt = Date.now(); if (S.bag) { S.bag.team = sel; S.bag.saved_team = sel; }   // 트레이너 카드 (share.js) 가 읽는 팀도 바로 맞춤
   };
   const ov = sheet(h('div.stack',
     h('div.banner', h('b', '배틀 팀 고르기'), count),
@@ -361,7 +364,7 @@ export async function friendBattleSheet(code) {
   if (!mons().length) return say('배틀하려면 먼저 포켓몬을 모아요!', true);
   if (!S.online) return say('배틀은 인터넷이 필요해요. 와이파이나 데이터를 켜 주세요.', true);
   let pk;
-  try { pk = await rpc('battle_peek', { p_code: code }, { retries: 0 }); } catch (e) { sfx.error(); return say(errorText(e.message), true); }
+  try { [pk] = await Promise.all([rpc('battle_peek', { p_code: code }, { retries: 0 }), ensureTeam()]); } catch (e) { sfx.error(); return say(errorText(e.message), true); }
   const f = FMT[pk.format] || FMT.single;
   const team = myTeam();
   const n = sharedN(team.length, pk.count);
@@ -415,6 +418,8 @@ const setPracticeFair = (v) => { try { localStorage.setItem('btPracticeFair', v 
 let starting = false;
 export async function startBattle(mode, code, fmt) {
   if (starting) return;   // 두 번 눌러서 배틀이 두 개 만들어지지 않게
+  starting = true;
+  try { await ensureTeam(); } finally { starting = false; }   // 0104: 다른 기기에서 바꾼 팀도 반영
   const team = myTeam();
   if (!team.length) return say('배틀하려면 먼저 포켓몬을 모아요!', true);
   if (mode === 'cpu' && team.length < (FMT[fmt] || FMT.single).min) return say(DOUBLE_SHORT, true);

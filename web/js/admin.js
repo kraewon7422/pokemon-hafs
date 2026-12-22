@@ -3031,7 +3031,7 @@ const GROUPS = {
     intro: '장소 QR을 찍을 때의 공통 규칙이에요. QR마다 따로 정한 하루 횟수가 있으면 그 값이 먼저예요.',
     fields: [
       P('qr_daily_cap', '같은 QR을 하루에 찍을 수 있는 횟수', 'int', { unit: '번', min: 1, max: 50, help: '기본 3.' }),
-      P('bag_max', '주머니에 들어가는 티켓 수', 'int', { unit: '장', min: 1, max: 100, help: '기본 5. 꽉 차면 부스에서 포켓몬으로 바꿔야 더 받을 수 있어요.' }),
+      P('bag_max', '주머니에 들어가는 티켓 수', 'int', { unit: '장', min: 1, max: 999, help: '기본 5. 꽉 차면 부스에서 포켓몬으로 바꿔야 더 받을 수 있어요. 100 이상 = 한도 없음처럼 보여요.' }),
       P('ticket_ttl_hours', '안 쓴 티켓이 사라지는 시간', 'int', { unit: '시간', min: 1, max: 240, help: '기본 10시간.' }),
       P('rotating_window_sec', '대형 화면 QR이 바뀌는 간격', 'int', { unit: '초', min: 5, max: 600, help: '기본 30초.' }),
       P('rotating_accept_sec', '대형 화면 QR을 찍은 뒤 인정되는 시간', 'int', { unit: '초', min: 10, max: 3600, help: '기본 90초. 짧을수록 사진을 돌려 쓰기 어려워요.' }),

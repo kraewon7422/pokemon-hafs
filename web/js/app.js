@@ -553,7 +553,7 @@ export function viewHome() {
       h('button.btn.small.card-share', { onclick: openCardShare }, pix('phone'), '카드 공유 · 저장')),
 
     h('section.box', { 'aria-label': '티켓 주머니' },
-      h('div.banner', h('b', `티켓 주머니 ${normal.length}/${R.bag_max}`, items.length > normal.length ? h('span.special-count', ` + ★${items.length - normal.length}`) : null),
+      h('div.banner', h('b', `티켓 주머니 ${normal.length}${bagCap(R.bag_max)}`, items.length > normal.length ? h('span.special-count', ` + ★${items.length - normal.length}`) : null),
         h('span', { style: { fontSize: '13px' } }, items.length ? '부스에서 포켓몬으로 바꿔요' : 'QR을 찍으면 들어와요')),
       items.length ? h('div.bag-row', items.map((t) => (t.special
         ? h('span.chip.special', pix('spark'), speciesOf(t.special.species_id)?.name || '특별', h('small', ` ${{ raid: '레이드', dex50: '도감 50%', dex100: '도감 완성', egg: '숨은 선물', quest: '전설 퀘스트', gift: '이상한 소포', legend: '전설', roam: '방랑 전설' }[t.special.special] || ''}`))
@@ -1167,7 +1167,7 @@ export async function handleScan({ q, t }) {
   renderTab();
   const offlineNote = S.online ? '' : (known ? '\n(오프라인이라 나중에 자동으로 보내요)'
     : '\n※ 숨은·전설 장소는 바로 인터넷에 연결해야 인정돼요!');
-  say(`${name}에서 티켓을 얻었다!\n티켓 주머니 ${items.length + 1}/${R.bag_max} - 메인 부스에서 포켓몬으로 바꿔요.${offlineNote}`);
+  say(`${name}에서 티켓을 얻었다!\n티켓 주머니 ${items.length + 1}${bagCap(R.bag_max)} - 메인 부스에서 포켓몬으로 바꿔요.${offlineNote}`);
   sync();
 }
 
@@ -1209,11 +1209,13 @@ export function say(msg, isError = false) {
 
 export let wakeLock = null;
 
+// 0104: 주머니 한도를 풀면 (100장 이상) "/999" 는 보이지 않음
+const bagCap = (max) => (Number(max) >= 100 ? '장' : `/${max}`);
 export async function openBag() {
   sfx.select();
   const items = bag();
   const canvas = h('canvas', { 'aria-label': '티켓 QR' });
-  drawQR(canvas, bagPayload(S.snap.profile.student_id, items), { cell: 6, margin: 4, ecc: 'L' });
+  drawQR(canvas, bagPayload(S.snap.profile.student_id, [...items.filter((t) => !t.synced), ...items.filter((t) => t.synced)].slice(0, 10)), { cell: 6, margin: 4, ecc: 'L' });
   const ov = overlay(h('div.sheet',
     h('div.grab'),
     h('div.bagqr',
@@ -1221,7 +1223,7 @@ export async function openBag() {
       canvas,
       h('div.bright', pix('sun'), '화면 밝기를 최대로 올려 주세요'),
       h('small', S.online ? '부스에서 확인하면 자동으로 넘어가요…' : '오프라인이어도 부스에서 찍을 수 있어요.')),
-    h('div.box', h('b', `티켓 주머니 ${items.filter((t) => !t.special).length}/${rules().bag_max}`),
+    h('div.box', h('b', `티켓 주머니 ${items.filter((t) => !t.special).length}${bagCap(rules().bag_max)}`),
       items.length ? h('div.bag-row', items.map((t) => (t.special
         ? h('span.chip.special', pix('spark'), speciesOf(t.special.species_id)?.name || t.name)
         : h('span.chip', t.name)))) : h('p', '티켓 주머니가 비었어요. 그래도 부스에서 고유번호로 확인할 수 있어요.')),
