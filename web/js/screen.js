@@ -101,7 +101,7 @@ async function tick() {
   const name = (id) => species.find((s) => s.id === id)?.name || '';
   const top = d.ranking.top.slice(0, 10);
   $('#top').replaceChildren(...(top.length ? top.map((t) => h('li',
-    h('b', t.rank <= 3 ? ['🥇', '🥈', '🥉'][t.rank - 1] : `#${t.rank}`), h('span', t.display), h('b', `${t.score}점`, t.prev != null && h('small.sc-prev', ` 첫날 ${t.prev}`))))
+    h('b', t.rank <= 3 ? ['🥇', '🥈', '🥉'][t.rank - 1] : `#${t.rank}`), h('span', t.display), h('b', `${t.score}점`, t.prev != null && h('small.sc-prev', ` 어제 ${t.prev}`))))
     : [h('li', h('span'), h('span', '첫 번째 트레이너를 기다리는 중…'), h('span'))]));
   $('#notice').replaceChildren(...[
     d.ended && h('div.notice', '🎉 축제가 끝났어요! 최종 순위를 확인하세요'),

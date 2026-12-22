@@ -710,7 +710,9 @@ async function editNews(a) {
     h('p.small-txt.muted', '< > { } \\ 기호는 쓸 수 없어요.')),
   [{ label: '취소', value: null }, { label: '저장', cls: 'primary', onClick: async () => {
     if (!title.value.trim() || !body.value.trim()) { toast('제목과 내용을 모두 적어 주세요.'); return false; }
-    const res = await rpc('admin_announce_save', { p_id: a?.id ?? null, p_title: title.value, p_body: body.value, p_active: active.checked, p_push: push.checked });
+    if (/[<>{}\\]/.test(title.value + body.value)) { toast('< > { } \\ 기호가 들어 있어요. 지우고 다시 저장해 주세요.'); return false; }
+    let res;
+    try { res = await rpc('admin_announce_save', { p_id: a?.id ?? null, p_title: title.value, p_body: body.value, p_active: active.checked, p_push: push.checked }); } catch (e) { fail(e); return false; }
     toast(res.pushed ? `저장했어요. 학생 ${res.pushed}명에게 알림을 보냈어요.` : '저장했어요.');
     return true;
   } }]);
@@ -1707,12 +1709,14 @@ async function tabStu() {
     try {
       const q = S.stuQuery.replace(/[%_*,()\\."]/g, '');
       const [, col, asc] = SORTS[S.stuSort];
-      let b = sb.from('profiles').select('user_id,student_id,name,gen,role,evo_tickets,score,dex_count,last_seen,created_at', { count: 'exact' })
+      let b = sb.from('profiles').select('user_id,student_id,name,gen,role,evo_tickets,score,score_d1,cards_given,dex_count,last_seen,created_at', { count: 'exact' })
         .order(col, { ascending: asc !== !!S.stuRev, nullsFirst: false }).order('student_id').limit(STU_MAX);
       if (q && /^([0-9]|staff|g:)/i.test(q)) b = b.like('student_id', q.toLowerCase() + '%');
       // name, or a guest/teacher login-code id typed without the 'g:' prefix (t01 → g:t01)
       else if (q) b = b.or(`name.ilike.*${q}*,student_id.like.g:${q.toLowerCase()}*`);
       let total = 0;
+      const splitAt = Date.parse((await sb.from('settings').select('value').eq('key', 'score_day2_from').maybeSingle()).data?.value || '');   // 0103: 이 시각 뒤면 score_d1 = 어제 점수
+      const asCard = (p) => ({ score: p.score, score_prev: Date.now() >= splitAt ? (p.score_d1 ?? 0) : null, cards_given: p.cards_given });
       const rows = await tq(b.then((res) => { total = res.count ?? (res.data || []).length; return res; }));
       // 기록 삭제용 체크 (학생 계정만. 운영자·부스는 지울 수 없음)
       S.stuChecked = new Set([...(S.stuChecked || [])].filter((x) => rows.some((r) => r.student_id === x)));
@@ -1726,7 +1730,7 @@ async function tabStu() {
       results.replaceChildren(h('div.box',
         h('div.row', h('h2', { style: { flex: 1 } }, `검색 결과 (${total}명${total > rows.length ? ` · 앞 ${rows.length}명만 표시` : ''})`), rows.length ? delBtn : null),
         rows.length ? h('div.tbl-wrap.scroll-y', h('table.tbl',
-          h('thead', h('tr', h('th.chk', all), sortTh('학번', 'sid'), sortTh('이름', 'name'), h('th', '역할'), sortTh('점수', 'score', '.num'), sortTh('도감', 'dex', '.num'), sortTh('접속', 'seen'))),
+          h('thead', h('tr', h('th.chk', all), sortTh('학번', 'sid'), sortTh('이름', 'name'), h('th', '역할'), sortTh('점수', 'score', '.num'), h('th.num', { title: '받을 수 있는 카드 (준 카드는 뺌)' }, '줄 카드'), sortTh('도감', 'dex', '.num'), sortTh('접속', 'seen'))),
           h('tbody', rows.map((p) => {
             const chk = p.role === 'student'
               ? h('input', { type: 'checkbox', 'data-sid': p.student_id, checked: S.stuChecked.has(p.student_id), 'aria-label': `${p.student_id} 체크`,
@@ -1735,7 +1739,7 @@ async function tabStu() {
             const tr = h('tr.click', { tabindex: 0, onclick: () => open(p.student_id), onkeydown: (e) => { if (e.key === 'Enter') open(p.student_id); } },
               h('td.chk', { onclick: (e) => e.stopPropagation() }, chk),
               h('td.mono', p.student_id), h('td', p.name || '–'), h('td', isGuest(p.student_id) ? '손님·선생님' : ROLE[p.role] || p.role),
-              h('td.num', p.score), h('td.num', p.dex_count ?? 0), h('td', p.last_seen ? timeAgo(p.last_seen) : '–'));
+              h('td.num', p.score), h('td.num', h('b', `${cardCount(asCard(p))}장`), p.cards_given ? h('div.small-txt', { style: { color: '#8a8f9a' } }, `받음 ${p.cards_given}`) : null), h('td.num', p.dex_count ?? 0), h('td', p.last_seen ? timeAgo(p.last_seen) : '–'));
             if (p.student_id === S.stuSel) tr.classList.add('sel');
             return tr;
           })))) : h('p.muted', '찾는 학생이 없어요.')));
@@ -1791,6 +1795,7 @@ async function deleteStudents(ids, after) {
 async function studentDetail(sid, reload) {
   const p = await tq(sb.from('profiles').select('*').eq('student_id', sid).maybeSingle());
   if (!p) return [h('div.box', h('p.muted', '이 학생을 찾지 못했어요 (연결 해제됐을 수 있어요).'))];
+  const card = await rpc('admin_card_state', { p_student_id: sid }).catch(() => null);
   const [tickets, coll, events] = await Promise.all([
     tq(sb.from('tickets').select('id,nonce,qr_id,status,created_at,redeemed_at,result_species').eq('user_id', p.user_id).order('created_at', { ascending: false }).limit(100)),
     tq(sb.from('collection').select('id,line_id,stage,species_id,catch_count,evo_fails,first_caught_at,level,released_at').eq('user_id', p.user_id).order('line_id')),
@@ -1806,6 +1811,13 @@ async function studentDetail(sid, reload) {
     const n = Math.floor(Number(delta.value));
     if (!(n >= 1)) { toast('1 이상의 숫자를 넣으세요.'); return; }
     act('admin_adjust_tickets', { p_student_id: sid, p_delta: sign * n }, `이상한사탕 보상 ${n}번`);   // 0065: 서버가 돌 대신 사탕 (×stone_candy_mult)
+  };
+  const cardIn = h('input.inp.w-num', { type: 'number', min: 0, step: 1, value: card ? cardGiven(card) : 0, 'aria-label': '받은 카드 수' });
+  const setCards = (to) => {
+    const n = Math.floor(Number(to)), d = n - cardGiven(card);
+    if (!(n >= 0)) { toast('0 이상의 숫자를 넣으세요.'); return; }
+    if (!d) { toast('받은 카드 수가 그대로예요.'); return; }
+    act('admin_add_cards', { p_student_id: sid, p_delta: d }, `받은 카드를 ${n}장으로 기록했어요.`);
   };
   const roleSel = h('select.inp', { style: { width: 'auto' } }, Object.entries(ROLE).map(([k, v]) => h('option', { value: k, selected: p.role === k }, v)));
   const setRole = async () => {
@@ -1863,6 +1875,10 @@ async function studentDetail(sid, reload) {
       h('dt', '마지막 접속'), h('dd', p.last_seen ? `${fmtTime(p.last_seen)} (${timeAgo(p.last_seen)})` : '–'),
       h('dt', '가입'), h('dd', fmtTime(p.created_at))),
     h('div.row', h('b', '이상한사탕 주기'), delta, h('span.small-txt.muted', '번 × 3개'), h('button.btn.small.go', { onclick: adj(1) }, '주기 +')),
+    card && h('form.row', { onsubmit: (e) => { e.preventDefault(); setCards(cardIn.value); } }, h('b', '카드'),
+      h('span', '받을 수 있는 카드 ', h('b', `${cardCount(card)}장`)), h('span.small-txt.muted', `(카드 점수 ${cardScore(card)})`),
+      h('span', '받은 카드'), cardIn, h('button.btn.small', { type: 'submit' }, '저장'),
+      cardCount(card) > 0 && h('button.btn.small.go', { type: 'button', onclick: () => setCards(cardGiven(card) + cardCount(card)) }, `${cardCount(card)}장 모두 줬어요`)),
     h('form.row', { onsubmit: (e) => { e.preventDefault(); setName(); } }, h('b', '이름'), nameInp, h('button.btn.small', { type: 'submit' }, '바꾸기')),
     h('div.row', h('b', '역할'), roleSel, h('button.btn.small', { onclick: setRole }, '변경')),
     h('div.row', h('b', '랭킹'), h('button.btn.small', { onclick: toggleRanking }, p.in_ranking === false ? '랭킹에 넣기' : '랭킹에서 빼기'),
@@ -2111,13 +2127,13 @@ function rankingSection() {
           h('span', { style: { flex: 1 } }),
           h('button.btn.small', { onclick: load }, '새로 고침'),
           h('button.btn.small.go', { onclick: () => downloadRankingCsv(rows) }, 'CSV 다운로드')),
-        h('p.notice', `동점은 먼저 도달한 사람이 위(score_at). 카드 점수 = 첫날 점수 ÷ 2 (버림) + 오늘 점수, ${CARD_PER}점마다 카드 1장. `, h('b', '실명이 보여요'), ' — 화면 공유·대형 화면에 띄우지 마세요. CSV에는 랭킹 제외(선생님·손님 등)와 0점 학생도 들어 있어요.'),
+        h('p.notice', `동점은 먼저 도달한 사람이 위(score_at). 점수는 어제 + 오늘 누적. 카드 점수 = 어제 점수 ÷ 2 (버림) + 오늘 얻은 점수, ${CARD_PER}점마다 카드 1장. 이미 준 카드는 1장에 ${CARD_PER}점씩 빼요 (학생을 눌러 [카드]에서 기록). `, h('b', '실명이 보여요'), ' — 화면 공유·대형 화면에 띄우지 마세요. CSV에는 랭킹 제외(선생님·손님 등)와 0점 학생도 들어 있어요.'),
         top.length ? h('div.tbl-wrap.scroll-y', h('table.tbl',
-          h('thead', h('tr', h('th.num', '순위'), h('th', '학번'), h('th', '이름'), h('th.num', '기수'), h('th.num', '점수'), h('th.num', { title: '첫날 점수 ÷ 2 (버림) + 오늘 점수' }, '카드 점수'), h('th.num', { title: `카드 점수 ${CARD_PER}점마다 1장` }, '카드'),
+          h('thead', h('tr', h('th.num', '순위'), h('th', '학번'), h('th', '이름'), h('th.num', '기수'), h('th.num', '점수'), h('th.num', { title: '어제 점수 ÷ 2 (버림) + 오늘 얻은 점수 − 준 카드 × 75' }, '카드 점수'), h('th.num', { title: `남은 카드 점수 ${CARD_PER}점마다 1장` }, '줄 카드'), h('th.num', '준 카드'),
             h('th.num', '도감'), h('th.num', '최종 진화'), h('th.num', '희귀'), h('th.num', '포획'), h('th', '점수 도달'))),
           h('tbody', top.map((r) => h('tr',
             h('td.num', h('b', r.rank)), h('td.mono', r.student_id), h('td', r.name || '–'), h('td.num', r.gen ?? '–'),
-            h('td.num', h('b', r.score), r.score_prev != null && h('div.small-txt', { style: { color: '#8a8f9a' } }, `첫날 ${r.score_prev} · 합 ${r.score_total}`)), h('td.num', cardScore(r)), h('td.num', h('b', `${cardCount(r)}장`)), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
+            h('td.num', h('b', r.score), r.score_prev != null && h('div.small-txt', { style: { color: '#8a8f9a' } }, `어제 ${r.score_prev}`)), h('td.num', cardScore(r)), h('td.num', h('b', `${cardCount(r)}장`)), h('td.num', cardGiven(r) ? `${cardGiven(r)}장` : '–'), h('td.num', r.dex), h('td.num', r.final_lines), h('td.num', r.rare), h('td.num', r.catches),
             h('td', { style: { whiteSpace: 'nowrap' } }, r.score_at ? fmtSec(r.score_at) : '–')))))) : h('p.muted', '아직 점수가 있는 학생이 없어요.'));
     } catch (e) { body.replaceChildren(h('p.warn-txt', msgOf(e)), h('button.btn.small', { onclick: load }, '다시 시도')); }
   };
@@ -2127,15 +2143,18 @@ function rankingSection() {
 // 카드 기준 (2026-12-22): 첫날 점수의 절반 (버림) + 오늘 점수, 75점마다 카드 1장
 const CARD_PER = 75;
 //   점수가 아직 나뉘기 전 (둘째 날 09:00 전 — score_prev 없음) 에는 지금 점수가 전부 첫날 점수이므로 절반만 침
-const cardScore = (r) => (r.score_prev == null ? Math.floor((Number(r.score) || 0) / 2) : Math.floor((Number(r.score_prev) || 0) / 2) + (Number(r.score) || 0));
-const cardCount = (r) => Math.floor(cardScore(r) / CARD_PER);
+// 0102: 부스에서 이미 준 카드 (cards_given) 1장마다 카드 점수에서 75점을 뺌. 원래 점수 · 랭킹은 그대로
+const cardGiven = (r) => Number(r.cards_given) || 0;
+// 0103: score = 전체 점수 (어제 + 오늘), score_prev = 어제 점수 (나누기 전이면 null → 전부 어제 점수로 봄)
+const cardScore = (r) => { const sc = Number(r.score) || 0, pv = r.score_prev == null ? sc : Math.min(sc, Number(r.score_prev) || 0); return Math.floor(pv / 2) + (sc - pv) - CARD_PER * cardGiven(r); };
+const cardCount = (r) => Math.max(0, Math.floor(cardScore(r) / CARD_PER));
 const fmtSec = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 function downloadRankingCsv(rows) {
   const yes = (v) => (v ? 'O' : 'X');
   downloadCsv(`final_ranking_${toLocalInput(new Date().toISOString()).replace(/[-:]/g, '').replace('T', '_')}.csv`,
-    [['순위', '학번', '이름', '기수', '점수', '첫날 점수', '전체 점수', '카드 점수', '카드 장수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
-      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_prev ?? '', r.score_total ?? r.score, cardScore(r), cardCount(r), r.score_at ? fmtSec(r.score_at) : '',
+    [['순위', '학번', '이름', '기수', '점수 (누적)', '어제 점수', '전체 점수', '카드 점수 (준 카드 뺀 뒤)', '줄 카드 장수', '준 카드 장수', '점수 도달 시각', '도감 수', '최종 진화 계열', '희귀·전설 계열', '총 포획', '랭킹 포함', '랭킹 공개'],
+      ...rows.map((r) => [r.rank ?? '', r.student_id, r.name || '', r.gen ?? '', r.score, r.score_prev ?? '', r.score_total ?? r.score, cardScore(r), cardCount(r), cardGiven(r), r.score_at ? fmtSec(r.score_at) : '',
         r.dex, r.final_lines, r.rare, r.catches, yes(r.in_ranking), yes(r.show_on_board)])]);
 }
 
