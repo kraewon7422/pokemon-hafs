@@ -237,6 +237,9 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
 - 확인 (임시 학번 020500번대를 만들어 `.work/r70/acct.json` 에 적고, `cd web && python -m http.server 8170` 을 켠 뒤):
   `node .work/r70/maps-check.mjs` (모든 지도 길 이어짐) · `node .work/r70/t2.mjs` (표지판 · 문 · 사람 · 체육관 8곳 · 괴담) · `node .work/r70/t3.mjs gym1 gym1In` (배틀 한 판) · `node .work/r70/t5.mjs` (밤 화면 390 · 1440) · `node .work/r70/t6.mjs` (모스 창문).
 
+## 0107 레이드 막타 deadlock (2026-12-22)
+- 참가자가 많으면 체력이 0 근처에서 레이드가 안 끝나던 문제. `raid_attack` 이 레이드 줄을 먼저 잠그게 고침 (서버만, 앱 변경 없음).
+
 ## 0105 시간대 전설 자동 열림 스위치 (2026-12-22, v112)
 - 운영자 → 레이드 탭 맨 위 "시간대 전설 레이드: 시간표대로 자동 열림" 스위치 (`settings.raid_slots_on`, 기본 켜짐).
 - 끄면 시간표가 있어도 자동으로 열리지 않음 → [레이드 만들기] 로 직접 올림. 열려 있던 판은 그대로 진행 (목록에서 [끝내기]).
