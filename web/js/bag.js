@@ -60,6 +60,7 @@ export async function loadBag({ notify = true } = {}) {
     for (const m of r.box || []) m.ability = abil?.[m.id] ?? null;
     S.monAb = abil || {};
     S.bag = r;
+    if ('saved_team' in r) { S.btTeam = Array.isArray(r.saved_team) && r.saved_team.length ? r.saved_team : null; S.btTeamAt = Date.now(); }   // 0104: 배틀 팀도 서버 것으로 맞춤
     if (notify && seen > 0) {
       for (const e of r.log || []) {
         if (e.item === '_team_level') toast(`장소 ${e.qty}곳 방문! 배틀 팀 포켓몬의 레벨이 올랐다!`, 4000);
