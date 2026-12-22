@@ -42,6 +42,7 @@ const SETTING_HELP = {
   reset_requests_per_10min: '비밀번호 초기화 요청을 10분 동안 전체에서 최대 몇 개 받을지 (장난 방지, 기본 30)',
   raid_slots: '시간대 전설 레이드 시간표 ([레이드] 탭에서 표로 고쳐요)',
   raid_slot_hp: '시간대 전설 레이드 보스 체력', raid_slot_minutes: '시간대 전설 레이드 한 판 길이(분)', raid_cooldown_min: '시간대 레이드가 끝나고 다음 판까지(분)',
+  raid_slots_on: '시간대 전설 레이드를 시간표대로 자동으로 열지 ON/OFF (true/false). 꺼도 운영자가 직접 만드는 레이드는 됨',
   raid_slot_open: '시간대 전설 레이드(아침·점심·저녁)를 QR 없이 앱에서 바로 참가하게 할지 ON/OFF (true/false)',
   raid_tap_cap: '레이드: 1초에 인정하는 탭 수 (오토클릭 방지)', raid_min_taps: '레이드 보상 받으려면 최소 탭 수',
   dex_rewards: '도감 보상: {"50": 41, "100": 42} = 학교 도감(선생님 포켓몬 + 특별 전설) 50% → 뮤츠, 100% → 지가르데 (특별 티켓). 야생 포켓몬은 세지 않아요',
@@ -2689,6 +2690,7 @@ async function tabRaid() {
     h('div.box.stack', h('div.row', h('h2', { style: { flex: 1 } }, '레이드 목록'), reload,
       clearBtn('raids', '끝난 레이드 지우기', ['끝난 지 6시간이 넘은 레이드를 목록에서 지워요 (참가 기록 포함).', '레이드로 받은 포켓몬 · 티켓은 그대로예요. 아직 보상 포켓몬을 안 잡은 학생이 있는 판은 남겨 둬요.'], rerender)), list,
       h('p.small-txt.muted', '시간대 전설 레이드는 아래 [시간대 전설]에서 정한 시간에 TV 화면이 저절로 열어요. "QR 없이 참가"는 목록에서 레이드마다 켜고 끌 수 있어요.')),
+    slotsOnCard(set),    // 0105: 시간대 전설 자동 열림 통째로 켜고 끄기
     slotOpenCard(set),   // 0080: 시간대 전설 = QR 없이 참가 스위치
     h('div.cols.wide-left', slotEditor(set), settingsGroup(GROUPS.raidSlot, set))];
 }
@@ -2765,7 +2767,7 @@ const DEFAULTS = {
   // 0056_trade.sql
   trade_open: true, trade_daily_max: 5, trade_room_sec: 180,
   // 0021_battle_end.sql · 0022_open_raids.sql · 0023_minigames.sql · 0025_minigame_admin.sql
-  practice_exp_daily: 10, raid_slot_open: false, minigame_unlock: 10, minigame_off: [],
+  practice_exp_daily: 10, raid_slot_open: false, raid_slots_on: true, minigame_unlock: 10, minigame_off: [],
   // 0027_eggs_class_achievements.sql
   egg_steps: { green: 1000, yellow: 2500, purple: 5000 }, egg_qr_bonus: 300, steps_per_min_max: 200, steps_day_max: 30000,
   egg_hold_max: 9, egg_incubators: 3, egg_drop_place: 0.25, egg_legend: 0.1,
@@ -3056,7 +3058,7 @@ for (const g of Object.values(GROUPS)) for (const f of g.fields) if (!SPEC_BY_KE
 // 다른 탭에 전용 칸이 있는 설정 → 그 탭 이름 (고급 설정 표에서 기본으로 숨김)
 const KEY_HOME = {
   festival_open: '축제 운영', self_redeem: '축제 운영', unlock_all: '축제 운영', notice: '축제 운영', prize_note: '축제 운영', festival_close_at: '축제 운영', dup_bonus_every: '축제 운영',
-  raid_slots: '레이드', raid_slot_open: '레이드', battle_fields: '성장·보상', minigame_off: '미니게임', qr_open: '축제 운영', qr_open_text: '축제 운영', minigame_enabled: '축제 운영', raid_enabled: '축제 운영', safari_open: '축제 운영', trade_open: '축제 운영', legend_quests: '전설·소포', admin_emails: '운영진', booth_emails: '운영진',
+  raid_slots: '레이드', raid_slot_open: '레이드', raid_slots_on: '레이드', battle_fields: '성장·보상', minigame_off: '미니게임', qr_open: '축제 운영', qr_open_text: '축제 운영', minigame_enabled: '축제 운영', raid_enabled: '축제 운영', safari_open: '축제 운영', trade_open: '축제 운영', legend_quests: '전설·소포', admin_emails: '운영진', booth_emails: '운영진',
 };
 for (const g of Object.values(GROUPS)) for (const f of g.fields) KEY_HOME[f.key] = KEY_HOME[f.key] || g.tab;
 // 더 이상 서버가 읽지 않는 설정 (지우지 않고 표시만)
@@ -3513,6 +3515,22 @@ function raidRewardBox(set) {
 }
 
 // 시간대 전설 레이드를 QR 없이 (학생 앱 레이드 탭의 "참가" 버튼으로) 들어오게 할지 — 큰 스위치. 지금 열려 있는 시간대 레이드에도 바로 적용
+function slotsOnCard(set) {
+  const st = set.raid_slots_on;
+  const cur = st ? isOn(st.value) : true;
+  const btn = h('button.btn' + (cur ? '.danger' : '.go'), { type: 'button', disabled: !st }, cur ? '시간대 전설 끄기' : '시간대 전설 켜기');
+  btn.onclick = async () => {
+    const ok = await confirmBox(cur ? '시간대 전설 자동 열림 끄기' : '시간대 전설 자동 열림 켜기',
+      [cur ? '끄면 시간표가 있어도 시간대 전설 레이드가 자동으로 열리지 않아요. 레이드는 아래 [레이드 만들기] 로 직접 올리세요.' : '켜면 시간표대로 다시 자동으로 열려요 (TV 화면이 켜져 있을 때).',
+        cur ? '지금 열려 있는 시간대 레이드는 그대로 진행돼요. 바로 끝내려면 아래 목록에서 [끝내기] 를 누르세요.' : '시간표는 꺼 둔 동안에도 그대로 남아 있어요.'], { ok: cur ? '끄기' : '켜기', danger: cur });
+    if (!ok) return;
+    busy(btn, async () => { await saveSetting('raid_slots_on', !cur); toast(`시간대 전설 자동 열림: ${cur ? '껐어요' : '켰어요'}`); rerender(); });
+  };
+  return h(cur ? 'div.box.switch-row.is-on' : 'div.box.switch-row.is-off',
+    h('div', h('b.sw-title', '시간대 전설 레이드: 시간표대로 자동 열림'), h(cur ? 'div.sw-state.ok-txt' : 'div.sw-state.warn-txt', cur ? '● 켜짐 (ON)' : '■ 꺼짐 (OFF) — 직접 올리는 레이드만 열려요'),
+      st ? h('p.small-txt.muted', `마지막 변경: ${fmtTime(st.updated_at)}`) : h('p.warn-txt', 'raid_slots_on 설정이 서버에 없어요.')),
+    btn);
+}
 function slotOpenCard(set) {
   const st = set.raid_slot_open;
   const cur = st ? isOn(st.value) : false;
