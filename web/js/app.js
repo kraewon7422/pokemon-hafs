@@ -767,7 +767,7 @@ function realNameBox(p) {
     h('b', '실명'),
     h('div.nick-row', inp, save),
     err,
-    h('small', '상품을 받을 때 확인하는 진짜 이름이에요. 랭킹에 보일 이름은 아래 별명으로 정할 수 있어요. 2~20자, 한글·영어. (5번까지 바꿀 수 있어요)'));
+    h('small', '상품 받을 때 확인하는 이름이에요. 2~20자 한글·영어, 5번까지 바꿀 수 있어요.'));
 }
 function nicknameBox(p) {
   const inp = h('input', { type: 'text', maxlength: 10, value: p.nickname || '', placeholder: '예: 번개토끼', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': '별명' });
@@ -963,8 +963,8 @@ export async function loadRanking() {
   if (S.tab === 'rank') renderTab();
 }
 
-// 0097: 첫날 (12/21) 점수 — 둘째 날부터 서버가 내려줌 (그 전에는 null 이라 안 보임). 큰 숫자 = 오늘 점수, 작은 회색 = 첫날
-const prevScore = (v) => v != null && h('small.sc-prev', `첫날 ${v}점`);
+// 0103: 큰 숫자 = 전체 점수 (어제 + 오늘 누적), 작은 회색 글씨 = 어제 점수 (둘째 날부터 서버가 내려줌)
+const prevScore = (v) => v != null && h('small.sc-prev', `어제 ${v}점`);
 
 export function viewRank() {
   S.rankKind ||= 'score';
