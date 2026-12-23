@@ -1,3 +1,4 @@
+# build_rooms v3 (2026-12-23) — v2 = .work/old/build_rooms_v2.py. v3: 사람은 원래 자리 그대로 (옮기면 덜 오려진 머리 · 팔이 바닥에 남음), 카운터 앞판 = 한 칸 꽉 (vrep), 유리 탁자 테두리 안 건드림
 # build_rooms v2 (2026-12-23) — v1 = .work/old/build_rooms_v1.py. v2: 'ops' 로 그림을 16px 칸에 맞춤 (줄 끼워 넣기 · 물건 옮기기 · 계단 · 발판 늘리기)
 # build_rooms v1 (2026-12-23) — 합스 시티 건물 안: 주인공 집 1층 · 2층 + 포켓몬센터 (걸어 다니는 그림 · 칸 · 사람)
 #   그림 = 직접 준비한 art/home-src/home1.png (1층) · home2.png (2층) · center.png (포켓몬센터). 커밋하지 않는 원본.
@@ -32,8 +33,8 @@ ROOMS = {
             '...........X',
             '...........X',     # (1,9)(2,9) 주황 발판 = 바깥 (바닥 8줄을 끼워 발판이 이 줄에 딱 맞음)
         ],
-        # 계단 (133~157px) → 128~160 두 칸 폭 · 발판 지우고 아래에 바닥 8줄 → 발판 32×16 을 (1~2, 9) 에
-        'ops': [('stretch', (133, 26, 157, 51), (128, 26, 160, 51)),
+        # 계단 (133~157px + 오른쪽 그림자) → 128~162 (계단 = 두 칸 128~160, 2px 그림자) · 발판 지우고 아래에 바닥 8줄 → 발판 32×16 을 (1~2, 9) 에
+        'ops': [('hstretch', (133, 26, 159, 51), (144, 148), 128, 34, 166),
                 ('grab', 'mat', (17, 139, 38, 152)), ('erase', (15, 137, 40, 153)),
                 ('insert', 144, 136, 144), ('put', 'mat', (16, 144, 48, 160))],
         'fill': [(0, -8), (0, -16), (0, 8), (0, -24), (-8, 0), (8, 0)],
@@ -64,8 +65,8 @@ ROOMS = {
         'pts': {'stairs': [1, 2]},
         'signs': {'3,1': 'clock', '4,1': 'clock', '4,2': 'tv2', '5,2': 'tv2', '6,2': 'console', '7,1': 'picture', '8,2': 'pc', '9,2': 'pc',
                   '8,4': 'bed', '9,4': 'bed', '8,5': 'bed', '9,5': 'bed'},
-        # 계단 (15~43px) → 16~48 두 칸 폭 · 침대 → (8~9, 4~5)
-        'ops': [('stretch', (15, 8, 43, 35), (16, 8, 48, 35)), ('move', (122, 66, 160, 106), 6, -4)],
+        # 계단 (15~43px + 그림자) → 16~50 (계단 = 두 칸 16~48, 2px 그림자) · 침대 → (8~9, 4~5)
+        'ops': [('hstretch', (15, 8, 44, 36), (26, 31), 16, 34, 12), ('move', (122, 66, 160, 106), 6, -4, ('col', 90, 32, True, 0))],   # 침대 = 그림자 없이 (나무 바닥 그림자는 옮기면 들쭉날쭉)
         'fill': [(-8, 0), (-16, 0), (8, 0), (-24, 0), (16, 0)],
         'pal': [(100, 108, 158, 140), (50, 128, 110, 140)],
         'npcs': [],
@@ -85,10 +86,12 @@ ROOMS = {
             'XX..........XXX',  # (7,9)(8,9) 주황 발판 = 바깥 · 방석 둘
         ],
         # 카운터 아래 (y 80) 에 바닥 8줄 → 아래 절반 (발판 · 유리 탁자 · 방석 · 에스컬레이터) 이 칸에 맞음. 방석은 칸 가운데로.
-        'ops': [('erase', (16, 56, 30, 83)),   # 할아버지 자리에 남은 에스컬레이터 조각 → 바닥
+        'ops': [('erase', (12, 56, 16, 90), [(0, -8), (0, 8), (0, -16), (0, 16)]), ('paint', (16, 56, 30, 84), 66),   # 할아버지 자리 (오릴 때 에스컬레이터로 메워짐) → 깨끗한 바닥
                 ('insert', 80, 72, 80),
-                ('move', (27, 53, 46, 74), 3, 9), ('move', (46, 53, 66, 74), 1, 9),
-                ('move', (166, 110, 193, 146), 4, 0), ('move', (186, 143, 224, 160), 2, 0), ('move', (104, 143, 146, 160), 4, 0), ('erase', (44, 78, 56, 88))],   # 마지막 = 발판 → (7~8, 9)
+                ('vrep', 76, 175, 68, 69, 8, 80),   # 카운터 앞판 (보라, 무늬 없는 줄) 8줄 더 → 카운터 = 4번째 줄 꽉 (y 80), 그림자는 다시 8줄
+                ('move', (27, 50, 46, 76), 3, 9, ('col', 66)), ('move', (46, 50, 66, 76), 1, 9, ('col', 66)),
+                ('move', (164, 110, 190, 146), 2, 0, (152, 96)),   # 오른쪽 방석 둘 2px (4px 면 유리 탁자 테두리를 덮음)
+                ('move', (186, 143, 224, 160), 2, 0), ('move', (104, 143, 146, 160), 4, 0), ('erase', (44, 78, 56, 88))],   # 아래 방석 둘 · 발판 → (7~8, 9)
         'fill': [(8, 0), (-8, 0), (0, -8), (0, 8), (16, 0), (-16, 0), (0, -16), (0, 16)],
         'pal': [(32, 82, 74, 96), (60, 50, 74, 56), (150, 96, 168, 140), (150, 145, 184, 160), (16, 130, 28, 136)],
         'warps': {'7,9': 'out', '8,9': 'out'},
@@ -99,10 +102,10 @@ ROOMS = {
                   '11,8': 'cushion', '12,9': 'cushion', '13,9': 'cushion', '12,7': 'glass', '13,7': 'glass', '12,8': 'glass', '13,8': 'glass',
                   '5,4': 'counter', '6,4': 'counter', '10,4': 'counter'},
         'npcs': [
-            {'id': 'nurse', 'box': (119, 30, 145, 56), 'plate': ('rows',), 'snap': 'x'},
-            {'id': 'cgramps', 'box': (6, 54, 28, 82), 'plate': ('shift', 0, 24), 'more': [('shift', 16, 0), ('shift', 0, 32), ('shift', 0, -8)], 'snap': 'xy'},
-            {'id': 'cbald', 'box': (194, 32, 224, 58), 'plate': ('shift', 0, 24), 'more': [('shift', -24, 0), ('shift', -32, 0), ('shift', 0, 32)], 'snap': 'xy'},
-            {'id': 'cgreen', 'box': (200, 78, 226, 106), 'plate': ('shift', -32, 0), 'more': [('shift', -40, 0), ('shift', 0, -32)], 'snap': 'xy'},
+            {'id': 'nurse', 'box': (119, 30, 145, 56), 'plate': ('rows',)},
+            {'id': 'cgramps', 'box': (6, 54, 28, 82), 'plate': ('shift', 0, 24), 'more': [('shift', 16, 0), ('shift', 0, 32), ('shift', 0, -8)]},
+            {'id': 'cbald', 'box': (194, 32, 224, 58), 'plate': ('shift', 0, 24), 'more': [('shift', -24, 0), ('shift', -32, 0), ('shift', 0, 32)]},
+            {'id': 'cgreen', 'box': (200, 78, 226, 106), 'plate': ('shift', -32, 0), 'more': [('shift', -40, 0), ('shift', 0, -32)]},
             {'id': 'cgirl', 'box': (168, 100, 192, 124), 'plate': ('shift', 0, 16), 'more': [('shift', -24, 0), ('shift', -32, 0)]},
         ],
     },
@@ -231,6 +234,12 @@ def cut(a, n):
         if len(c) >= max(3, big * 0.15):
             for cy, cx in c:
                 mask[cy, cx] = True
+    # v3: 사람 끝 (머리 꼭대기 · 팔) 이 벽 · 바닥 색과 비슷해서 빠지던 칸 — 사람에 붙어 있고 어느 빈 배경과도 다르면 사람
+    strong = dmin > n.get('grow_t', 40)
+    for _ in range(n.get('grow', 0)):                                  # 기본 0 (벽 · 기계 색까지 딸려 옴)
+        g = mask.copy()
+        g[1:] |= mask[:-1]; g[:-1] |= mask[1:]; g[:, 1:] |= mask[:, :-1]; g[:, :-1] |= mask[:, 1:]
+        mask = mask | (g & strong)
     # 구멍 메우기: 테두리에서 닿지 않는 빈 칸 = 사람 안쪽
     out = np.zeros_like(mask)
     st = [(y, x) for y in range(h) for x in (0, w - 1) if not mask[y, x]] + [(y, x) for x in range(w) for y in (0, h - 1) if not mask[y, x]]
@@ -326,11 +335,31 @@ def apply_ops(a, R, npcs):
                 if n['py'] >= at:
                     n['py'] += y1 - y0
         elif kind == 'move':
-            (x0, y0, x1, y1), dx, dy = op[1:]
+            (x0, y0, x1, y1), dx, dy = op[1:4]
+            ref = op[4] if len(op) > 4 else None
             obj = ~bg_mask(a, pal, (x0, y0, x1, y1))
             pix = a[y0:y1, x0:x1].copy()
-            hole = np.zeros((H, W), bool); hole[y0:y1, x0:x1] = obj
-            fill_floor(a, hole, R['fill'], pal)
+            if ref:                                                     # 그림자 (= 바닥 점과 같은 색) 도 물건: 깨끗한 바닥 무늬 (8×8 되풀이) 와 다르고 물건에 붙은 칸
+                yy, xx = np.mgrid[y0:y1, x0:x1]
+                if ref[0] == 'col':                                     # 위아래 그늘 · 나무 바닥: 깨끗한 세로 띠 (폭 cw, 기본 8) 를 옆으로 되풀이
+                    rx, cw = ref[1], (ref[2] if len(ref) > 2 else 8)
+                    F = a[yy, rx + (xx - rx) % cw].astype(int)
+                else:
+                    rx, ry = ref
+                    tile = a[ry:ry + 8, rx:rx + 8].astype(int)
+                    F = tile[(yy - ry) % 8, (xx - rx) % 8]
+                diff = np.abs(a[y0:y1, x0:x1].astype(int) - F).sum(2) > 24
+                for _ in range(ref[4] if len(ref) > 4 else 4):          # 그림자를 몇 칸까지 물건으로 볼지 (0 = 그림자는 버림)
+                    g = obj.copy()
+                    g[1:] |= obj[:-1]; g[:-1] |= obj[1:]; g[:, 1:] |= obj[:, :-1]; g[:, :-1] |= obj[:, 1:]
+                    obj = obj | (g & diff)
+                if len(ref) > 3 and ref[3]:                             # box 전체를 깨끗한 바닥으로 (그림자 자국이 남지 않게)
+                    a[y0:y1, x0:x1] = F.astype(np.uint8)
+                else:
+                    a[y0:y1, x0:x1][obj] = F[obj].astype(np.uint8)       # 빈 자리 = 깨끗한 바닥
+            else:
+                hole = np.zeros((H, W), bool); hole[y0:y1, x0:x1] = obj
+                fill_floor(a, hole, R['fill'], pal)
             ys, xs = np.where(obj)
             ty, tx = ys + y0 + dy, xs + x0 + dx
             ok = (ty >= 0) & (ty < H) & (tx >= 0) & (tx < W)
@@ -339,16 +368,32 @@ def apply_ops(a, R, npcs):
                 fx, fy = n['px'] + n['w'] // 2, n['py'] + n['h'] - 1
                 if x0 <= fx < x1 and y0 <= fy < y1:
                     n['px'] += dx; n['py'] += dy
+        elif kind == 'vrep':                                            # x0~x1 열만: y0~y1 줄을 n 줄 더 (되풀이), 아래로 밀고 drop 부터 n 줄 버림
+            x0, x1, y0, y1, k, drop = op[1:]
+            col = a[:, x0:x1].copy()
+            reps = np.concatenate([col[y0:y1]] * (k // (y1 - y0) + 1), 0)[:k]
+            a[:, x0:x1] = np.concatenate([col[:y1], reps, col[y1:drop], col[drop + k:]], 0)[:H]
         elif kind == 'stretch':
             (sx0, sy0, sx1, sy1), (dx0, dy0, dx1, dy1) = op[1:]
             a[dy0:dy1, dx0:dx1] = stretch_img(a[sy0:sy1, sx0:sx1].copy(), dx1 - dx0, dy1 - dy0)
+        elif kind == 'hstretch':                                        # 계단: 모든 단이 같은 열 (r0~r1) 만 되풀이해 넓힘. 원래 자리는 깨끗한 벽 열 (clear_x) 로 먼저 지움
+            (x0, y0, x1, y1), (r0, r1), dx0, dw, clear_x = op[1:]
+            src = a[y0:y1, x0:x1].copy()
+            a[y0:y1, x0:x1] = a[y0:y1, clear_x:clear_x + 1]
+            extra = dw - (x1 - x0)
+            rep_ = np.concatenate([src[:, r0 - x0:r1 - x0]] * (extra // (r1 - r0) + 1), 1)[:, :extra]
+            a[y0:y1, dx0:dx0 + dw] = np.concatenate([src[:, :r1 - x0], rep_, src[:, r1 - x0:]], 1)
+        elif kind == 'paint':                                           # box 를 깨끗한 바닥 세로 줄 (x rx~rx+8) 로 칠함 (사람 그림은 그 위에 따로 그려짐)
+            (x0, y0, x1, y1), rx = op[1], op[2]
+            yy, xx = np.mgrid[y0:y1, x0:x1]
+            a[y0:y1, x0:x1] = a[yy, rx + (xx - rx) % 8]
         elif kind == 'grab':
             x0, y0, x1, y1 = op[2]
             held[op[1]] = a[y0:y1, x0:x1].copy()
         elif kind == 'erase':
             x0, y0, x1, y1 = op[1]
             hole = np.zeros((H, W), bool); hole[y0:y1, x0:x1] = ~bg_mask(a, pal, op[1])
-            fill_floor(a, hole, R['fill'], pal)
+            fill_floor(a, hole, op[2] if len(op) > 2 else R['fill'], pal)
         elif kind == 'put':
             x0, y0, x1, y1 = op[2]
             a[y0:y1, x0:x1] = stretch_img(held[op[1]], x1 - x0, y1 - y0)
@@ -365,7 +410,7 @@ def apply_ops(a, R, npcs):
 
 
 # ── 주인공 집 지붕: 보라 → 테라코타 (붉은 갈색) (색 하나하나를 1:1 로 바꿈 → 도트 모양은 그대로) ──
-HOUSE1_ROOF = (64, 238, 130, 282)        # cityHarbor 그림 안 house1 지붕 (px, x0 y0 x1 y1) — 벽 · 문 · 창문은 안 건드림
+HOUSE1_ROOF = (62, 238, 130, 282)        # cityHarbor 그림 안 house1 지붕 (px, x0 y0 x1 y1) — 벽 · 문 · 창문은 안 건드림
 ROOF_HUE = 0.04                          # 테라코타 (보라 ≈ 0.72)
 
 

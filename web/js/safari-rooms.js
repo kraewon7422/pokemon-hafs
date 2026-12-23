@@ -187,7 +187,7 @@ export const ROOMS = {
   },
   "npcs": [
    {
-    "px": 126,
+    "px": 122,
     "py": 34,
     "w": 19,
     "h": 19,
@@ -199,8 +199,8 @@ export const ROOMS = {
     "sx": 27
    },
    {
-    "px": 18,
-    "py": 59,
+    "px": 14,
+    "py": 58,
     "w": 12,
     "h": 21,
     "tile": [
@@ -211,8 +211,8 @@ export const ROOMS = {
     "sx": 47
    },
    {
-    "px": 208,
-    "py": 47,
+    "px": 204,
+    "py": 38,
     "w": 16,
     "h": 17,
     "tile": [
@@ -223,8 +223,8 @@ export const ROOMS = {
     "sx": 60
    },
    {
-    "px": 210,
-    "py": 92,
+    "px": 206,
+    "py": 91,
     "w": 12,
     "h": 20,
     "tile": [
@@ -235,7 +235,7 @@ export const ROOMS = {
     "sx": 77
    },
    {
-    "px": 178,
+    "px": 176,
     "py": 113,
     "w": 12,
     "h": 12,
