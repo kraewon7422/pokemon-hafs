@@ -1240,7 +1240,7 @@ function build() {
     const [dx, dy] = DIRS[d]; const nx = P.x + dx, ny = P.y + dy;
     if (solidAt(nx, ny)) {
       const t = tileAt(nx, ny);
-      if (!quiet && (t === 'S' || t === 'B' || (t === 'D' && M.art) || objAt(nx, ny))) interactAt(nx, ny);    // 표지판 · 점자 · 사람 · 전설 (· 0068 도시 문) = 부딪치면 조사
+      if (!quiet && (t === 'S' || t === 'B' || (t === 'D' && M.art) || (M.art && M.doors?.[`${nx},${ny}`]) || objAt(nx, ny))) interactAt(nx, ny);   // 리그 방의 문은 벽 칸에 있어서 따로 확인 (전에는 A 버튼을 눌러야만 열렸음)    // 표지판 · 점자 · 사람 · 전설 (· 0068 도시 문) = 부딪치면 조사
       return false;
     }
     lastSign = '';

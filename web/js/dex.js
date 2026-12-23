@@ -379,10 +379,10 @@ export function openDetail(sp) {
     return h('button.form-tab', { type: 'button', 'aria-pressed': String(on),
       onclick: () => {
         if (on) return;
-        if (!f.caught) { sfx.blip(); toast(`${f.label} 모습은 아직 못 잡았어요. ${formHow(f.sp)}`, 3500); return; }
+        if (!f.caught && f.kind !== 'normal') { sfx.blip(); toast(`${f.label} 모습은 아직 못 잡았어요. ${formHow(f.sp)}`, 3500); return; }
         closeOverlay({ replacing: true }); openDetail(f.sp);
       } },
-    dexPic(f.sp.id, 32, f.caught ? 'normal' : 'silhouette'), h('span.ft-label', f.label), f.caught ? h('i.ft-caught', { 'aria-label': '잡음' }, '✓') : null);
+    dexPic(f.sp.id, 32, f.caught || f.kind === 'normal' ? 'normal' : 'silhouette'), h('span.ft-label', f.label), f.caught ? h('i.ft-caught', { 'aria-label': '잡음' }, '✓') : null);
   }));
   sheet([
     h('div.grab'),
