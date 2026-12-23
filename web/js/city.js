@@ -3,7 +3,8 @@
 //   지도 그림 · 칸 = tools/build_city.py 가 만든 img/city/*.png + safari-city.js (safari-maps.js 가 MAPS 에 넣음)
 //   이 파일 = 누가 어디에 서서 무슨 말을 하는지 + 서버 함수 부르기. safari.js 가 api { talk, choose, ask, go } 를 넘겨 줌.
 //   판정 (배틀 승패 · 보상 · 롤콜 시각 · 괴담 정답) 은 모두 서버 (0068). 여기엔 정답이 없음 — 창문 모스 부호도 서버 설정값을 받아서 깜빡임.
-import { MAPS } from './safari-maps.js';
+import { MAPS, ROOM_OF } from './safari-maps.js';
+import { ROOMS } from './safari-rooms.js';
 import { rpc, errorText } from './sb.js';
 import { sfx, bgmPush, bgmPreload } from './sfx.js';
 import { S, monById, monSp } from './state.js';
@@ -28,6 +29,11 @@ let npcImg = null, npcAsked = false;
 export function npcSheet() {
   if (!npcAsked) { npcAsked = true; load('npcs.png').then((i) => { npcImg = i; }).catch(() => { npcAsked = false; }); }
   return npcImg;
+}
+let roomImg = null, roomAsked = false;                         // 0109 건물 안 사람 (방 그림에서 오려 낸 7명)
+export function roomSheet() {
+  if (!roomAsked) { roomAsked = true; load('rooms-npcs.png').then((i) => { roomImg = i; }).catch(() => { roomAsked = false; }); }
+  return roomImg;
 }
 
 // ── 한국 시각 (밤낮 · 금요일 특식 대사). 시험: 주소에 ?cityhour=22 (그림 · 대사만 바뀜 — 롤콜 판정은 서버 시각) ──
@@ -429,6 +435,24 @@ async function league(d, api, n) {
   await api.go(['citySchool', 19, 46, 'down']);
   await api.talk(['…정신을 차려 보니 스쿨 정문 앞이다.', `챔피언을 ${r.clears}번 이겼다. 정문으로 다시 들어가면 언제든 재도전할 수 있다.`]);
 }
+// ── 0109 건물 안: 주인공 집 (엄마 · 동생) · 포켓몬센터 (간호사 · 손님 4명). 서 있는 칸 · 그림 자리 = tools/build_rooms.py ──
+const ROOM_TALK = {
+  mom: { role: 'say', lines: () => (bump('t:momx') % 2
+    ? ['밥은 잘 챙겨 먹고 다니니? 급식 남기지 말고!', '…용돈? 그건 체육관에서 이겨서 벌어 오렴. 호호.']
+    : ['어머, 왔니? 기숙사 생활은 할 만하니?', '포켓몬도 너처럼 쉬어야 기운이 나는 법이야.', '바로 옆이 포켓몬센터니까, 지치면 간호사 선생님께 들러 보렴.']) },
+  sister: { role: 'say', lines: () => (bump('t:sisx') % 2
+    ? ['2층 네 방 게임기, 아까 몰래 좀 했어. …비밀이야!']
+    : ['어, 왔다! 나도 얼른 커서 합스 시티 체육관에 도전할 거야!', '체육관 여덟 곳을 다 이기면 트레이너 스쿨 문이 열린대. 진짜야?']) },
+  nurse: { role: 'nurse' },
+  cgramps: { role: 'say', lines: ['허허, 젊을 때는 나도 사파리존을 누볐지.', '간호사 선생님께 말을 걸면 여행에 쓸 약을 챙겨 준다네.', '한 번 받으면 5분쯤 지나야 또 준다는구먼.'] },
+  cbald: { role: 'say', lines: ['(벽에 걸린 지도를 뚫어지게 보고 있다.)', '…사파리존 너머에 바다, 사막, 설원, 용암 지대까지 있다니. 갈 곳이 참 많구먼.'] },
+  cgreen: { role: 'say', lines: ['왼쪽 에스컬레이터 말이야, 위층에 새 코너가 생긴대.', '근데 공사가 언제 끝날지는 아무도 몰라. 축제 끝나고 나서려나?'] },
+  cgirl: { role: 'say', lines: ['내 포켓몬이 지쳐서 잠깐 쉬는 중이야.', '여기 방석 폭신해서 좋아. 조금만 더 앉아 있다 갈래.'] },
+};
+for (const [mid, src] of [['home1In', 'home1In'], ['center1In', 'centerIn'], ['center2In', 'centerIn']]) {
+  NPCS[mid] = ROOMS[src].npcs.map((r) => ({ id: r.id, at: r.tile, spr: 0, pic: r, ...ROOM_TALK[r.id] }));
+}
+
 for (const [id, list] of Object.entries(NPCS)) {
   const m = MAPS[id]; if (!m) continue;
   const at = (d) => d.at || m.pts?.[d.pt];
@@ -483,6 +507,9 @@ let knocks = 0;                                              // 학교 문을 �
 export async function cityDoor(mapId, key, api) {
   const name = MAPS[mapId].doors?.[key]; if (!name) return;
   if (GYM_OF[name]) { sfx.select(); await api.go(GYM_OF[name]); return; }
+  if (ROOM_OF[name]) { const r = MAPS[ROOM_OF[name]]; await api.go([ROOM_OF[name], ...r.start]); return; }   // 0109 주인공 집 · 포켓몬센터
+  if (name === 'escalator') return api.talk(['공사중이다... 올라가지 말자.']);
+  if (name === 'nurse') return nurse(api);
   if (name === 'lgnext') return leagueDoor(mapId, api);
   const kind = name.replace(/\d+$/, '');
   knocks = kind === 'school' ? knocks + 1 : 0;
@@ -503,7 +530,32 @@ export async function citySign(mapId, key, api) {
     return;
   }
   if (SIGN5.includes(name)) { (egg.signs ||= {})[name] = 1; eggSave(); }       // 외국어 표지판 5개를 다 읽으면 정문 수위 아저씨가 알아봄
-  await api.talk(GYMS[name] ? gymSign(name) : SIGNS[name] || ['아무것도 쓰여 있지 않다.']);
+  await api.talk(GYMS[name] ? gymSign(name) : SIGNS[name] || ROOM_SIGNS[name] || ['아무것도 쓰여 있지 않다.']);
+}
+// 0109 건물 안에서 A 로 살펴보는 것
+const ROOM_SIGNS = {
+  fridge: ['냉장고다. 엄마가 만든 반찬이 가득하다.', '맨 위 칸에 「기숙사 갈 때 챙겨 가기」라는 쪽지가 붙어 있다.'],
+  sink: ['설거지가 깨끗하게 끝나 있다.'], stove: ['가스레인지다. 냄비에서 된장찌개 냄새가 난다.'],
+  cupboard: ['그릇장이다. 가족 수대로 컵이 놓여 있다.'], shelf: ['하얀 장이다. 위에 가족사진이 놓여 있다.'],
+  tv1: ['텔레비전에서 포켓몬 리그 소식이 나온다.', '"트레이너 스쿨의 챔피언에게 도전할 사람은 누구일까요?"'],
+  table: ['식탁이다. 엄마가 차려 둔 간식이 있다.'],
+  clock: ['벽시계다. …롤콜 시간을 확인하자.'], tv2: ['텔레비전이다. 지금은 꺼져 있다.'],
+  console: ['게임기다. 누가 켜 놓고 간 것 같다…'], picture: ['액자다. 처음 잡은 포켓몬과 찍은 사진이 들어 있다.'],
+  pc: ['PC다. 바탕화면에 「탐구보고서_최종_진짜최종」 파일이 있다…', '…보지 않은 걸로 하자.'], chair: ['책상 의자다. 바퀴가 하나 덜컹거린다.'],
+  bed: ['푹신한 침대다. 이불에서 햇볕 냄새가 난다.', '…지금은 잘 시간이 아니다.'],
+  plant: ['커다란 화분이다. 잎이 반짝반짝 윤이 난다.'], books: ['책장이다. 「포켓몬 돌보기 첫걸음」, 「타입 상성 완전 정복」…'],
+  pcbox: ['포켓몬 보관 PC다. 「점검 중」이라는 글자가 떠 있다.'], map: ['합스 지방 지도다.', '사파리존 · 해변 · 사막 · 설원 · 용암 지대 · 합스 시티가 그려져 있다.'],
+  cushion: ['폭신한 방석이다.'], glass: ['유리 탁자다. 손님용 잡지가 놓여 있다.'], counter: ['회복 카운터다. 가운데의 간호사에게 말을 걸어 보자.'],
+};
+// 0109 간호사: 5분에 한 번 상처약 50% · 고급상처약 30% · 기력의조각 20% (뽑기 · 시간 판정 = 서버 city_nurse)
+async function nurse(api) {
+  const hi = ['포켓몬센터에 어서 오세요!', '회복 기계는 지금 점검 중이라, 대신 여행에 쓸 약을 챙겨 드리고 있어요.'];
+  if (!S.online) return api.talk([...hi, '(인터넷이 연결되면 다시 말을 걸어 보자.)']);
+  let r = null;
+  try { r = await rpc('city_nurse', {}, { retries: 0 }); } catch (e) { return api.talk([...hi, errorText(e.message)]); }
+  if (r?.ok) { sfx.select(); return api.talk([...hi, `${josa(r.item_name || '약', '을', '를')} 받았다!`, '또 들러 주세요. 5분이 지나면 다시 챙겨 드릴게요!']); }
+  const w = Math.max(1, Number(r?.wait_s) || 0), mm = Math.floor(w / 60), ss = w % 60;   // 기다리는 중이면 인사는 짧게
+  return api.talk(['아까 챙겨 드렸죠? 약은 5분에 한 번 드려요.', `${mm ? `${mm}분 ` : ''}${ss}초 뒤에 다시 와 주세요!`]);
 }
 async function gift(id) {
   if (!S.online) return null;
@@ -530,6 +582,7 @@ export async function cityTalk(n, api) {
   if (d.role === 'rollcall') return rollcall(api);
   if (d.role === 'shop') return shop(d, api);
   if (d.role === 'lore') return lore(api);
+  if (d.role === 'nurse') return nurse(api);
   if (d.role === 'elite') return league(d, api, n);
   return battle(d, api, n);
 }
@@ -743,6 +796,7 @@ export function drawSparkles(g, m, camX, camY, now) {
 }
 for (const [id, list] of Object.entries(HIDDEN)) if (MAPS[id]) MAPS[id]._hid = list;
 
+export const ROOM_HINT = '사람들에게 말을 걸어 보세요. 주황 발판을 밟으면 밖으로 나가요.';
 export const CITY_HINT = '합스 시티예요. 사람들에게 말을 걸고, 둥근 지붕 체육관에 도전해 보세요!';
 export const LEAGUE_HINT = '트레이너 스쿨 안의 포켓몬 리그예요. 방 가운데의 사천왕을 이기면 왼쪽 위 문이 열려요!';
 export const GYM_HINT = '체육관이에요. 트레이너를 지나 가장 안쪽의 관장에게 도전하세요!';

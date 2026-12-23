@@ -33,7 +33,7 @@ import { monCell, spriteCanvas } from './sprites.js';
 import TI from '../img/safari-tiles.js';
 import { MAPS, SOLID, ENC, LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS, DRAGON_ISLE, puzzleOf, sinkPhase } from './safari-maps.js';
 import { flushResult, queuedResult, savePos, loadPos } from './safari-sync.js';
-import { cityArt, npcSheet, cityTalk, cityDoor, citySign, cityPoke, cityStep, cityFind, drawSparkles, drawCityLight, refreshCity, cityBadges, BADGE_NAMES, CITY_HINT, GYM_HINT, LEAGUE_HINT } from './city.js';   // 0068 합스 시티
+import { cityArt, npcSheet, roomSheet, ROOM_HINT, cityTalk, cityDoor, citySign, cityPoke, cityStep, cityFind, drawSparkles, drawCityLight, refreshCity, cityBadges, BADGE_NAMES, CITY_HINT, GYM_HINT, LEAGUE_HINT } from './city.js';   // 0068 합스 시티
 
 export { LEGEND_HINTS, LEGEND_SPACES, ZONE_HINTS, ULTRA_BEASTS };
 
@@ -619,7 +619,7 @@ function build() {
   let hintKind = '';
   const QUIET = '야생 포켓몬이 나오지 않는 조용한 곳이에요. 전설의 포켓몬에게 말을 걸어 보세요!';   // 0050 zone 이 없는 지도 (전설의 특별한 곳)
   const hintKey = () => (M.art ? `city:${M.kind}` : M.zone === null ? `q:${mapId}` : M.kind);
-  const sayHint = () => { if (!closed() && !talkQ && hintKind !== hintKey()) { hintKind = hintKey(); say(M.art ? (M.kind === 'gym' ? (M.league ? LEAGUE_HINT : GYM_HINT) : CITY_HINT) : M.zone === null ? QUIET : HINT[M.kind]); } };
+  const sayHint = () => { if (!closed() && !talkQ && hintKind !== hintKey()) { hintKind = hintKey(); say(M.art ? (M.kind === 'room' ? ROOM_HINT : M.kind === 'gym' ? (M.league ? LEAGUE_HINT : GYM_HINT) : CITY_HINT) : M.zone === null ? QUIET : HINT[M.kind]); } };
   setTimeout(() => (AREA_MSG[M.kind] ? sandMsg() : sayHint()), 900);
   // 0043 사막: 3세대처럼 글 상자에 "모래바람이 거세게 분다!" (A · 화면을 누르거나 2.4초 뒤 저절로 닫힘) → 그 땅의 안내
   //   0048: 설원 · 용암 지대 · 발전소 · 용의 굴도 들어설 때 한 줄
@@ -851,7 +851,7 @@ function build() {
     try {
     await talk(lines);
     await fadeTo(1, 700);
-    const down = /^(cityDown|citySchool|gym[2-8]In|lg[1-5]In)$/.test(mapId);
+    const down = /^(cityDown|citySchool|gym[2-8]In|lg[1-5]In|center2In)$/.test(mapId);
     const [cm, door] = down ? ['cityDown', 'center2'] : ['cityHarbor', 'center1'];
     const k = Object.entries(MAPS[cm]?.doors || {}).find(([, v]) => v === door)?.[0];
     const quiet = bgmPush(null);                       // 회복음이 나오는 동안 배경 음악은 쉼
@@ -1339,7 +1339,7 @@ function build() {
     const maps = mapsOf(mapId);
     if (!maps || !maps[0] || !hero) { g.fillStyle = { snow: '#eceef8', lava: '#d8968a', plant: '#101014', dcave: '#1c1e2c', desert: '#e8c070', beach: '#3c84d0', cave: '#2c2018', ultra: '#120a24', shrine: '#583838' }[M.kind] || '#8cd6b8'; g.fillRect(0, 0, VW, VH); return; }
     const map = maps[af];
-    if (mw < VW || mh < VH) { g.fillStyle = { snow: '#24402c', lava: '#40100c', plant: '#101014', dcave: '#202438', desert: '#64301a', beach: '#3c84d0', cave: '#140c08', ultra: '#120a24', shrine: '#583838', gym: '#28243a' }[M.kind] || '#1c5420'; g.fillRect(0, 0, VW, VH); }
+    if (mw < VW || mh < VH) { g.fillStyle = { snow: '#24402c', lava: '#40100c', plant: '#101014', dcave: '#202438', desert: '#64301a', beach: '#3c84d0', cave: '#140c08', ultra: '#120a24', shrine: '#583838', gym: '#28243a', room: '#000000' }[M.kind] || '#1c5420'; g.fillRect(0, 0, VW, VH); }
     const sx = Math.max(0, camX), sy = Math.max(0, camY);
     const cw = Math.min(mw - sx, VW - (sx - camX)), ch = Math.min(mh - sy, VH - (sy - camY));
     g.drawImage(map, sx, sy, cw, ch, sx - camX, sy - camY, cw, ch);
@@ -1377,6 +1377,8 @@ function build() {
       list.push([qy - 0.5, () => g.drawImage(sheet, t[0], t[1], 32, 32, qx * TS + 8 - 16 - camX, qy * TS + 8 - 16 - camY, 32, 32)]);
     }
     for (const n of M.npcs || []) {
+      const rp = n.city?.pic;                            // 0109 건물 안 사람: 방 그림에서 오려 낸 그림을 원래 그 자리 (px py) 에 그대로
+      if (rp) { const rs = roomSheet(); if (rs) list.push([n.y, () => g.drawImage(rs, rp.sx, 0, rp.w, rp.h, rp.px - camX, rp.py - camY, rp.w, rp.h)]); continue; }
       const pic = n.city ? npcSheet() : keeper;          // 0068: 도시 사람 = 직접 찍은 도트 19명 (앞모습)
       if (!pic) continue;
       list.push([n.y, () => {

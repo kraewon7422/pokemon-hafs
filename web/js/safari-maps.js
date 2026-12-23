@@ -27,6 +27,7 @@
 import { CAVES, CAVE_PORTS } from './safari-caves.js';
 import { LEAGUE } from './safari-league.js';
 import { CITY } from './safari-city.js';
+import { ROOMS } from './safari-rooms.js';
 
 // space = 사육사 메뉴의 묶음 (LEGEND_SPACES). 0050: 아직 얻을 길이 없던 전설 · 환상 33마리 (서버 0050 legend_quests 와 같은 조건 글)
 export const LEGEND_SPACES = [
@@ -962,6 +963,21 @@ for (const [id, c] of Object.entries(LEAGUE)) {
   m.start = [...c.pts.entry, 'up'];
   for (const k of Object.keys(c.warps)) m.warps[k] = prev ? [`lg${n - 1}In`, ...prev.pts.doorfront, 'down'] : ['citySchool', 19, 46, 'down'];
 }
+// 0109 건물 안 (그림 · 칸 = tools/build_rooms.py): 주인공 집 (항구 마을 house1) 1층 ↔ 2층 · 포켓몬센터 (항구 center1 · 시가지 center2 — 같은 그림, 나오면 들어온 마을)
+//   kind 'room' = 야생 포켓몬 없음 · X 만 막힘. 발판 'out' = 그 문 앞 (문 아래 칸) · 'up' / 'down' = 계단 (다른 층의 계단 앞)
+export const ROOM_OF = { house1: 'home1In', center1: 'center1In', center2: 'center2In' };      // 도시 문 이름 → 들어가는 방 (city.js)
+const ROOM_DOOR = { home1In: ['cityHarbor', 'house1'], center1In: ['cityHarbor', 'center1'], center2In: ['cityDown', 'center2'] };
+const doorAt = (town, name) => Object.entries(CITY[town].doors).find(([, v]) => v === name)[0].split(',').map(Number);
+for (const [id, src] of [['home1In', 'home1In'], ['home2In', 'home2In'], ['center1In', 'centerIn'], ['center2In', 'centerIn']]) {
+  const c = ROOMS[src];
+  const m = MAPS[id] = { name: c.name, kind: 'room', zone: null, rows: c.rows, warps: {}, signs: {}, npcs: [], legends: [], art: c.art, doors: c.doors, citySigns: c.signs, pts: c.pts, morse: null, room: src, indoor: true };
+  if (c.pts.entry) m.start = [...c.pts.entry, 'up'];
+  for (const [k, side] of Object.entries(c.warps)) {
+    if (side === 'out') { const [town, door] = ROOM_DOOR[id], [dx, dy] = doorAt(town, door); m.warps[k] = [town, dx, dy + 1, 'down']; }
+    else if (side === 'up') m.warps[k] = ['home2In', ...ROOMS.home2In.pts.stairs, 'down'];
+    else m.warps[k] = ['home1In', ...ROOMS.home1In.pts.stairs, 'down'];
+  }
+}
 MAPS.safari.warps['31,51'] = ['cityHarbor', 18, 1, 'down']; MAPS.safari.warps['32,51'] = ['cityHarbor', 18, 1, 'down'];
 
 // 0048 용의 굴 열림: 사파리존 호수 (다리 가운데 13,12) 에 풀숲 섬 + (0054) 다리 바로 아래 섬 칸에 내려가는 계단 z. safari.js 가 서버 safari_state.dragon 이면 rows 를 바꿈
@@ -1024,4 +1040,4 @@ export const SOLID = { out: new Set(['T', '~', 'F', 'R', 'S', 'G', 'M', 'L', 'H'
   plant: new Set(['X', 'W', 'p', 'q', 'k', 'g', 'c', 'G', '^', 'S']), dcave: new Set(['W', '~', 'r', 'O', 'K', 'S']), beach: new Set(['T', '~', 'c', 'R', 'S']), desert: new Set(['M', 'D', '^', 'C', 'c', 'R', 'P', 'o', 'K', 'S']), cave: new Set(['W', '~', 'r', 'O', 'B', 'L', 'S']), ultra: new Set(['X', 'K']), shrine: new Set(['P', 'B', 'I', 'r', 'L']) };
 // 야생 포켓몬이 나오는 칸
 export const ENC = { snow: new Set([',']), lava: new Set([',']), plant: new Set(['.', 'o', '1', '2', '3', '4']), dcave: new Set(['.']), out: new Set([',']), beach: new Set([',', 'w']), desert: new Set([',']), cave: new Set(['.']), ultra: new Set(['.', '=']), shrine: new Set() };
-SOLID.city = new Set([...'~TFbSLXDor']); SOLID.gym = new Set(['X']); ENC.city = new Set(); ENC.gym = new Set();   // 0068 합스 시티
+SOLID.city = new Set([...'~TFbSLXDor']); SOLID.gym = new Set(['X']); ENC.city = new Set(); ENC.gym = new Set(); SOLID.room = new Set(['X']); ENC.room = new Set();   // 0068 합스 시티
