@@ -17,7 +17,7 @@ export const ROOMS = {
    "...XXXX....X",
    "....XXX....X",
    "...........X",
-   "X..XXXXXXXXX"
+   "...........X"
   ],
   "warps": {
    "8,2": "up",
@@ -86,40 +86,38 @@ export const ROOMS = {
   "indoor": true,
   "rows": [
    "XXXXXXXXXXX",
-   "XXXXXXXXXXX",
+   "X..XXXXXXXX",
    "....XXX.XXX",
-   ".........XX",
+   "..........X",
    "........XXX",
    "........XXX",
-   "........XXX",
+   "..........X",
    "..........X",
    "..........X"
   ],
   "warps": {
-   "1,2": "down",
-   "2,2": "down"
+   "1,1": "down",
+   "2,1": "down"
   },
   "doors": {},
   "signs": {
    "3,1": "clock",
+   "4,1": "clock",
    "4,2": "tv2",
    "5,2": "tv2",
    "6,2": "console",
    "7,1": "picture",
    "8,2": "pc",
    "9,2": "pc",
-   "9,3": "chair",
    "8,4": "bed",
    "9,4": "bed",
    "8,5": "bed",
-   "9,5": "bed",
-   "8,6": "bed",
-   "9,6": "bed"
+   "9,5": "bed"
   },
   "pts": {
    "stairs": [
-    2,
-    3
+    1,
+    2
    ]
   },
   "npcs": []
@@ -136,23 +134,23 @@ export const ROOMS = {
    "XXXXXXXXXXXXXXX",
    "X....XXX.XX...X",
    "X.XX.XXXXXX....",
-   "XXX............",
+   "X..............",
    "XXX............",
    "XXX.........XX.",
-   "X..........XXX.",
-   "XXXXXXX..XXXXXX"
+   "XXX........XXX.",
+   "XX..........XXX"
   ],
   "warps": {
    "7,9": "out",
    "8,9": "out"
   },
   "doors": {
-   "1,5": "escalator",
-   "2,5": "escalator",
    "1,6": "escalator",
    "2,6": "escalator",
    "1,7": "escalator",
    "2,7": "escalator",
+   "1,8": "escalator",
+   "2,8": "escalator",
    "7,4": "nurse",
    "8,4": "nurse",
    "9,4": "nurse"
@@ -189,7 +187,7 @@ export const ROOMS = {
   },
   "npcs": [
    {
-    "px": 122,
+    "px": 126,
     "py": 34,
     "w": 19,
     "h": 19,
@@ -201,8 +199,8 @@ export const ROOMS = {
     "sx": 27
    },
    {
-    "px": 14,
-    "py": 58,
+    "px": 18,
+    "py": 59,
     "w": 12,
     "h": 21,
     "tile": [
@@ -213,8 +211,8 @@ export const ROOMS = {
     "sx": 47
    },
    {
-    "px": 204,
-    "py": 38,
+    "px": 208,
+    "py": 47,
     "w": 16,
     "h": 17,
     "tile": [
@@ -225,8 +223,8 @@ export const ROOMS = {
     "sx": 60
    },
    {
-    "px": 206,
-    "py": 83,
+    "px": 210,
+    "py": 92,
     "w": 12,
     "h": 20,
     "tile": [
@@ -237,8 +235,8 @@ export const ROOMS = {
     "sx": 77
    },
    {
-    "px": 174,
-    "py": 105,
+    "px": 178,
+    "py": 113,
     "w": 12,
     "h": 12,
     "tile": [

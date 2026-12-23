@@ -397,7 +397,7 @@ let V = null;            // 화면 · 상태
 const P = { x: START.x, y: START.y, dir: START.dir, fx: START.x, fy: START.y, moving: false, t0: 0, from: null, stepN: 0 };
 let mapId = START.map, M = MAPS[mapId];
 const MW = () => M.rows[0].length, MH = () => M.rows.length;
-const tileAt = (x, y) => (x < 0 || y < 0 || x >= MW() || y >= MH() ? ({ cave: 'W', ultra: 'X', shrine: 'P', desert: 'M', lava: 'M', plant: 'X', dcave: 'W' }[M.kind] || 'T') : M.rows[y][x]);
+const tileAt = (x, y) => (x < 0 || y < 0 || x >= MW() || y >= MH() ? ({ cave: 'W', ultra: 'X', shrine: 'P', desert: 'M', lava: 'M', plant: 'X', dcave: 'W', gym: 'X', room: 'X' }[M.kind] || 'T') : M.rows[y][x]);
 // 이 칸의 만남 구역: 'grass' | 'pond' | 'cave' | 'deep' | 'ultra' | 'beach' | 'desert' (만남 칸이 아니면 null)
 //   0040: 사파리존 풀숲 중 물 (연못 · 다리) 2칸 안 = 'pond' (물 타입 포켓몬도 나옴)
 export function zoneAt(x, y) {

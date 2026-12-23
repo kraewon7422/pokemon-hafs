@@ -1,3 +1,4 @@
+# build_rooms v2 (2026-12-23) — v1 = .work/old/build_rooms_v1.py. v2: 'ops' 로 그림을 16px 칸에 맞춤 (줄 끼워 넣기 · 물건 옮기기 · 계단 · 발판 늘리기)
 # build_rooms v1 (2026-12-23) — 합스 시티 건물 안: 주인공 집 1층 · 2층 + 포켓몬센터 (걸어 다니는 그림 · 칸 · 사람)
 #   그림 = 직접 준비한 art/home-src/home1.png (1층) · home2.png (2층) · center.png (포켓몬센터). 커밋하지 않는 원본.
 #   원본의 '도트 한 칸' (약 9.7 · 12.35 · 10.4 px) 마다 가운데를 골라 (중앙값) 1px 로 → 흐림 없이 또렷한 도트. 한 칸 = 16px.
@@ -29,8 +30,14 @@ ROOMS = {
             '...XXXX....X',     # 의자 · 식탁 · 의자
             '...XXXX....X',     # (3,7) 엄마 (의자에 앉음)
             '...........X',
-            'X..XXXXXXXXX',     # (1,9)(2,9) 주황 발판 = 바깥
+            '...........X',     # (1,9)(2,9) 주황 발판 = 바깥 (바닥 8줄을 끼워 발판이 이 줄에 딱 맞음)
         ],
+        # 계단 (133~157px) → 128~160 두 칸 폭 · 발판 지우고 아래에 바닥 8줄 → 발판 32×16 을 (1~2, 9) 에
+        'ops': [('stretch', (133, 26, 157, 51), (128, 26, 160, 51)),
+                ('grab', 'mat', (17, 139, 38, 152)), ('erase', (15, 137, 40, 153)),
+                ('insert', 144, 136, 144), ('put', 'mat', (16, 144, 48, 160))],
+        'fill': [(0, -8), (0, -16), (0, 8), (0, -24), (-8, 0), (8, 0)],
+        'pal': [(40, 140, 120, 150), (130, 56, 176, 96)],
         'warps': {'8,2': 'up', '9,2': 'up', '1,9': 'out', '2,9': 'out'},
         'pts': {'entry': [1, 8], 'stairs': [8, 3]},
         'signs': {'1,2': 'fridge', '2,2': 'sink', '3,2': 'stove', '4,2': 'cupboard', '5,2': 'cupboard', '3,4': 'shelf', '4,4': 'shelf', '5,4': 'tv1', '5,5': 'tv1',
@@ -41,22 +48,26 @@ ROOMS = {
         ],
     },
     'home2': {
-        'name': '주인공의 집 2층', 'src': 'home2.png', 'p': 12.35, 'bx': 258.5 - 12.35 * 14, 'by': 601.5 - 12.35 * 43, 'w': 11, 'h': 9,
+        'name': '주인공의 집 2층', 'src': 'home2.png', 'p': 12.35, 'bx': 258.5 - 12.35 * 14, 'by': 601.5 - 12.35 * 39, 'w': 11, 'h': 9,   # by: 4px 위로 → 벽 아래 끝 = 32px (칸 경계)
         'rows': [
             'XXXXXXXXXXX',
-            'XXXXXXXXXXX',
-            '....XXX.XXX',      # (1,2)(2,2) 계단 (1층) · 텔레비전 · 게임기 · 책상
-            '.........XX',      # (9,3) 의자
-            '........XXX',      # 침대
+            'X..XXXXXXXX',      # (1,1)(2,1) 계단 (밟으면 1층)
+            '....XXX.XXX',      # 텔레비전 · 게임기 · 책상 + 의자
+            '..........X',
+            '........XXX',      # 침대 (2×2)
             '........XXX',
-            '........XXX',
+            '..........X',
             '..........X',
             '..........X',
         ],
-        'warps': {'1,2': 'down', '2,2': 'down'},
-        'pts': {'stairs': [2, 3]},
-        'signs': {'3,1': 'clock', '4,2': 'tv2', '5,2': 'tv2', '6,2': 'console', '7,1': 'picture', '8,2': 'pc', '9,2': 'pc', '9,3': 'chair',
-                  '8,4': 'bed', '9,4': 'bed', '8,5': 'bed', '9,5': 'bed', '8,6': 'bed', '9,6': 'bed'},
+        'warps': {'1,1': 'down', '2,1': 'down'},
+        'pts': {'stairs': [1, 2]},
+        'signs': {'3,1': 'clock', '4,1': 'clock', '4,2': 'tv2', '5,2': 'tv2', '6,2': 'console', '7,1': 'picture', '8,2': 'pc', '9,2': 'pc',
+                  '8,4': 'bed', '9,4': 'bed', '8,5': 'bed', '9,5': 'bed'},
+        # 계단 (15~43px) → 16~48 두 칸 폭 · 침대 → (8~9, 4~5)
+        'ops': [('stretch', (15, 8, 43, 35), (16, 8, 48, 35)), ('move', (122, 66, 160, 106), 6, -4)],
+        'fill': [(-8, 0), (-16, 0), (8, 0), (-24, 0), (16, 0)],
+        'pal': [(100, 108, 158, 140), (50, 128, 110, 140)],
         'npcs': [],
     },
     'center': {
@@ -67,24 +78,31 @@ ROOMS = {
             'XXXXXXXXXXXXXXX',
             'X....XXXXXX...X',  # 회복 카운터 (8,3) 간호사 · (13,3) 손님
             'X.XX.XXXXXX....',  # (1,4) 할아버지 · 방석 둘
-            'XXX............',  # (1~2, 5~7) = 에스컬레이터
-            'XXX............',  # (13,6) 손님
-            'XXX.........XX.',  # (11,7) 앉은 손님 · 유리 탁자
-            'X..........XXX.',  # 방석 · 유리 탁자
-            'XXXXXXX..XXXXXX',  # (7,9)(8,9) 주황 발판 = 바깥
+            'X..............',
+            'XXX............',  # (1~2, 6~8) = 에스컬레이터 · (13,6) 손님
+            'XXX.........XX.',  # (11,7) 앉은 손님 (그 아래 (11,8) 방석) · 유리 탁자
+            'XXX........XXX.',  # 방석 · 유리 탁자
+            'XX..........XXX',  # (7,9)(8,9) 주황 발판 = 바깥 · 방석 둘
         ],
+        # 카운터 아래 (y 80) 에 바닥 8줄 → 아래 절반 (발판 · 유리 탁자 · 방석 · 에스컬레이터) 이 칸에 맞음. 방석은 칸 가운데로.
+        'ops': [('erase', (16, 56, 30, 83)),   # 할아버지 자리에 남은 에스컬레이터 조각 → 바닥
+                ('insert', 80, 72, 80),
+                ('move', (27, 53, 46, 74), 3, 9), ('move', (46, 53, 66, 74), 1, 9),
+                ('move', (166, 110, 193, 146), 4, 0), ('move', (186, 143, 224, 160), 2, 0), ('move', (104, 143, 146, 160), 4, 0), ('erase', (44, 78, 56, 88))],   # 마지막 = 발판 → (7~8, 9)
+        'fill': [(8, 0), (-8, 0), (0, -8), (0, 8), (16, 0), (-16, 0), (0, -16), (0, 16)],
+        'pal': [(32, 82, 74, 96), (60, 50, 74, 56), (150, 96, 168, 140), (150, 145, 184, 160), (16, 130, 28, 136)],
         'warps': {'7,9': 'out', '8,9': 'out'},
         'pts': {'entry': [7, 8], 'nurse': [8, 5]},
-        'doors': {'1,5': 'escalator', '2,5': 'escalator', '1,6': 'escalator', '2,6': 'escalator', '1,7': 'escalator', '2,7': 'escalator',
+        'doors': {'1,6': 'escalator', '2,6': 'escalator', '1,7': 'escalator', '2,7': 'escalator', '1,8': 'escalator', '2,8': 'escalator',
                   '7,4': 'nurse', '8,4': 'nurse', '9,4': 'nurse'},
         'signs': {'1,2': 'plant', '3,2': 'books', '4,2': 'books', '11,2': 'pcbox', '12,2': 'map', '13,2': 'map', '2,4': 'cushion', '3,4': 'cushion',
                   '11,8': 'cushion', '12,9': 'cushion', '13,9': 'cushion', '12,7': 'glass', '13,7': 'glass', '12,8': 'glass', '13,8': 'glass',
                   '5,4': 'counter', '6,4': 'counter', '10,4': 'counter'},
         'npcs': [
-            {'id': 'nurse', 'box': (119, 30, 145, 56), 'plate': ('rows',)},
-            {'id': 'cgramps', 'box': (6, 54, 28, 82), 'plate': ('shift', 0, 24), 'more': [('shift', 16, 0), ('shift', 0, 32), ('shift', 0, -8)]},
-            {'id': 'cbald', 'box': (194, 32, 224, 58), 'plate': ('shift', 0, 24), 'more': [('shift', -24, 0), ('shift', -32, 0), ('shift', 0, 32)]},
-            {'id': 'cgreen', 'box': (200, 78, 226, 106), 'plate': ('shift', -32, 0), 'more': [('shift', -40, 0), ('shift', 0, -32)]},
+            {'id': 'nurse', 'box': (119, 30, 145, 56), 'plate': ('rows',), 'snap': 'x'},
+            {'id': 'cgramps', 'box': (6, 54, 28, 82), 'plate': ('shift', 0, 24), 'more': [('shift', 16, 0), ('shift', 0, 32), ('shift', 0, -8)], 'snap': 'xy'},
+            {'id': 'cbald', 'box': (194, 32, 224, 58), 'plate': ('shift', 0, 24), 'more': [('shift', -24, 0), ('shift', -32, 0), ('shift', 0, 32)], 'snap': 'xy'},
+            {'id': 'cgreen', 'box': (200, 78, 226, 106), 'plate': ('shift', -32, 0), 'more': [('shift', -40, 0), ('shift', 0, -32)], 'snap': 'xy'},
             {'id': 'cgirl', 'box': (168, 100, 192, 124), 'plate': ('shift', 0, 16), 'more': [('shift', -24, 0), ('shift', -32, 0)]},
         ],
     },
@@ -237,6 +255,115 @@ def cut(a, n):
     return spr, {'px': int(px), 'py': int(py), 'w': int(bx1 - bx0), 'h': int(by1 - by0), 'tile': [int(feet[0] // TS), int(feet[1] // TS)]}
 
 
+# ── v2: 그림을 16px 칸에 맞추기 ('ops', NPC 를 오려 낸 뒤 차례로) ──
+#   insert at y0 y1 : at 줄 앞에 y0~y1 줄을 한 번 더 끼움 (바닥 무늬 한 주기 = 8줄) → 아래쪽 전체가 내려감. 캔버스 아래로 밀린 줄은 버림
+#   move box dx dy  : box 안에서 바닥 색 (pal) 이 아닌 칸 (= 물건 + 그림자) 만 옮기고, 빈 자리는 'fill' 방향의 바닥으로 메움
+#   stretch src dst : src 상자를 dst 크기로 — 가운데 줄 · 칸을 되풀이 (계단 줄무늬처럼 같은 무늬가 이어져 도트가 안 깨짐)
+#   grab name box / erase box / put name dst : 물건 (발판) 을 떼어 두고, 자리를 바닥으로 메운 뒤, 늘려서 새 자리에
+def floor_palette(a, rects):
+    cols = set()
+    for x0, y0, x1, y1 in rects:
+        for c in a[y0:y1, x0:x1].reshape(-1, 3):
+            cols.add(tuple(int(v) for v in c))
+    return np.array(sorted(cols), int)
+
+
+def bg_mask(a, pal, box):
+    """box 안에서 바닥 색 (또는 검정) 인 칸 = True."""
+    x0, y0, x1, y1 = box
+    reg = a[y0:y1, x0:x1].astype(int)
+    d = np.abs(reg[:, :, None, :] - pal[None, None, :, :]).sum(3).min(2)
+    obj = ~((d <= 24) | (reg.sum(2) == 0))
+    dark = (reg.sum(2) < 330) & (reg.sum(2) > 0)          # 테두리 선 = 바닥 이음매와 같은 남색 → 물건에 붙어 있으면 물건
+    for _ in range(2):
+        grow = obj.copy()
+        grow[1:] |= obj[:-1]; grow[:-1] |= obj[1:]; grow[:, 1:] |= obj[:, :-1]; grow[:, :-1] |= obj[:, 1:]
+        obj = obj | (grow & dark)
+    return ~obj
+
+
+def fill_floor(a, hole, offs, pal):
+    """hole (전체 크기 bool) 칸을 offs 방향 (무늬 한 주기) 의 바닥 색으로 메움. 뒤에 메운 칸도 다음 칸의 재료가 됨."""
+    H, W = hole.shape
+    hole = hole.copy()
+    for _ in range(6):
+        ys, xs = np.where(hole)
+        if not len(ys):
+            return
+        for y, x in zip(ys, xs):
+            for dx, dy in offs:
+                sx, sy = x + dx, y + dy
+                if 0 <= sx < W and 0 <= sy < H and not hole[sy, sx]:
+                    c = a[sy, sx].astype(int)
+                    if c.sum() and np.abs(pal - c).sum(1).min() <= 24:
+                        a[y, x] = a[sy, sx]; hole[y, x] = False
+                        break
+    if hole.any():
+        raise SystemExit(f'바닥으로 못 메운 칸 {int(hole.sum())}개 (fill · pal 확인)')
+
+
+def stretch_img(src, W, H):
+    """가운데를 되풀이해 W×H 로 (가장자리 1/4 은 그대로)."""
+    sh, sw = src.shape[:2]
+    def idx(n, s):
+        k = max(1, s // 4)
+        mid = s - 2 * k
+        return [i if i < k else s - (n - i) if i >= n - k else k + (i - k) % mid for i in range(n)]
+    ix, iy = idx(W, sw), idx(H, sh)
+    return src[np.ix_(iy, ix)]
+
+
+def apply_ops(a, R, npcs):
+    pal = floor_palette(a, R['pal']) if R.get('pal') else None
+    H, W = a.shape[:2]
+    held = {}
+    for op in R.get('ops', []):
+        kind = op[0]
+        if kind == 'insert':
+            at, y0, y1 = op[1:]
+            a[:] = np.concatenate([a[:at], a[y0:y1], a[at:]], 0)[:H]
+            for n in npcs:
+                if n['py'] >= at:
+                    n['py'] += y1 - y0
+        elif kind == 'move':
+            (x0, y0, x1, y1), dx, dy = op[1:]
+            obj = ~bg_mask(a, pal, (x0, y0, x1, y1))
+            pix = a[y0:y1, x0:x1].copy()
+            hole = np.zeros((H, W), bool); hole[y0:y1, x0:x1] = obj
+            fill_floor(a, hole, R['fill'], pal)
+            ys, xs = np.where(obj)
+            ty, tx = ys + y0 + dy, xs + x0 + dx
+            ok = (ty >= 0) & (ty < H) & (tx >= 0) & (tx < W)
+            a[ty[ok], tx[ok]] = pix[ys[ok], xs[ok]]
+            for n in npcs:
+                fx, fy = n['px'] + n['w'] // 2, n['py'] + n['h'] - 1
+                if x0 <= fx < x1 and y0 <= fy < y1:
+                    n['px'] += dx; n['py'] += dy
+        elif kind == 'stretch':
+            (sx0, sy0, sx1, sy1), (dx0, dy0, dx1, dy1) = op[1:]
+            a[dy0:dy1, dx0:dx1] = stretch_img(a[sy0:sy1, sx0:sx1].copy(), dx1 - dx0, dy1 - dy0)
+        elif kind == 'grab':
+            x0, y0, x1, y1 = op[2]
+            held[op[1]] = a[y0:y1, x0:x1].copy()
+        elif kind == 'erase':
+            x0, y0, x1, y1 = op[1]
+            hole = np.zeros((H, W), bool); hole[y0:y1, x0:x1] = ~bg_mask(a, pal, op[1])
+            fill_floor(a, hole, R['fill'], pal)
+        elif kind == 'put':
+            x0, y0, x1, y1 = op[2]
+            a[y0:y1, x0:x1] = stretch_img(held[op[1]], x1 - x0, y1 - y0)
+    for n in npcs:                                                     # 서 있는 사람 = 칸 가운데 · 발 = 칸 아래쪽
+        cfg = n.pop('_snap', None)
+        fx, fy = n['px'] + n['w'] // 2, n['py'] + n['h'] - 1
+        tx, ty = fx // TS, fy // TS
+        if cfg in ('x', 'xy'):
+            n['px'] = tx * TS + (TS - n['w']) // 2
+        if cfg == 'xy':
+            n['py'] = (ty + 1) * TS - n['h']
+        n['tile'] = [int(n['px'] + n['w'] // 2) // TS, int(n['py'] + n['h'] - 1) // TS]
+    return a
+
+
 # ── 주인공 집 지붕: 보라 → 테라코타 (붉은 갈색) (색 하나하나를 1:1 로 바꿈 → 도트 모양은 그대로) ──
 HOUSE1_ROOF = (64, 238, 130, 282)        # cityHarbor 그림 안 house1 지붕 (px, x0 y0 x1 y1) — 벽 · 문 · 창문은 안 건드림
 ROOF_HUE = 0.04                          # 테라코타 (보라 ≈ 0.72)
@@ -287,9 +414,11 @@ def main():
         npcs = []
         for n in R['npcs']:
             spr, info = cut(a, n)
-            info['id'] = n['id']
+            info['id'] = n['id']; info['_snap'] = n.get('snap')
             sprites.append(spr); npcs.append(info)
-            assert R['rows'][info['tile'][1]][info['tile'][0]] in '.X', (rid, n['id'])
+        a = apply_ops(a, R, npcs)
+        for info in npcs:
+            assert R['rows'][info['tile'][1]][info['tile'][0]] in '.X', (rid, info['id'], info['tile'])
         img = Image.fromarray(a)
         for k in ('0', '1'):
             img.save(os.path.join(OUT, f'{rid}-{k}.png'), optimize=True)

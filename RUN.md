@@ -280,6 +280,8 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
   - 방 그림 · 배틀 배경: `python tools/build_league.py` (원본 `art/league-src/`, `--preview` 로 확인 그림). 사람 그림: `python tools/city_npcs2.py --append` (npcs.png 25~29번).
 - 0109 건물 안 (주인공 집 1 · 2층 + 포켓몬센터): `python tools/build_rooms.py` (원본 `art/home-src/` — 커밋 안 함, `--preview` → `.work/r79/*-grid.png` 칸 격자). 방 그림 · 사람 7명 (`rooms-npcs.png`) · `web/js/safari-rooms.js` 를 만들고 항구 마을 house1 지붕을 테라코타로 바꿈 (`build_city.py` 를 다시 돌리면 그 뒤에 이것도 다시 돌릴 것).
   - 주인공 집 = 항구 마을 house1 (포켓몬센터 왼쪽). 주황 발판 = 바깥 · 1층 오른쪽 위 계단 ↔ 2층 왼쪽 위 계단. 포켓몬센터 = 항구 center1 · 시가지 center2 (같은 그림).
+  - v2 (sw v116): 그림을 16px 칸에 맞춤 — 방마다 `ops` (센터: 카운터 아래 바닥 8줄 끼움 + 방석을 칸 가운데로 · 1층: 계단 두 칸 폭 + 발판 32×16 을 맨 아래 줄 · 2층: 4px 위로 + 계단 (1~2,1) 을 밟으면 1층 · 침대 2×2). 방석 · 의자 · 탁자 · 침대 칸은 X. 방 · 체육관은 지도 밖 = 벽 (safari.js tileAt).
+    확인: `node .work/r79/audit.mjs` (지도 밖으로 나가는 칸 · 닿지 않는 발판 · 계단 = 0) · `node .work/r79/t-rooms.mjs 390 800` (임시 학생 필요, 벽 끝 · 방석 막힘 포함). v1 = `.work/old/build_rooms_v1.py`
   - 간호사 (`city_nurse`, 0109): 5분에 한 번 상처약 50% · 고급상처약 30% · 기력의조각 20%. 왼쪽 에스컬레이터 = '공사중이다... 올라가지 말자.'
   - 시험: `cd web && python -m http.server 8170 --bind 127.0.0.1` → 임시 학생 `node .work/r70/mk.mjs` → `node .work/r79/t-rooms.mjs 390 800` (끝나면 임시 학생 삭제)
 - 공지사항: 학생 앱 위쪽 확성기 단추 (소포 단추 왼쪽). 운영자 페이지 현황 탭 "📢 공지사항" 에서 쓰기 · 고치기 · 지우기. "폰 알림으로도" 를 켜면 모든 학생에게 전체 화면 알림 1번.
