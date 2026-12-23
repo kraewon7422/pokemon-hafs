@@ -22,6 +22,7 @@ SHEET = Image.open(os.path.join(ROOT, 'web', 'img', 'safari-tiles.png')).convert
 TILES, SP = city_assets.gather()
 city_draw3.redraw(SP)
 city_draw.DOORX.update(city_draw3.DOORX)
+city_draw.DOORX.update({'center': 24, 'house': 25, 'houseS': 24})   # 2026-12-23: 문 그림 가운데 (센터는 11px · 집은 1px 어긋나 엉뚱한 곳에서 들어갔음) — 이 셋은 place() 의 dx 가 무시됨 (DOORX 가 자리를 정함)
 SP['brock'] = None  # 아래에서 채움
 SOLID = set('~TFbSLXDor')
 
@@ -657,7 +658,7 @@ def harbor():
     m.sign(23, 38, 'de')                    # 독일어
     # 부두 집 (한 채짜리 + 옆으로 이어진 긴 채 — 문은 왼쪽 채에)
     m.place('houseS', 20, 43, door=21, name='house3', wt=4, solid_rows=3, dx=1)
-    m.place('houseW', 24, 43, door=None, name=None, wt=6, solid_rows=3, dx=1)
+    m.place('houseW', 24, 43, door=None, name=None, wt=6, solid_rows=3, dx=0)   # 옆 house3 (houseS) 과 붙어 있게 (문 맞추기로 1px 왼쪽)
     # 부두 말뚝
     for (x, y) in ((33, 33), (37, 33), (36, 39), (38, 40), (31, 46)):
         m.prop('bollard', x, y, 'o', dy=-3)
