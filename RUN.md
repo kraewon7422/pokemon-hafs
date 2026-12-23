@@ -278,6 +278,10 @@ node tests/rpc_test.mjs        # → "… passed, 0 failed" (failed 0 이어야 
   - 챔피언을 이기면 스쿨 정문 앞으로 돌아오고 '챔피언' 칭호 + 명예의 전당. 정문으로 다시 들어가면 첫 사천왕부터 재도전 (대사가 바뀜).
   - 순서 · 승패 · 보상은 모두 서버 (`league_state` / `league_start` / `league_claim`, 표 `city_league`). 팀 · 레벨은 `city_npcs` 의 e41~e44 · champ 줄.
   - 방 그림 · 배틀 배경: `python tools/build_league.py` (원본 `art/league-src/`, `--preview` 로 확인 그림). 사람 그림: `python tools/city_npcs2.py --append` (npcs.png 25~29번).
+- 0109 건물 안 (주인공 집 1 · 2층 + 포켓몬센터): `python tools/build_rooms.py` (원본 `art/home-src/` — 커밋 안 함, `--preview` → `.work/r79/*-grid.png` 칸 격자). 방 그림 · 사람 7명 (`rooms-npcs.png`) · `web/js/safari-rooms.js` 를 만들고 항구 마을 house1 지붕을 테라코타로 바꿈 (`build_city.py` 를 다시 돌리면 그 뒤에 이것도 다시 돌릴 것).
+  - 주인공 집 = 항구 마을 house1 (포켓몬센터 왼쪽). 주황 발판 = 바깥 · 1층 오른쪽 위 계단 ↔ 2층 왼쪽 위 계단. 포켓몬센터 = 항구 center1 · 시가지 center2 (같은 그림).
+  - 간호사 (`city_nurse`, 0109): 5분에 한 번 상처약 50% · 고급상처약 30% · 기력의조각 20%. 왼쪽 에스컬레이터 = '공사중이다... 올라가지 말자.'
+  - 시험: `cd web && python -m http.server 8170 --bind 127.0.0.1` → 임시 학생 `node .work/r70/mk.mjs` → `node .work/r79/t-rooms.mjs 390 800` (끝나면 임시 학생 삭제)
 - 공지사항: 학생 앱 위쪽 확성기 단추 (소포 단추 왼쪽). 운영자 페이지 현황 탭 "📢 공지사항" 에서 쓰기 · 고치기 · 지우기. "폰 알림으로도" 를 켜면 모든 학생에게 전체 화면 알림 1번.
 - 운영자 현황 탭 "🏆 포켓몬 리그 챔피언": 챔피언을 이긴 학생 목록 (새로 생기면 알림).
 - 카드 기준 (운영자 · 학생 탭 최종 랭킹 표 + CSV): 카드 점수 = 첫날 점수 ÷ 2 (버림) + 오늘 점수, 75점마다 1장 (`admin.js` 의 `CARD_PER` · `cardScore`). 둘째 날 09:00 전에는 지금 점수 전체를 첫날로 보고 절반.
